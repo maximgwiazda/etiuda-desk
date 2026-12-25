@@ -768,7 +768,7 @@ function doorProvidersHtml(v){
   if(!v.offered || !v.offered.length) return "";
   return signinProvidersHtml(v.offered, false)
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("A work, school or personal account."))+'</p>' : "")
-    +(v.keeps===false ? '<p class="sgn-cap" data-door-keeps>'+esc(t("This computer cannot keep a sign-in, so Etiuda Desk asks for one again when the seat renews, at most every thirty days."))+'</p>' : ""); /* plant:door-keeps-line */
+    +(v.keeps===false ? '<p class="sgn-cap" data-door-keeps>'+esc(t("This computer cannot keep a sign-in, so Etiuda Desk asks for one at every start."))+'</p>' : ""); /* plant:door-keeps-line */
 }
 /* The one sentence over the providers' buttons, or in their place. */
 function doorNoteHtml(text){
@@ -928,7 +928,7 @@ function signinDoor(v){
   /* A team this account leads, said here only on a desk with no team; on another team Settings alone says it. */
   if(d && signinOwnHere(v).length && ["waiting","pressed","policy-waiting","stranded"].indexOf(d.moment)<0) d.leads=signinOwnHere(v);
   if(d && v.signedIn && signinDoorRefused){ d.say=signinSay(signinDoorRefused==="keyring" ? "keyring-team" : "door", v); d.calm=false; d.sayKeyring=signinDoorRefused==="keyring"; } /* plant:door-keyring-said */
-  if(d && v.signedIn && v.noKeyring) d.unkept=[t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")]; /* plant:panel-unkept */
+  if(d && v.signedIn && v.noKeyring) d.unkept=[t("No keyring is open on this computer, so the sign-in is not kept and every start asks for it again."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")]; /* plant:panel-unkept */
   if(d && v.preview && v.said!=="signin-preview") d.preview=t("Preview only.")+" "+t("Sign-in is not set up yet, so nothing here is sent.");
   return d;
 }
