@@ -10769,6 +10769,10 @@ const CARD_B = {
 /* ------------------------------------------------------------------ search-box.js, rail-list.js, search-meaning.js: the list a search gives.
    The hooks are wired with nothing behind them, so the box's own settle runs; this block stands after every leg that needs them empty. */
 {
+  /* The stand-in document is up before anything is waited on: a timer an earlier leg left can fire at any await. */
+  const drawn = () => ({ classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, style: { setProperty() {}, removeProperty() {} } });
+  const hadDoc = globalThis.document;
+  globalThis.document = { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, documentElement: drawn(), body: drawn() };
   const HK = await import(MOD("hooks.js"));
   const hooksSrc = (await import("node:fs")).readFileSync(join(MODDIR, "hooks.js"), "utf8");
   const slots = hooksSrc.slice(hooksSrc.indexOf("const SLOTS"), hooksSrc.indexOf("];", hooksSrc.indexOf("const SLOTS"))).match(/"[A-Za-z]+"/g);
@@ -10776,16 +10780,19 @@ const CARD_B = {
   const SB = await import(MOD("search-box.js"));
   const RL = await import(MOD("rail-list.js"));
   const SP = await import(MOD("spell.js"));
-  const SM = await import(MOD("search-meaning.js"));
+  const SM = await import(MOD("search-meaning.js") + "?own");   // its own copy: the module remembers whether a model is there
   const D = await import(MOD("desk-stats.js"));
   const P = await import(MOD("pack.js"));
   const AS = await import(MOD("app-state.js"));
   const DM = await import(MOD("dom.js"));
-  const had = { cards: AS.cards, cats: AS.cats, doc: globalThis.document, host: globalThis.window.E_HOST, misses: P.pack.searchMisses, days: P.pack.days };
+  const had = { cards: AS.cards, cats: AS.cats, doc: hadDoc, host: globalThis.window.E_HOST, misses: P.pack.searchMisses, days: P.pack.days };
   const on = {};
+  /* Every timer these legs start is cleared at the end, so none reads a document put away. */
+  const realSet = globalThis.setTimeout, timers = [];
+  globalThis.setTimeout = (...a) => { const h = realSet(...a); timers.push(h); return h; };
   const box = { value: "", selectionStart: 0, selectionEnd: 0, classList: { toggle() {} }, addEventListener: (type, fn) => { on[type] = fn; }, blur() {} };
   globalThis.document = { querySelector: s => (s === "#intent" ? box : null), querySelectorAll: () => [], getElementById: () => null, createElement: () => ({ getContext: () => null }),
-    createRange: () => null, documentElement: { classList: { toggle() {}, add() {}, remove() {} } }, body: { classList: { toggle() {}, add() {}, remove() {} } } };
+    createRange: () => null, documentElement: drawn(), body: drawn() };
   DM.grabDom();
   const reply = (id, c, en) => ({ id, c, t: "Reply " + id, en });
   const catalog = list => { AS.setCards(list); SP.dropCatalogVocab(); };
@@ -10918,6 +10925,7 @@ const CARD_B = {
     // [17-end]
     box.value = "";
   } finally {
+    timers.forEach(clearTimeout); globalThis.setTimeout = realSet;
     globalThis.document = had.doc; if (had.doc === undefined) delete globalThis.document;
     if (had.host === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = had.host;
     AS.setCards(had.cards); AS.setCats(had.cats); AS.setEditionView(false); SP.dropCatalogVocab();
