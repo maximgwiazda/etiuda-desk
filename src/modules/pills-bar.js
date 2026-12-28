@@ -4,15 +4,15 @@ import { pillCount, pillGone } from "./card-counts.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { ICON_ALL, ICON_EDIT, ICON_PLUS } from "./icons.js";
 import { esc } from "./esc.js";
-import { t, toast, editionDay } from "./ui-lang.js";
+import { t, toast, editionDay, offerUndo } from "./ui-lang.js";
 import { drawPills, scheduleTabSave } from "./tabs.js";
 import { animateReorder, pillKey, captureSettle, glideSettle } from "./paint.js";
 import { CATS } from "./content-model.js";
-import { lyDel } from "./storage.js";
+import { lyDel, lyGet, lySet } from "./storage.js";
 import { rebuildCards } from "./rebuild.js";
 import { mgReduceMotion } from "./motion.js";
 import { schedulePillsCollapse, syncPillsCollapseNow } from "./pills-box.js";
-import { cats, setCatsDropArmed, setCats, setPendingScrollHit, intentIdxs, setCatOrder, dragState, suppressClick, setDragState, setSuppressClick,
+import { cats, setCatsDropArmed, setCats, setPendingScrollHit, intentIdxs, setCatOrder, dragState, suppressClick, catOrder, setDragState, setSuppressClick,
   editionView, setEditionView } from "./app-state.js";
 import { editionMarks, editionMarkedCount, editionSay } from "./edition-marks.js";
 import { editionSaid } from "./catalog.js";
@@ -124,10 +124,15 @@ function drawPillsCore(){
   mk("",t("All"),pillCount(""),false);
   // double-click "All" restores the original order
   pills.firstChild.title=t("Show all categories; double-click to reset their order");
-  pills.firstChild.ondblclick=()=>animateReorder(()=>{
-    setCatOrder(Object.keys(CATS));
-    lyDel("CatOrder");
-  });
+  pills.firstChild.ondblclick=()=>{
+    const was=catOrder.slice(), kept=lyGet("CatOrder"), reset=Object.keys(CATS);
+    animateReorder(()=>{ setCatOrder(reset); lyDel("CatOrder"); });
+    if(was.join()===reset.join()) return;
+    offerUndo("Category order reset", ()=>animateReorder(()=>{ /* plant:order-back */
+      setCatOrder(was);
+      if(kept!=null) lySet("CatOrder",kept);
+    }));
+  };
   const edN=editionMarkedCount();
   if(editionView && !edN) setEditionView(false);
   if(edN) pills.appendChild(editionPill(edN));

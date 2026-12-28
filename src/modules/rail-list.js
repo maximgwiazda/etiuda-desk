@@ -5,7 +5,7 @@ import { ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_EDIT, ICON_STAR_ON, ICON_STAR_OFF } 
 import { intentPickedLine, intentRows, intentRowText, fill } from "./intent-text.js";
 import { mgReduceMotion, E_EASE, M_MS } from "./motion.js";
 import { scheduleTabSave, activeHeard, getActiveTabId } from "./tabs.js";
-import { t, toast, toastUnsaved } from "./ui-lang.js";
+import { t, toast, toastUnsaved, offerUndo } from "./ui-lang.js";
 import { splitWords, wordMatchesTerm, caseEndingMatch } from "./words.js";
 import { cardSearchTerms } from "./spell.js";
 import { cardMatchesSearch } from "./card-search.js";
@@ -769,6 +769,7 @@ function wireRailPointer(){
     // double-click the title to restore original intent order (favs still pin on top)
     const railTitle=intentRailEl.querySelector(".rail-head b");
     if(railTitle) railTitle.ondblclick=()=>{
+      const was=intentOrder.slice();
       animateRailReorder(()=>{
         setIntentOrder([]);
         for(let i=0;i<intentCount();i++) intentOrder.push(i);
@@ -776,7 +777,8 @@ function wireRailPointer(){
         hooks.syncIntentOrder();
       });
       drawIntentRail();
-      toast("Scenario order reset");
+      if(was.join()===intentOrder.join()) toast("Scenario order reset");
+      else offerUndo("Scenario order reset", ()=>animateRailReorder(()=>{ setIntentOrder(was.slice()); hooks.syncIntentOrder(); }));
     };
   }
   addEventListener("pointermove",e=>{

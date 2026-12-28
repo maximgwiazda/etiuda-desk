@@ -10727,6 +10727,7 @@ What is typed here stays in this browser.`;
     "Scenario reset": "Przywrócono sytuację z katalogu",
     "Scenario not found": "Nie znaleziono sytuacji",
     "Scenario order reset": "Przywrócono kolejność sytuacji",
+    "Category order reset": "Przywrócono kolejność kategorii",
     "Scenario panel width reset": "Przywrócono szerokość panelu sytuacji",
     "Shown again": "Pokazano ponownie",
     "Tab cleared": "Wyczyszczono rozmowę",
@@ -32220,6 +32221,7 @@ What is typed here stays in this browser.`;
       });
       const railTitle = intentRailEl.querySelector(".rail-head b");
       if (railTitle) railTitle.ondblclick = () => {
+        const was = intentOrder.slice();
         animateRailReorder(() => {
           setIntentOrder([]);
           for (let i = 0; i < intentCount(); i++) intentOrder.push(i);
@@ -32227,7 +32229,11 @@ What is typed here stays in this browser.`;
           hooks.syncIntentOrder();
         });
         drawIntentRail();
-        toast("Scenario order reset");
+        if (was.join() === intentOrder.join()) toast("Scenario order reset");
+        else offerUndo("Scenario order reset", () => animateRailReorder(() => {
+          setIntentOrder(was.slice());
+          hooks.syncIntentOrder();
+        }));
       };
     }
     addEventListener("pointermove", (e) => {
@@ -32741,10 +32747,18 @@ What is typed here stays in this browser.`;
     };
     mk("", t("All"), pillCount(""), false);
     pills.firstChild.title = t("Show all categories; double-click to reset their order");
-    pills.firstChild.ondblclick = () => animateReorder(() => {
-      setCatOrder(Object.keys(CATS));
-      lyDel("CatOrder");
-    });
+    pills.firstChild.ondblclick = () => {
+      const was = catOrder.slice(), kept = lyGet("CatOrder"), reset = Object.keys(CATS);
+      animateReorder(() => {
+        setCatOrder(reset);
+        lyDel("CatOrder");
+      });
+      if (was.join() === reset.join()) return;
+      offerUndo("Category order reset", () => animateReorder(() => {
+        setCatOrder(was);
+        if (kept != null) lySet("CatOrder", kept);
+      }));
+    };
     const edN = editionMarkedCount();
     if (editionView && !edN) setEditionView(false);
     if (edN) pills.appendChild(editionPill(edN));

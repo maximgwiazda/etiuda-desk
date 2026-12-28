@@ -10859,6 +10859,62 @@ const CARD_B = {
     if (!PLANTS_ON) { skipped++; console.log("  SKIP search-meaning.js: lifting plant:meant-hidden turns the hidden-scenario leg red (ETIUDA_PLANTS=off)"); }
     else await check("search-meaning.js", "lifting plant:meant-hidden puts it among the rest, so the hidden-scenario leg goes red",
       () => withPlanted("search-meaning.js", "meant-hidden", "    if (!row || seen.has(row.id)) continue;", async search => (await sunk(search)) !== true));
+    // [17-9]
+    const PB = await import(MOD("pills-bar.js"));
+    const ST = await import(MOD("storage.js"));
+    const CM = await import(MOD("content-model.js"));
+    const II = await import(MOD("intent-id.js"));
+    /* An element that takes anything and draws nothing: each selector asked of it is one more of the same, kept. */
+    const node = () => {
+      const made = {}, kids = [];
+      return { children: kids, style: { setProperty() {}, removeProperty() {} }, dataset: {}, offsetWidth: 0, offsetHeight: 0, scrollTop: 0,
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
+        addEventListener() {}, removeEventListener() {}, appendChild(c) { kids.push(c); return c; }, append() {}, insertBefore(c) { kids.push(c); return c; },
+        replaceChildren() { kids.length = 0; }, remove() {}, focus() {}, contains: () => false, closest: () => null, matches: () => false,
+        querySelector(sel) { return made[sel] || (made[sel] = node()); }, querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+        get firstChild() { return kids[0] || null; }, set innerHTML(v) { kids.length = 0; this.html = v; }, get innerHTML() { return this.html || ""; } };
+    };
+    const reset = async (pillsBar, rail) => {
+      const root = node(), body = node();
+      globalThis.document = { querySelector: s => root.querySelector(s), querySelectorAll: () => [], getElementById: () => null,
+        createElement: () => Object.assign(node(), { getContext: () => null }), documentElement: node(), body, activeElement: null };
+      globalThis.document.createRange = () => ({ setStart() {}, setEnd() {}, selectNodeContents() {}, getBoundingClientRect: root.getBoundingClientRect, getClientRects: () => [] });
+      DM.grabDom();
+      const undo = () => { const el = body.children[body.children.length - 1]; if (el) el.querySelector("#eUndoBtn").onclick(); body.children.length = 0; };
+      Object.keys(CM.CATS).forEach(k => delete CM.CATS[k]);
+      CM.CATS["e-a"] = "Alpha"; CM.CATS["e-b"] = "Beta";
+      AS.setCats([]); AS.setCatOrder(["e-b", "e-a"]); ST.lySet("CatOrder", JSON.stringify(["e-b", "e-a"]));
+      pillsBar.drawPillsCore();
+      DM.pills.firstChild.ondblclick();
+      const cats = [AS.catOrder.join(), String(ST.lyGet("CatOrder"))];
+      undo();
+      cats.push(AS.catOrder.join(), ST.lyGet("CatOrder"));
+      put("en", ["one", "two"]); put("pl", ["jeden", "dwa"]);
+      CM.setIntentIds(["q-one", "q-two"]); II.snapshotBaseIntents(); II.setIntentOrder([1, 0]);
+      rail.wireRailPointer();
+      DM.$("#intentRail").querySelector(".rail-head b").ondblclick();
+      const scen = [II.intentOrder.join()];
+      undo();
+      scen.push(II.intentOrder.join());
+      return eq(cats.join("|") + "#" + scen.join("|"), 'e-a,e-b|null|e-b,e-a|["e-b","e-a"]#0,1|1,0');
+    };
+    const hadCats = Object.assign({}, CM.CATS), hadOrder = AS.catOrder, hadListen = globalThis.addEventListener, hadStyle = globalThis.getComputedStyle, hadIntent = { en: CM.SW_STORE.en.slice(),
+      pl: CM.SW_STORE.pl.slice(), ids: CM.SW_IDS.slice(), order: II.intentOrder };
+    function put(key, list) { CM.SW_STORE[key].length = 0; list.forEach(v => CM.SW_STORE[key].push(v)); }
+    globalThis.addEventListener = () => {};
+    globalThis.getComputedStyle = () => ({ fontSize: "16px", getPropertyValue: () => "" });
+    try {
+      await check("pills-bar.js", "a double click that resets the order of categories or of scenarios can be undone", () => reset(PB, RL));
+      if (!PLANTS_ON) { skipped++; console.log("  SKIP pills-bar.js: lifting plant:order-back turns the reset-undo leg red (ETIUDA_PLANTS=off)"); }
+      else await check("pills-bar.js", "lifting plant:order-back offers no way back, so the reset-undo leg goes red",
+        () => withPlanted("pills-bar.js", "order-back", "    if(0) offerUndo(\"Category order reset\", ()=>animateReorder(()=>{", async bar => (await reset(bar, RL)) !== true));
+    } finally {
+      if (hadListen) globalThis.addEventListener = hadListen; else delete globalThis.addEventListener;
+      if (hadStyle) globalThis.getComputedStyle = hadStyle; else delete globalThis.getComputedStyle;
+      Object.keys(CM.CATS).forEach(k => delete CM.CATS[k]); Object.assign(CM.CATS, hadCats); AS.setCatOrder(hadOrder); ST.lyDel("CatOrder");
+      put("en", hadIntent.en); put("pl", hadIntent.pl); CM.setIntentIds(hadIntent.ids); II.snapshotBaseIntents(); II.setIntentOrder(hadIntent.order);
+    }
     // [17-end]
     box.value = "";
   } finally {

@@ -1164,6 +1164,7 @@ UI_STRINGS.pl={
   "Scenario reset":"Przywrócono sytuację z katalogu",
   "Scenario not found":"Nie znaleziono sytuacji",
   "Scenario order reset":"Przywrócono kolejność sytuacji",
+  "Category order reset":"Przywrócono kolejność kategorii",
   "Scenario panel width reset":"Przywrócono szerokość panelu sytuacji",
   "Shown again":"Pokazano ponownie",
   "Tab cleared":"Wyczyszczono rozmowę",
