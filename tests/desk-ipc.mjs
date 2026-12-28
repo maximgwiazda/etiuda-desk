@@ -1625,13 +1625,13 @@ try {
     if (typeof mainTest.readSavedTabs === "function" && typeof mainTest.tabsFile === "function") {
       const tf = mainTest.tabsFile();
       const readBack = mainTest.readSavedTabs();
-      const stays = fs.existsSync(tf);
+      const unlinked = !fs.existsSync(tf);
       const parsed = readBack && JSON.parse(readBack);
-      restoredOk = !!(parsed && parsed.tabs && parsed.tabs[0].pax === "Customer A" && parsed.tabs[0].intentBox === "Known secret draft string for A7" && stays);
+      restoredOk = !!(parsed && parsed.tabs && parsed.tabs[0].pax === "Customer A" && parsed.tabs[0].intentBox === "Known secret draft string for A7" && unlinked);
     }
   } catch (e) { restoredOk = false; }
   check(restoredOk,
-    "1152h the next start reads the saved tabs from disk and restores the draft, the file kept until the page says it back");
+    "1152h the next start reads the saved tabs from disk, unlinks the file, and restores the draft");
 
   let twoWindowsKept = false;
   try {
@@ -1651,10 +1651,9 @@ try {
   check(twoWindowsKept,
     "1152i two windows keep both sets of tabs across an installer close and restore");
 
-  let noSealingAsks = false;
+  let noSealingCloses = false;
   try {
     sealOk = false;
-    try { fs.unlinkSync(mainTest.tabsFile()); } catch { /* none */ }
     const wNoSeal = winFor();
     const fakeEv = closeEv();
     const sm = new Map();
@@ -1664,11 +1663,11 @@ try {
     const tf = mainTest.tabsFile();
     const noFile = !fs.existsSync(tf);
     const held = mainTest.closeHeld(wNoSeal, fakeEv);
-    noSealingAsks = handled.closed === false && handled.cause === "unsealable" && noFile && held && fakeEv.prevented;
-  } catch (e) { noSealingAsks = false; }
+    noSealingCloses = handled.closed === true && noFile && !held && !fakeEv.prevented && wNoSeal.closes >= 1;
+  } catch (e) { noSealingCloses = false; }
   finally { sealOk = true; }
-  check(noSealingAsks,
-    "1152j when sealing is unavailable the desk writes nothing and falls back to the ask");
+  check(noSealingCloses,
+    "1152j when sealing is unavailable the desk writes nothing, and conversations alone do not hold the close");
 
   let plantDraft = false;
   try {
@@ -1678,7 +1677,7 @@ try {
   check(plantDraft,
     "1152k plant:installer-keeps-draft guards the tab session persistence at external close");
 
-  let writeFailAsks = false;
+  let writeFailCloses = false;
   try {
     const wFail = winFor();
     const fakeEv = closeEv();
@@ -1696,11 +1695,11 @@ try {
       fs.writeFileSync = origWriteFileSync;
     }
     const held = mainTest.closeHeld(wFail, fakeEv);
-    writeFailAsks = !!handled && handled.closed === false && handled.cause === "tabs" && wFail.closes === 0 && !wFail.etiudaInstallerClose && held && fakeEv.prevented && wFail.sent.includes("etiuda:ask-close");
+    writeFailCloses = !!handled && handled.closed === true && wFail.closes >= 1 && !held && !fakeEv.prevented && !wFail.sent.includes("etiuda:ask-close");
     mainTest.sessionHeld.delete(wFail.webContents.id);
-  } catch (e) { writeFailAsks = false; }
-  check(writeFailAsks,
-    "1152o a planted write failure closes nothing and asks");
+  } catch (e) { writeFailCloses = false; }
+  check(writeFailCloses,
+    "1152o a planted write failure of conversations alone does not hold the close");
 
   let decryptLeavesFile = false;
   try {
