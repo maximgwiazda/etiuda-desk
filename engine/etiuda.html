@@ -18493,12 +18493,12 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/intent-text.js
-  function joinIntents(list2, lg) {
+  function joinIntents(list2, lg, again) {
     const L = lg || lang;
     if (list2.length < 2) return list2[0] || "";
     if (L !== "pl" && L !== "en") return joinTopics(list2, L);
     const tail = list2[list2.length - 1], head = list2.slice(0, -1);
-    return L === "pl" ? head.join(", ") + " oraz " + zForm(tail) + " " + tail : head.join(", ") + " and " + tail;
+    return L === "pl" ? head.join(", ") + " oraz " + (again ? zForm(tail) + " " : "") + tail : head.join(", ") + " and " + tail;
   }
   function scenarioForm(field, read4, l, comment) {
     const founding = (x) => x === "en" || x === "pl";
@@ -18541,11 +18541,11 @@ What is typed here stays in this browser.`;
     const names = intentIdxs.map(intentNavName).filter(Boolean).join(", ");
     return (intentIdxs.length > 1 ? t("Scenarios: {NAMES}") : t("Scenario: {NAME}")).replace(/\{NAMES?\}/, () => names);
   }
-  function intentFor(lg, X) {
+  function intentFor(lg, X, again) {
     X = X || deskContext();
     const L = lg || X.lang;
     if (X.intents.length) {
-      return joinIntents(X.intents.map((i) => pickedScenarioForm(i, "clause", L, X)).filter(Boolean), L);
+      return joinIntents(X.intents.map((i) => pickedScenarioForm(i, "clause", L, X)).filter(Boolean), L, again);
     }
     return String(X.intentText || "").trim();
   }
@@ -18958,9 +18958,11 @@ What is typed here stays in this browser.`;
     });
     if (s.includes("{SCENARIO_INSTRUMENTAL}")) {
       const def = catalogVariable("SCENARIO_INSTRUMENTAL", X.vars || null);
-      const it = def ? varWritten(def, m, L, facts(), X) : intentFor(L, X);
+      const written = (again) => !def ? intentFor(L, X, again) : varWritten(def, m, L, again ? Object.assign({}, facts(), { intentsWords: intentFor(L, X, true) }) : facts(), X);
+      const it = written(false);
       if (!it) noteBlank("SCENARIO_INSTRUMENTAL", !!def, X);
-      if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp);
+      if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp + "\x07");
+      if (s.includes("\x07")) s = s.replace(/\u0007\{SCENARIO_INSTRUMENTAL\}/g, () => M2(written(true), varMark("SCENARIO_INSTRUMENTAL")));
       s = s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, () => M2(it, varMark("SCENARIO_INSTRUMENTAL")));
     }
     return VAR_DEPTH ? s : dropUnsaid(s, mark, X);

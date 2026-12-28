@@ -17,16 +17,16 @@ import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePic
 import { custGender } from "./gender-drum.js";
 
 // The instrumental for a card: a chip selection is an index (the form follows the language
-// toggle), free text is verbatim in both. "A", "A and B", "A, B and C". The last scenario
-// takes its own preposition, so Polish re-runs z/ze on it; English gets a plain "and" -
-// "about A and with B" is not a sentence any English speaker writes.
-function joinIntents(list,lg){
+// toggle), free text is verbatim in both. "A", "A and B", "A, B and C". `again`, where the reply
+// wrote z or ze before the list, has Polish give the last scenario its own; English gets a plain
+// "and" - "about A and with B" is not a sentence any English speaker writes.
+function joinIntents(list,lg,again){
   const L=lg||lang;
   if(list.length<2) return list[0]||"";
   if(L!=="pl" && L!=="en") return joinTopics(list,L);
   const tail=list[list.length-1], head=list.slice(0,-1);
   return L==="pl"
-    ? head.join(", ")+" oraz "+zForm(tail)+" "+tail
+    ? head.join(", ")+" oraz "+(again ? zForm(tail)+" " : "")+tail
     : head.join(", ")+" and "+tail;
 }
 
@@ -89,11 +89,11 @@ function intentPickedLine(){
   const names=intentIdxs.map(intentNavName).filter(Boolean).join(", ");
   return (intentIdxs.length>1 ? t("Scenarios: {NAMES}") : t("Scenario: {NAME}")).replace(/\{NAMES?\}/, ()=>names);
 }
-function intentFor(lg,X){
+function intentFor(lg,X,again){
   X=X||deskContext();
   const L=lg||X.lang;
   if(X.intents.length){
-    return joinIntents(X.intents.map(i=>pickedScenarioForm(i,"clause",L,X)).filter(Boolean), L); /* plant:fc-intents */
+    return joinIntents(X.intents.map(i=>pickedScenarioForm(i,"clause",L,X)).filter(Boolean), L, again); /* plant:fc-intents */
   }
   return String(X.intentText||"").trim();
 }
@@ -544,12 +544,16 @@ function fill(s,m,mark,inL,X){
   });
   if(s.includes("{SCENARIO_INSTRUMENTAL}")){
     const def=catalogVariable("SCENARIO_INSTRUMENTAL",X.vars||null);
-    const it=def ? varWritten(def,m,L,facts(),X) : intentFor(L,X);
+    const written=again=>!def ? intentFor(L,X,again)
+      : varWritten(def,m,L,again ? Object.assign({},facts(),{intentsWords:intentFor(L,X,true)}) : facts(),X);
+    const it=written(false);
     /* The preposition is NOT marked, on purpose: it is one letter of agreement, always immediately
        before the instrumental, and marking it separately would put a short rule and a gap in front
        of the real one. With no scenario the hole is empty for the clipboard and named on screen. */
     if(!it) noteBlank("SCENARIO_INSTRUMENTAL",!!def,X);
-    if(it && L==="pl") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>scenarioPreposition(prep,it)+sp); /* plant:fc-z */
+    /* A token with a z or ze before it is marked (U+0007): its list gives the last scenario one too. */
+    if(it && L==="pl") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>scenarioPreposition(prep,it)+sp+"\u0007"); /* plant:fc-z */
+    if(s.includes("\u0007")) s=s.replace(/\u0007\{SCENARIO_INSTRUMENTAL\}/g, ()=>M(written(true),varMark("SCENARIO_INSTRUMENTAL"))); /* plant:fc-z-again */
     s=s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, ()=>M(it,varMark("SCENARIO_INSTRUMENTAL")));
   }
   return VAR_DEPTH ? s : dropUnsaid(s,mark,X); /* a variable's words are cleared in the text that holds them */
