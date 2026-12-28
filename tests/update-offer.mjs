@@ -36,9 +36,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 13;
+const PLANTS = 14;
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 81 + (PLANTS_OFF ? 0 : PLANTS);
+const EXPECTED = 82 + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -344,6 +344,44 @@ const CASES = {
     await page.done();
     const same = !!a && !!b && !!c && [b, c].every(x => x.last[0] === a.last[0] && x.last[1] === a.last[1]);
     return { ok: same, last: [a && a.last, b && b.last, c && c.last] };
+  },
+  async doublePress(url) {
+    const page = await bootPage({ url });
+    /* The stand-in answers Download as the shell does, with the next state a moment later. */
+    await page.evaluate(s => {
+      const act = window.E_HOST.updateAct;
+      window.E_HOST.updateAct = (n, x) => { const r = act(n, x); if (n === "download") setTimeout(() => window.__u.push(s), 10); return r; };
+    }, ST({ is: "downloading", got: 10 * MB }));
+    /* Two presses of one double press at one point, and what stands under it between them. */
+    const twice = async sel => {
+      const at = await page.$eval(sel, b => { const r = b.getBoundingClientRect(); return [r.right - 8, r.top + r.height / 2]; });
+      await page.mouse.click(at[0], at[1]);
+      await sleep(150);
+      const under = await page.evaluate(p => { const x = document.elementFromPoint(p[0], p[1]); return x ? x.textContent : ""; }, at);
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.up({ clickCount: 2 });
+      await sleep(150);
+      return { under, sent: (await page.evaluate(() => window.__u.acts.splice(0))).join() };
+    };
+    await push(page, ST({}));
+    await until(page, x => !!x);
+    const inBubble = await twice('#eUpdBub [data-up="download"]');
+    await page.focus('#eUpdBub [data-up="cancel"]');
+    await page.keyboard.press("Enter");
+    await sleep(150);
+    const keyed = (await page.evaluate(() => window.__u.acts.splice(0))).join();
+    await push(page, ST({ is: "ready", got: 256 * MB, loses: true }));
+    await until(page, x => !!x && x.title === "Version 2.1.0 is ready");
+    const asked = await twice('#eUpdBub [data-up="restart"]');
+    const q = await bubble(page);
+    if (q && q.title === "Restart Etiuda Desk?") await press(page, "unask");
+    await push(page, ST({}));
+    await openAbout(page);
+    const inAbout = await twice('#screenHost .up-ab [data-up="download"]');
+    await page.done();
+    const ok = inBubble.under === "Cancel" && inBubble.sent === "download" && keyed === "cancel" && asked.under === "Cancel" && asked.sent === ""
+      && !!q && q.title === "Restart Etiuda Desk?" && inAbout.under === "Cancel" && inAbout.sent === "download";
+    return { ok, inBubble, keyed, asked, q: q && q.title, inAbout };
   },
 };
 
@@ -713,7 +751,8 @@ async function pageLegs() {
 
     /* ---- the guards, each also a plant's case ---- */
     for (const [name, id, says] of [["closed", "u6av", "a step closed does not come back, and the next one does"], ["underAbout", "u6aw", "no bubble while About is in front"],
-      ["afterRevision", "u6ax", "it waits for the revision's bubble"], ["barRoom", "u6ay", "the last button stands in one place between out, downloading and ready"], ["aboutFolder", "u6az", "About never names an administrator beside Download"]]) {
+      ["afterRevision", "u6ax", "it waits for the revision's bubble"], ["barRoom", "u6ay", "the last button stands in one place between out, downloading and ready"], ["aboutFolder", "u6az", "About never names an administrator beside Download"],
+      ["doublePress", "u6ba", "in the bubble and in About the second press of a double press does nothing, and a key press counts"]]) {
       const r = await CASES[name](ENGINE_URL);
       check(r.ok, id + " " + says + ": " + JSON.stringify(r));
     }
@@ -731,7 +770,7 @@ async function pageLegs() {
         ["update-after-revision", "src/modules/update-offer.js", "afterRevision"], ["update-question", "src/modules/update-offer.js", "question"],
         ["update-inert", "src/modules/update-offer.js", "inert"], ["update-answers-press", "src/modules/update-offer.js", "answersPress"],
         ["update-about-folder", "src/modules/update-offer.js", "aboutFolder", "  const known=false;"],
-        ["update-bar-room", "src/template.html", "barRoom", ".upb-bar[data-off]{display:none}"]]) {
+        ["update-bar-room", "src/template.html", "barRoom", ".upb-bar[data-off]{display:none}"], ["update-double-press", "src/modules/update-offer.js", "doublePress"]]) {
         const out = path.join(LAB, tag + ".html");
         await builtWithout(rel, tag, put, out);
         const r = await CASES[name](urlOf(out));
