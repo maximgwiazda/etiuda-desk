@@ -11584,7 +11584,7 @@ What is typed here stays in this browser.`;
     "Signing in needs a keyring, and none is open on this computer.": "Logowanie wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.",
     "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, lets this computer sign in.": "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu Etiudy Desk ten komputer będzie mógł się zalogować.",
     "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available.": "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
-    "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania.",
+    "No keyring is open on this computer, so the sign-in is not kept and every start asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i przy każdym uruchomieniu trzeba zalogować się ponownie.",
     "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.": "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.",
     "A team key needs a keyring to be kept, and none is open on this computer.": "Przechowanie klucza zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.",
     "Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.": "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.",
@@ -11824,7 +11824,7 @@ What is typed here stays in this browser.`;
     "It was made without a way to sign in, so no catalog opens here.": "Zbudowano ją bez możliwości logowania, więc żaden katalog się tu nie otwiera.",
     "Etiuda Desk works on the computer, as a desktop app.": "Etiuda Desk działa jako aplikacja na komputer.",
     "In a browser, no catalog opens.": "W przeglądarce żaden katalog się nie otwiera.",
-    "This computer cannot keep a sign-in, so Etiuda Desk asks for one again when the seat renews, at most every thirty days.": "Ten komputer nie może przechować logowania, więc Etiuda Desk poprosi o nie ponownie przy odnowieniu miejsca, najwyżej co trzydzieści dni.",
+    "This computer cannot keep a sign-in, so Etiuda Desk asks for one at every start.": "Ten komputer nie może przechować logowania, więc Etiuda Desk prosi o nie przy każdym uruchomieniu.",
     "There is nothing of yours here to save: no replies of your own, no edits and no flags.": "Nie ma tu nic do zapisania: żadnych własnych odpowiedzi, zmian ani zgłoszeń.",
     "Saving to files works only in the desktop app.": "Zapis do plików działa tylko w aplikacji na komputer.",
     "What was typed is kept. It comes back when that catalog is loaded again.": "Wpisany tekst zostaje zachowany. Wróci po ponownym wczytaniu tamtego katalogu.",
@@ -38004,7 +38004,7 @@ What is typed here stays in this browser.`;
   }
   function doorProvidersHtml(v) {
     if (!v.offered || !v.offered.length) return "";
-    return signinProvidersHtml(v.offered, false) + (signinCapHolds(v) ? '<p class="sgn-cap">' + esc(t("A work, school or personal account.")) + "</p>" : "") + (v.keeps === false ? '<p class="sgn-cap" data-door-keeps>' + esc(t("This computer cannot keep a sign-in, so Etiuda Desk asks for one again when the seat renews, at most every thirty days.")) + "</p>" : "");
+    return signinProvidersHtml(v.offered, false) + (signinCapHolds(v) ? '<p class="sgn-cap">' + esc(t("A work, school or personal account.")) + "</p>" : "") + (v.keeps === false ? '<p class="sgn-cap" data-door-keeps>' + esc(t("This computer cannot keep a sign-in, so Etiuda Desk asks for one at every start.")) + "</p>" : "");
   }
   function doorNoteHtml(text) {
     return '<p class="door-off">' + esc(text) + "</p>";
@@ -38147,7 +38147,7 @@ What is typed here stays in this browser.`;
       d.calm = false;
       d.sayKeyring = signinDoorRefused === "keyring";
     }
-    if (d && v.signedIn && v.noKeyring) d.unkept = [t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")];
+    if (d && v.signedIn && v.noKeyring) d.unkept = [t("No keyring is open on this computer, so the sign-in is not kept and every start asks for it again."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")];
     if (d && v.preview && v.said !== "signin-preview") d.preview = t("Preview only.") + " " + t("Sign-in is not set up yet, so nothing here is sent.");
     return d;
   }
@@ -50240,7 +50240,7 @@ What is typed here stays in this browser.`;
       if (v.refused === "replaced") h2 += say(signinSay("replaced", v)) + signinProvidersHtml(v.offered, true);
       else if (v.ask) h2 += say(signinSay("ask", v)) + signinProvidersHtml(v.offered, true);
       else if (told2 && told2.kind !== "pressed") h2 += say(told2.say) + (told2.providers ? signinProvidersHtml(v.offered, true) : "");
-      if (v.noKeyring) h2 += '<p class="sgn-cap" data-signin-unkept>' + esc(t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.") + " " + t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")) + "</p>";
+      if (v.noKeyring) h2 += '<p class="sgn-cap" data-signin-unkept>' + esc(t("No keyring is open on this computer, so the sign-in is not kept and every start asks for it again.") + " " + t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")) + "</p>";
       const tabsLine = keeps ? "" : signoutTabsWords();
       if (tabsLine) h2 += '<p class="sgn-cap sgn-under" data-signout-tabs>' + esc(tabsLine) + "</p>";
       if (you) h2 += '<div class="sgn-you">' + you + "</div>";
