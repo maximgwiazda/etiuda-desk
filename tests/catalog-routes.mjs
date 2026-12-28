@@ -1040,6 +1040,114 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   if (!PLANTS_ON) console.log("  SKIP 59p lifting plant:tags-settle turns 59 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("card-carry.js", "tags-settle", "", M => letGo(true, c => M.carryCardLayer(c)));
     check("59p lifting plant:tags-settle in a scratch copy holds the agent's names over the lead's later ones, so 59 goes red", JSON.parse(r)[0] === "First", String(r)); }
+  /* One person's two computers, both holding a reply and a scenario edited over revision 4: one takes the team's text at 5, the other
+     words them again while still on 4. The sync's steps, then one save on the first. */
+  const LK = "e3f9a1~Pack", MA = "k-" + "a".repeat(16), MB = "k-" + "b".repeat(16);
+  const layStored = text => { ST.lySet("Pack", text); PK.loadPack(); RB.rebuildCards(); };
+  const bothWord = (c, s) => { CMD.putOverride("c-a", { en: c }); PK.pack.intentOverrides = { "t:t-rep": { en: s } }; PK.savePack(); };
+  const parted = async lib => {
+    const items = () => lib.localItems({ [LK]: JSON.stringify(PK.pack) }), placed = (r, me) => lib.syncRead(r.own[lib.syncRel(me)], me);
+    const merge = (me, now, prev, local, other) => lib.mergeOnce({ me, now, state: prev ? prev.state : { ledger: {}, kept: [] }, local, theirs: other ? [other] : [] });
+    startsOn(priced(4, 14)); bothWord("First words.", "mending");
+    const start = items();
+    let a = merge(MA, 100, null, start), b = merge(MB, 200, null, start);
+    a = merge(MA, 300, a, start, placed(b, MB)); b = merge(MB, 300, b, start, placed(a, MA));
+    takes(priced(5, 18), c => CS.carryCatalogState(c, true));
+    delete PK.pack.overrides["c-a"]; delete PK.pack.intentOverrides["t:t-rep"]; PK.savePack();
+    const pc = items();
+    a = merge(MA, 400, a, pc, placed(b, MB));
+    startsOn(priced(4, 14)); layStored(lib.layerText(start, LK)); bothWord("Second words.", "mending again");
+    const laptop = items();
+    b = merge(MB, 600, b, laptop, placed(a, MA));
+    a = merge(MA, 700, a, pc, placed(b, MB));
+    startsOn(priced(5, 18)); layStored(lib.layerText(a.after, LK)); PK.savePack();
+    const stands = [(PK.pack.overrides["c-a"] || {}).en, (PK.pack.intentOverrides["t:t-rep"] || {}).en].join(), said = await overOf();
+    /* An edit saved with no record beside it, taken by the other computer. */
+    startsOn(priced(5, 18)); layStored(lib.layerText(lib.localItems({ [LK]: JSON.stringify({ overrides: { "c-a": { en: "Second words." } } }) }), LK)); PK.savePack();
+    const seen = who => sha => lib.markItems({ key: LK, pack: JSON.stringify(Object.assign({}, PK.pack, { editOver: { "c-a": { r: 5, was: { en: "x" }, seen: who } } })) });
+    const kept = JSON.stringify(seen({ en: "1" })()) === JSON.stringify(seen({ en: "2" })());
+    const rows = lib.localItems({ [LK]: JSON.stringify(Object.assign({}, PK.pack, { editOver: { "c-a": { r: 5, was: { en: "x" } } } })) });
+    const noted = {}; Object.keys(rows).forEach(i => { noted[i] = lib.sha(rows[i]); lib.countHashes(noted, i, rows[i]); });
+    const was = {}; Object.keys(rows).forEach(i => { const v = rows[i].replace('"was":{"en":"x"}', '"was":{"en":"y"}'); was[i] = lib.sha(v); lib.countHashes(was, i, v); });
+    const fs = await import("node:fs"), os = await import("node:os"), dir = fs.mkdtempSync(join(os.tmpdir(), "etiuda-routes-noted-")), note = join(dir, "n.json");
+    lib.versionNote(note, "r", lib.sha("sent"), noted);
+    const waits = lib.waitingItems(note, "r", "sent", null, was);
+    fs.rmSync(dir, { recursive: true, force: true });
+    /* The whole record rides with its edit, what a Keep mine noted included. */
+    const record = { r: 4, was: { en: "x" }, seen: { en: "1" }, kept: 5 };
+    const round = JSON.parse(lib.layerText(lib.localItems({ [LK]: JSON.stringify({ overrides: { "c-a": { en: "y" } }, editOver: { "c-a": record } }) }), LK)).editOver["c-a"];
+    return [stands, said, await overOf(), kept && waits.length === 0 && JSON.stringify(round) === JSON.stringify(record)];
+  };
+  const got60 = await parted(SY);
+  const want60 = ["Second words.,mending again", JSON.stringify({ cards: { "c-a": { r: 4, was: { "body.en": "It costs 14." } } }, tags: { "t-rep": { r: 4, was: { "clause.en": "repair 14" } } } }),
+    JSON.stringify({ cards: { "c-a": { r: null, was: { "body.en": null } } } })];
+  check("60 words written again on a computer that is behind keep the record of what they were written over through the sync, an edit saved without one arrives as not known, and a Keep mine is no change that waits",
+    JSON.stringify(got60.slice(0, 3)) === JSON.stringify(want60) && got60[3], JSON.stringify(got60));
+  if (!PLANTS_ON) console.log("  SKIP 60p lifting plant:record-rides turns 60 red (ETIUDA_PLANTS=off)");
+  else {
+    const fs = await import("node:fs"), os = await import("node:os"), dir = fs.mkdtempSync(join(os.tmpdir(), "etiuda-routes-plant-record-rides-")), at = join(dir, "sync.cjs");
+    const text = fs.readFileSync(join(HERE, "..", "shell", "sync", "sync.cjs"), "utf8"), cut = text.replace('{ overrides: "editOver", intentOverrides: "intentOver" }; /* plant:record-rides */', "{};");
+    fs.writeFileSync(at, cut);
+    const r = cut === text ? "no such line" : (await parted(createRequire(import.meta.url)(at)))[1];
+    fs.rmSync(dir, { recursive: true, force: true });
+    check("60p with the record left as its own item in a scratch copy the file names nothing the words were written over, so 60 goes red", r === "null", r);
+  }
+  /* A scenario settled on one computer with older words as its edit, the own copy changed on the other afterwards: the sync brings both. */
+  const RS = await import(MOD("restart.js"));
+  const holding = (rev, extra) => twoReq(rev, d => { d.tags.push(Object.assign({ id: "ui:late", kind: "request", clause: { en: "late parcel" } }, extra)); });
+  const brought = settle => {
+    startsOn(holding(2));
+    ST.lySet("Pack", JSON.stringify({ intentOverrides: { "t:ui:late": { en: "older words" } }, intentOver: { "t:ui:late": { r: 2, was: { en: "late parcel" } } },
+      intentCustom: [{ id: "ui:late", en: "newer words" }] }));
+    settle();
+    const p = PK.pack;
+    return JSON.stringify([p.intentCustom.length, p.intentOverrides["t:ui:late"].en, p.intentOver["t:ui:late"].was.en, CMO.SW_EN.filter(x => /words/.test(x))]);
+  };
+  /* The page draws as it takes a layer: every hook not stood in for yet does nothing, for this one call. */
+  const fsh = await import("node:fs"), idle = fsh.readFileSync(join(HERE, "..", "src", "modules", "hooks.js"), "utf8").match(/const SLOTS = \[([^\]]*)\]/)[1]
+    .match(/\w+(?=")/g).filter(k => typeof HK.hooks[k] !== "function");
+  idle.forEach(k => { HK.hooks[k] = () => null; });
+  const timer = globalThis.setTimeout;
+  globalThis.window.addEventListener = () => {}; globalThis.setTimeout = () => 0;   // the page's notices are not waited for
+  const got61 = brought(() => RS.takeSyncedDesk([ST.eLayer() + "Pack"]));
+  globalThis.setTimeout = timer; delete globalThis.window.addEventListener; idle.forEach(k => { delete HK.hooks[k]; });
+  check("61 a layer the sync brought is settled as it is taken, and an own copy's newer words stand over the older edit, their record not known",
+    got61 === JSON.stringify([0, "newer words", null, ["newer words"]]), got61);
+  if (!PLANTS_ON) console.log("  SKIP 61p lifting plant:newer-words-over turns 61 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-carry.js", "newer-words-over", "    if(Object.keys(left).length && !(pack.intentOverrides||{})[to]) layOwn(pack.intentOverrides||(pack.intentOverrides={}),\"intentOver\",to,left,revOf(c));",
+      M => brought(() => { PK.loadPack(); M.settleSynced(); RB.rebuildCards(); }));
+    check("61p lifting plant:newer-words-over in a scratch copy drops the newer words, so 61 goes red", JSON.parse(r)[1] === "older words", String(r)); }
+  /* A reply made here, filed under a scenario and given a next reply after it was sent, before the revision that takes it. */
+  const sentThen = async (carry, own, theirs) => {
+    startsOn(twoReq(1)); PK.pack.custom = [Object.assign({ id: "u:m", c: "t-op", t: "Mine", en: "Mine." }, own)]; PK.savePack(); RB.rebuildCards();
+    takes(twoReq(2, d => d.cards.push(Object.assign({ id: "u:m", shelf: "t-op", bodyShape: "plain", title: { en: "Mine" }, body: { en: "Mine." } }, theirs))),
+      carry || (c => CS.carryCatalogState(c, true)));
+    const o = (PK.pack.overrides || {})["u:m"] || {};
+    return JSON.stringify([o.intents || 0, o.next || 0, ((PK.pack.editOver || {})["u:m"] || {}).was || 0]);
+  };
+  const links = { intents: ["t:t-rep"], next: [{ to: "c-a" }] };
+  const got62 = [await sentThen(null, links, {}), await sentThen(null, links, { requests: ["t-rep"], next: [{ to: "c-a" }] }),
+    await sentThen(null, { intents: [], next: [] }, { requests: ["t-rep"], next: [{ to: "c-a" }] })];
+  check("62 a scenario filed or a next reply added after a reply was sent stays as an edit of what the revision holds, written over nobody knows what; links the leader added stay the leader's",
+    got62.join(" // ") === [JSON.stringify([["t:t-rep"], [{ to: "c-a" }], { intents: null, next: null }]), "[0,0,0]", "[0,0,0]"].join(" // "), got62.join(" // "));
+  if (!PLANTS_ON) console.log("  SKIP 62p lifting plant:own-links-kept turns 62 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-carry.js", "own-links-kept", "", M => sentThen(c => M.carryCardLayer(c), links, {}));
+    check("62p lifting plant:own-links-kept in a scratch copy loses both unsaid, so 62 goes red", r === "[0,0,0]", String(r)); }
+  /* A word emptied on an own scenario after it was sent, beside one never written that the leader added. */
+  const emptied = async carry => {
+    const was = { id: "ui:late", en: "late parcel", cmt: "sorted", topic: "the delay" };
+    startsOn(twoReq(1));
+    PK.pack.intentCustom = [Object.assign({ id: "ui:late" }, EO.scenarioFields({ en: "late parcel", cmt: "sorted", topic: "", pl: "", topicPl: "" }, was))];
+    PK.savePack(); RB.rebuildCards();
+    takes(holding(2, { clause: { en: "late parcel", pl: "paczka" }, action: { en: "sorted" }, topic: { en: "the delay" } }), carry || (c => CS.carryCatalogState(c, true)));
+    return JSON.stringify([PK.pack.intentOverrides, EO.scenarioFields({ en: "new", topic: "" })]);
+  };
+  const got63 = await emptied();
+  check("63 a word emptied on a scenario of the person's own stays emptied once a revision holds it; one never written takes the leader's",
+    got63 === JSON.stringify([{ "t:ui:late": { topic: "" } }, { en: "new" }]), got63);
+  if (!PLANTS_ON) console.log("  SKIP 63p lifting plant:emptied-kept turns 63 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-carry.js", "emptied-kept", "    Object.keys(own).forEach(k=>{ if(k!==\"id\" && own[k] && String(own[k]).trim()!==theirs(k,i)) left[k]=own[k]; });", M => emptied(c => M.carryCardLayer(c)));
+    check("63p lifting plant:emptied-kept in a scratch copy brings the emptied topic back, so 63 goes red", JSON.parse(r)[0]["t:ui:late"] === undefined, String(r)); }
   delete HK.hooks.keepEditsOver; ST.lsDel(CT.E_CATALOG_STORE); CB.applyBootCatalog(); PK.resetPack();
   /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
      text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq

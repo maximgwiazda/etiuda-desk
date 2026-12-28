@@ -3,7 +3,8 @@ import { editionNameOf, storedCatalog } from "./catalog.js";
 import { dropRestoredMark } from "./edition-marks.js";
 import { dropNews } from "./revision-news.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
-import { CONTENT_LANGS, catalogLangs, intentFieldKey } from "./content-model.js";
+import { CONTENT_LANGS, catalogLangs, intentFieldKey, INTENT_TEXT_FIELDS, INTENT_BLANK_CLEARS } from "./content-model.js";
+import { normalizeCardIntents } from "./card-intent.js";
 import { flagSha256 } from "./card-flag.js";
 import { behindEdit, cardValue, keptOver, revOf, teamTextHash, wroteOver } from "./edit-over.js";
 import { uid } from "./ids.js";
@@ -333,6 +334,20 @@ function takeAsked(id,key,rec){
    reply's words keeps the shape they were written in (keepShape). `was` is
    the edition being left, as far as it is known. Returns whether anything moved. */
 const UNSETTLED=["intents","next","nextWas","ext","changedAt"];
+/* The two of those an own card can still differ in, each as the text to compare: scenarios by their tag, next replies by their ids. */
+const LINKS={intents:l=>JSON.stringify(l.map(x=>String(x).replace(/^t:/,""))), next:l=>JSON.stringify(l.map(e=>String((e&&e.to)||"")))};
+/* A card's scenario links as ids, read against the catalog that holds it: the one arriving, or the one in use. */
+function theirLinks(c,m){
+  if(!c) return normalizeCardIntents(m);
+  return (m.intents||[]).map(x=>typeof x==="number" ? String((c.intentIds||[])[x]||"i:"+x) : String(x));
+}
+/* The own copy's differing fields over the edit standing under `id`. Whether they came before the team's words or after is not known. */
+function layOwn(all,name,id,mine,rev){
+  const edit=all[id]||{}, rec=(pack[name]||{})[id];
+  Object.keys(mine).forEach(k=>{ if(rec && JSON.stringify(edit[k])!==JSON.stringify(mine[k])) delete rec.was[k]; });
+  all[id]=Object.assign({},edit,mine);
+  wroteOver(name,id,Object.keys(mine),null,rev);
+}
 function settleEdits(c,list,was){
   const ov=pack.overrides||{}, bases=pack.editBases||{}, takes=takenFor.get(c);
   const now=new Map(list.map(m=>[catalogCardId(m),m])), old=new Map(was.map(m=>[m.id,m]));
@@ -367,11 +382,14 @@ function settleEdits(c,list,was){
     if(!m || old.has(own.id)) return true;
     const o={};
     Object.keys(own).forEach(k=>{ if(k!=="id" && settled(k) && !same(k,own[k],m[k])) o[k]=own[k]; });
+    // Filed elsewhere or given a next reply since it was sent: the person's change as much as words are.
+    Object.keys(LINKS).forEach(k=>{ if((own[k]||[]).length && LINKS[k](own[k])!==LINKS[k](k==="intents" ? theirLinks(c,m) : m[k]||[])) o[k]=own[k]; }); /* plant:own-links-kept */
     const left=bodyKeys.filter(k=>k in o);
     if(left.length) keepShape(o,m,own,editShape(own,own,left),left,left,false,bodyKeys);
-    // Whether these words came before the team's or after them is not known.
-    wroteOver("editOver",own.id,Object.keys(o),null,rev);
-    if(Object.keys(o).length){ if(own.changedAt) o.changedAt=own.changedAt; ov[own.id]=o; }
+    if(Object.keys(o).length){
+      layOwn(ov,"editOver",own.id,o,rev);
+      if(own.changedAt) ov[own.id].changedAt=own.changedAt;
+    }
     moved++;
     return false;
   });
@@ -394,6 +412,7 @@ function renameScenario(from,to){
     if(Array.isArray(order) && order.indexOf(from)>-1) lySet("IntentOrder",JSON.stringify(follow(order)));
   }catch(e){}
 }
+const EMPTIES=new Set(INTENT_TEXT_FIELDS.filter(f=>INTENT_BLANK_CLEARS[f]).flatMap(f=>CONTENT_LANGS.map(l=>intentFieldKey(f,l))));
 function settleScenarios(c){
   const ids=(c&&c.intentIds)||[], had=(pack.intentCustom||[]).length;
   const theirs=(k,i)=>String((((c.intents||{})[k])||[])[i]||"").trim();
@@ -401,11 +420,9 @@ function settleScenarios(c){
     const i=own && own.id ? ids.indexOf(own.id) : -1;
     if(i<0) return true;
     const to="t:"+own.id, left={};
-    Object.keys(own).forEach(k=>{ if(k!=="id" && own[k] && String(own[k]).trim()!==theirs(k,i)) left[k]=own[k]; });
-    if(Object.keys(left).length && !(pack.intentOverrides||{})[to]){
-      (pack.intentOverrides||(pack.intentOverrides={}))[to]=left;
-      wroteOver("intentOver",to,Object.keys(left),null,revOf(c));
-    }
+    // A blank the own copy holds is a word the person emptied (scenarioFields).
+    Object.keys(own).forEach(k=>{ if(k!=="id" && typeof own[k]==="string" && own[k].trim()!==theirs(k,i) && (own[k] || EMPTIES.has(k))) left[k]=own[k]; }); /* plant:emptied-kept */
+    if(Object.keys(left).length) layOwn(pack.intentOverrides||(pack.intentOverrides={}),"intentOver",to,left,revOf(c)); /* plant:newer-words-over */
     renameScenario(own.id,to);
     return false;
   });
@@ -483,6 +500,12 @@ function carryAtBoot(){
   }
   tellCarried();
 }
+/* A layer the sync brought is settled as the boot settles one, so an own copy changed on the other computer joins the edit standing here. */
+function settleSynced(){
+  const moved=BASE_M.length ? [settleEdits(null,BASE_M,[]), settleScenarios(storedCatalog())] : [];
+  if(moved.some(Boolean)) savePack();
+  return !!moved[1];   // a scenario of the person's own went: the order is read again
+}
 function tellCarried(){
   let kept=bootKept, stars=0;
   try{
@@ -500,6 +523,7 @@ function tellCarried(){
 export {
   carryCardLayer,
   carryAtBoot,
+  settleSynced,
   takeAsked,
   takeTeamText,
   teamTextTaken
