@@ -8,7 +8,8 @@
  * empty note is omitted; a restart keeps the flag, another catalog shows none, and removing the
  * layer removes it; each ending; an export and a loaded file do not carry flags or answered; a
  * flag is refused where the file would not reach a lead; the 101st is refused; r is 32 hex and
- * differs between two flags; a flag on a reworded reply hashes the catalog's words. Each rule has a plant that rewrites a scratch copy. With
+ * differs between two flags; a flag on a reworded reply hashes the catalog's words, and a reply
+ * the catalog has not got cannot be flagged. Each rule has a plant that rewrites a scratch copy. With
  * ETIUDA_PLANTS=off every plant prints NOT RUN and does not run.
  *
  * Exit code is the number of failed checks, capped at 63; 78 when the run did not finish.
@@ -26,8 +27,8 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 103;
-const PLANT_CHECKS = 14;
+const EXPECTED = 104;
+const PLANT_CHECKS = 15;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
 let checks = 0, fails = 0, notRun = 0, done = false;
@@ -286,7 +287,7 @@ function deskSeen(vectors, c) {
 }
 let plantN = 0;
 async function runPlants() {
-  const names = ["plant:flag-base-words", "plant:flag-holds", "plant:flag-sort", "plant:flag-note-cap", "plant:flag-note-control", "plant:flag-layer", "plant:flag-settle-words", "plant:flag-named", "plant:flag-no-answered", "plant:flag-reach", "plant:flag-full", "plant:flag-random", "plant:flag-vector"];
+  const names = ["plant:flag-base-words", "plant:flag-own-reply", "plant:flag-holds", "plant:flag-sort", "plant:flag-note-cap", "plant:flag-note-control", "plant:flag-layer", "plant:flag-settle-words", "plant:flag-named", "plant:flag-no-answered", "plant:flag-reach", "plant:flag-full", "plant:flag-random", "plant:flag-vector"];
   if (PLANTS_OFF) { names.forEach(skip); return; }
   const dir = fs.mkdtempSync(path.join(BASE, "plant-"));
   fs.cpSync(path.join(ROOT, "src", "modules"), dir, { recursive: true });
@@ -352,7 +353,12 @@ async function runPlants() {
   const reworded = { id: "c-a", t: "Hello", en: "Good day, as I put it." };
   As0.setCards([reworded]);
   check(Words.flagCard("c-a").seen === Words.flagWordsHash(reworded, "en"), "plant:flag-base-words hashing the reply on screen records the agent's words");
-  As0.setCards([{ id: "c-a", t: "Hello", en: "Good day." }, { id: "c-b", t: "Card B", en: "Body B." }]);
+
+  const Own = await loadFlag("plant:flag-own-reply", (l) => l.replace("baseCard(id)", "findCard(id)"));
+  St0.setLayer("eown~");
+  As0.setCards([{ id: "u:own", t: "Mine", en: "My words." }]);
+  check(!!Own.flagCard("u:own").r, "plant:flag-own-reply a reply of the agent's own is flagged");
+  shelve0([{ id: "c-a", t: "Hello", en: "Good day." }, { id: "c-b", t: "Card B", en: "Body B." }]);
 
   const v2Src = fs.readFileSync(path.join(dir, "catalog-v2.js"), "utf8");
   const loadV2 = async (marker, edit) => {
@@ -597,14 +603,18 @@ try {
   check(F.settleFlags({ cards: [] }, null) === true && F.cardFlag("c-b").outcome === "gone", "a card gone from the edition ends gone");
   F.flagSeen("c-b");
 
-  /* The agent's own wording over a catalog reply. */
+  /* The agent's own wording over a catalog reply, and a reply of their own. */
   const theirs = AS.cards.slice(), worded = Object.assign({}, cardB, { en: "Body B, as I put it.", _overridden: 1 });
-  AS.setCards(theirs.map((m) => (m.id === "c-b" ? worded : m)));
+  AS.setCards(theirs.map((m) => (m.id === "c-b" ? worded : m)).concat([{ id: "u:own", t: "Mine", en: "My words.", _custom: 1 }]));
   const onWorded = F.flagCard("c-b");
   F.settleFlags({ cards: stored.cards }, { answered: [{ f: F.flagDigest(onWorded.r), o: "kept" }] });
   check(onWorded.seen === seenOf(cardB, "en") && (F.cardFlag("c-b") || {}).outcome === "kept",
     "a flag on a reply the agent has reworded hashes the catalog's words, so Leave as it is reads so", JSON.stringify(F.cardFlag("c-b")));
   F.flagSeen("c-b");
+  const onOwn = F.flagCard("u:own");
+  check(onOwn.refused === "not-offered" && FD.flagButtonHtml("u:own") === "" && FD.flagButtonHtml("c-b") !== "",
+    "a reply the catalog has not got has no flag button, and flagCard refuses it", JSON.stringify(onOwn));
+  F.unflagCard("u:own");
   AS.setCards(theirs);
 
   /* The outcome is written before the flag goes: where it cannot be written, the flag stays and the next edition settles it. */

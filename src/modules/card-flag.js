@@ -143,8 +143,9 @@ function flagCard(cardId){
   const id=String(cardId==null?"":cardId);
   const card=findCard(id);
   if(!card) return {refused:"no-such-card"};
-  /* The catalog's words, never the agent's edit of them: the leader's side and the next edition compare with the catalog. */
-  const theirs=baseCard(id)||card;
+  /* The answer comes from the catalog: only its replies carry a flag, hashed in its words and never in the agent's edit of them. */
+  const theirs=baseCard(id); /* plant:flag-own-reply */
+  if(!theirs) return {refused:"not-offered"};
   const list=readFlags();
   const had=list.filter(f=>f.card===id)[0];
   if(had) return copyFlag(had);
