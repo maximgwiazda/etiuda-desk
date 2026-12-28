@@ -22155,6 +22155,7 @@ What is typed here stays in this browser.`;
   __export(card_carry_exports, {
     carryAtBoot: () => carryAtBoot,
     carryCardLayer: () => carryCardLayer,
+    settleSynced: () => settleSynced,
     takeAsked: () => takeAsked,
     takeTeamText: () => takeTeamText,
     teamTextTaken: () => teamTextTaken
@@ -22237,6 +22238,9 @@ What is typed here stays in this browser.`;
   function keptOver(id, key, v) {
     const all = pack.editOver || (pack.editOver = {}), rec = all[id] || { r: null, was: {} };
     all[id] = Object.assign({}, rec, { seen: Object.assign({}, rec.seen, { [key]: teamTextHash(v) }) });
+  }
+  function scenarioFields(next, was) {
+    return Object.fromEntries(Object.entries(next).filter(([k, v]) => v || !!was && k in was));
   }
   function keepEditsOver() {
     let rev;
@@ -22649,6 +22653,19 @@ What is typed here stays in this browser.`;
     if (!Object.keys(o).some((k) => k !== "changedAt")) delete pack.overrides[id];
   }
   var UNSETTLED = ["intents", "next", "nextWas", "ext", "changedAt"];
+  var LINKS = { intents: (l) => JSON.stringify(l.map((x) => String(x).replace(/^t:/, ""))), next: (l) => JSON.stringify(l.map((e) => String(e && e.to || ""))) };
+  function theirLinks(c, m) {
+    if (!c) return normalizeCardIntents(m);
+    return (m.intents || []).map((x) => typeof x === "number" ? String((c.intentIds || [])[x] || "i:" + x) : String(x));
+  }
+  function layOwn(all, name, id, mine, rev) {
+    const edit = all[id] || {}, rec = (pack[name] || {})[id];
+    Object.keys(mine).forEach((k) => {
+      if (rec && JSON.stringify(edit[k]) !== JSON.stringify(mine[k])) delete rec.was[k];
+    });
+    all[id] = Object.assign({}, edit, mine);
+    wroteOver(name, id, Object.keys(mine), null, rev);
+  }
   function settleEdits(c, list2, was) {
     const ov = pack.overrides || {}, bases = pack.editBases || {}, takes = takenFor.get(c);
     const now2 = new Map(list2.map((m) => [catalogCardId(m), m])), old = new Map(was.map((m) => [m.id, m]));
@@ -22688,12 +22705,14 @@ What is typed here stays in this browser.`;
       Object.keys(own).forEach((k) => {
         if (k !== "id" && settled(k) && !same2(k, own[k], m[k])) o[k] = own[k];
       });
+      Object.keys(LINKS).forEach((k) => {
+        if ((own[k] || []).length && LINKS[k](own[k]) !== LINKS[k](k === "intents" ? theirLinks(c, m) : m[k] || [])) o[k] = own[k];
+      });
       const left = bodyKeys.filter((k) => k in o);
       if (left.length) keepShape(o, m, own, editShape(own, own, left), left, left, false, bodyKeys);
-      wroteOver("editOver", own.id, Object.keys(o), null, rev);
       if (Object.keys(o).length) {
-        if (own.changedAt) o.changedAt = own.changedAt;
-        ov[own.id] = o;
+        layOwn(ov, "editOver", own.id, o, rev);
+        if (own.changedAt) ov[own.id].changedAt = own.changedAt;
       }
       moved++;
       return false;
@@ -22723,6 +22742,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  var EMPTIES = new Set(INTENT_TEXT_FIELDS.filter((f) => INTENT_BLANK_CLEARS[f]).flatMap((f) => CONTENT_LANGS.map((l) => intentFieldKey(f, l))));
   function settleScenarios(c) {
     const ids = c && c.intentIds || [], had = (pack.intentCustom || []).length;
     const theirs = (k, i) => String(((c.intents || {})[k] || [])[i] || "").trim();
@@ -22731,12 +22751,9 @@ What is typed here stays in this browser.`;
       if (i < 0) return true;
       const to = "t:" + own.id, left = {};
       Object.keys(own).forEach((k) => {
-        if (k !== "id" && own[k] && String(own[k]).trim() !== theirs(k, i)) left[k] = own[k];
+        if (k !== "id" && typeof own[k] === "string" && own[k].trim() !== theirs(k, i) && (own[k] || EMPTIES.has(k))) left[k] = own[k];
       });
-      if (Object.keys(left).length && !(pack.intentOverrides || {})[to]) {
-        (pack.intentOverrides || (pack.intentOverrides = {}))[to] = left;
-        wroteOver("intentOver", to, Object.keys(left), null, revOf(c));
-      }
+      if (Object.keys(left).length) layOwn(pack.intentOverrides || (pack.intentOverrides = {}), "intentOver", to, left, revOf(c));
       renameScenario(own.id, to);
       return false;
     });
@@ -22819,6 +22836,11 @@ What is typed here stays in this browser.`;
       bootStars = (pack.favourites || []).filter((id) => !alive.has(id)).length;
     }
     tellCarried();
+  }
+  function settleSynced() {
+    const moved = BASE_M.length ? [settleEdits(null, BASE_M, []), settleScenarios(storedCatalog())] : [];
+    if (moved.some(Boolean)) savePack();
+    return !!moved[1];
   }
   function tellCarried() {
     let kept = bootKept, stars = bootStars;
@@ -45959,14 +45981,14 @@ What is typed here stays in this browser.`;
       }
       if (isNew) {
         newId = uid("ui:");
-        pack.intentCustom.push(Object.assign({ id: newId }, next));
+        pack.intentCustom.push(Object.assign({ id: newId }, scenarioFields(next)));
       } else if (isCustom) {
         const ix = (pack.intentCustom || []).findIndex((x) => x.id === id);
         if (ix < 0) {
           toastRefusal(t("Scenario not found"));
           return;
         }
-        pack.intentCustom[ix] = Object.assign({ id }, next);
+        pack.intentCustom[ix] = Object.assign({ id }, scenarioFields(next, pack.intentCustom[ix]));
       } else {
         const at = intentIdxOfId(id), own = {};
         INTENT_TEXT_FIELDS.filter((f) => !INTENT_BLANK_CLEARS[f]).forEach((f) => CONTENT_LANGS.forEach((l) => {
@@ -50928,7 +50950,7 @@ What is typed here stays in this browser.`;
       const gone2 = mine.removedCats === true || v.removed && syncCategoryBase(ns, cat) === void 0, used = gone2 && syncCategoryUsed(ns, cat);
       return Object.assign(got("cat:" + cat, syncCategoryName(ns, cat, mine), gone2 && !used ? "category" : ""), { blocked: used });
     }
-    const m = /^(overrides\/|editBases\/|unanswered\/|editOver\/|intentOver\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
+    const m = /^(overrides\/|editBases\/|unanswered\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
     if (!m) return null;
     const id = m[2], scenario = m[1].startsWith("intent");
     const gone = /removed\[\]$/i.test(m[1]) ? !v.removed : /custom\[\]$/i.test(m[1]) && v.removed;
@@ -54650,6 +54672,7 @@ What is typed here stays in this browser.`;
     const packed = mine("Pack"), counted2 = mine("Stats") || mine("Days"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
     const heldAgain = packed ? intentsHeldById() : null;
     if (packed || counted2) takePack(counted2);
+    if (packed && settleSynced()) setIntentOrderLoaded(false);
     if (heldAgain) heldAgain();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();

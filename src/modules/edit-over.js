@@ -70,6 +70,11 @@ function keptOver(id,key,v){
   const all=pack.editOver||(pack.editOver={}), rec=all[id]||{r:null, was:{}};
   all[id]=Object.assign({},rec,{seen:Object.assign({},rec.seen,{[key]:teamTextHash(v)})});
 }
+/* What a scenario of the person's own stores of its fields `next`: a blank only where `was`, the copy before, held the field, so that
+   the settling can tell a word emptied from one never written. */
+function scenarioFields(next,was){
+  return Object.fromEntries(Object.entries(next).filter(([k,v])=>v || (!!was && k in was))); /* plant:blank-only-emptied */
+}
 /* At every save, with the catalog in use still the one the edits were made over: an edit's new fields are recorded, a field given back
    leaves its record, and a record goes with its edit. An edit of what this catalog does not hold keeps the record it came with. */
 function keepEditsOver(){
@@ -126,5 +131,6 @@ export {
   keptOver,
   teamTextHash,
   editsOverSent,
+  scenarioFields,
   revOf
 };
