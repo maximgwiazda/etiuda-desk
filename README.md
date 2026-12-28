@@ -63,7 +63,7 @@ written out in full for a tool that does not expand variables. The exit code say
 | Code | Meaning | What to do |
 |---|---|---|
 | 0 | Installed, or uninstalled. A Windows older than 7, or a 32-bit Windows, is refused and can also end with 0 | Nothing, on a supported machine |
-| 1618 | Etiuda Desk was still open after being asked to close for about 20 seconds, or its folder or one of its files stayed locked, or a folder left beside it could not be removed or moved back, or another Etiuda Desk installer was running in any session | Retry later |
+| 1618 | The folder of Etiuda Desk or one of its files stayed locked, or a folder left beside it could not be removed or moved back, or another Etiuda Desk installer was running in any session | Retry later |
 | 740 | An all-users run could not get administrator rights | Run it elevated, or install per account with `/currentuser` |
 | 2 | The folder already holds other files and no earlier Etiuda Desk, an uninstall could not remove its folder, or another failure the installer caught | Look at that machine |
 | 20 | The install folder is a drive root | Name a folder inside it |
@@ -77,6 +77,7 @@ written out in full for a tool that does not expand variables. The exit code say
 | 28 | A step of the install failed for a reason no other code covers, such as a file that could not be written | Look at that machine |
 | 29 | The install was cancelled before it finished | Run it again |
 | 30 | An all-users run found Etiuda Desk open in another person's session, so nothing was asked to close | Retry later |
+| 31 | Etiuda Desk was still open after being asked to close for about 20 seconds, or was open and Windows did not say in whose session | Retry later |
 
 An upgrade writes the new version into a folder beside the installed one, `<folder>.setup-staging`, while the old
 version stays installed, registered and startable. Only once every file the package lists is there, at its size, does it
@@ -102,9 +103,9 @@ at its next sign-in after an all-users install. A per-user copy newer than the a
 to an older version. Uninstalling the all-users copy removes that step.
 An installer started already elevated, and an uninstaller running with administrator rights, start no copy of Etiuda Desk
 to ask it to close: they close the installing account's own copy as its window's X would, and where it stays open in the
-notification area the run ends with 1618.
+notification area the run ends with 31.
 
-1618 and 740 are the codes Windows itself uses for these cases; the deployment tool still needs them mapped, 1618 and 30 to a
+1618 and 740 are the codes Windows itself uses for these cases; the deployment tool still needs them mapped, 1618, 30 and 31 to a
 retry and 740, 2 and 20 to 29 to a failure. A run that ends on one of these codes also appends a few lines to `etiuda-setup-failure.log` in the temp folder of the account that ran it (the code, the file or folder it could not open or make, Windows' own code where the step has one, and the time); a run that finishes writes nothing.
 
 ### Detecting it, and packaging it

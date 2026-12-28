@@ -703,8 +703,8 @@ Var etiudaAccount
 
 # ETIUDA IS ASKED TO CLOSE, NEVER STOPPED. The installer signals the running desk to seal its tabs and close, followed
 # by taskkill without /F; the desk keeps in-progress tabs sealed on disk without a modal, or asks where it cannot, and
-# the installer waits and says so. Still open after that, it asks for Retry; a silent install gives up there with 1618,
-# or with 30 where the open copy is another person's and nothing was asked to close: retry later both, as README.md lists them.
+# the installer waits and says so. Still open after that, it asks for Retry; a silent install gives up there with 31, a code of
+# its own, or with 30 where the open copy is another person's and nothing was asked to close: retry later both, as README.md lists them.
 # Either leaves the installed version as it was. Both sentences name ${PRODUCT_NAME}.
 !macro customCheckAppRunning
   Push $R5
@@ -832,12 +832,12 @@ Var etiudaAccount
           Quit
         ${EndIf}
         !ifmacrodef etiudaFailLog
-          !insertmacro etiudaFailLog 1618 "${APP_EXECUTABLE_FILENAME} was still running" "none"
+          !insertmacro etiudaFailLog 31 "${APP_EXECUTABLE_FILENAME} was still running" "none"
         !endif
         !ifmacrodef etiudaStageAbort
           !insertmacro etiudaStageAbort
         !endif
-        SetErrorLevel 1618
+        SetErrorLevel 31 # plant:not-closed-code
         Quit ; plant:installer-gives-up
       ${EndIf}
     ${Else}
@@ -1170,7 +1170,7 @@ Var etiudaWholeWhy
 # unelevated instance that started it, as the person whose copy is open (etiudaAsUser): $INSTDIR's program, else the
 # copy that person's HKCU names, read there, else the staged one; the copy that runs speaks its own single-instance
 # handshake, and the staged one, this build, leaves at once as a first instance (tests/silent-update-desk.js 1152n).
-# Unreachable, nothing is asked, and the USERNAME-filtered taskkill and 1618 follow. A run started elevated starts no program
+# Unreachable, nothing is asked, and the USERNAME-filtered taskkill and 31 follow. A run started elevated starts no program
 # and leaves the close to that taskkill; the person's own run asks $INSTDIR's program, else the staged one, never HKCU's.
 !macro etiudaAskCloseRun
   ${If} $R4 == ""

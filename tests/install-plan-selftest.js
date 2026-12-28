@@ -634,12 +634,12 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(!second(String(one).replace(/\n\s*SetErrorLevel 1618/, "")), "12d control: the code taken out reads red");
   const appOpen = text => {
     const m = (/!macro customCheckAppRunning\r?\n([\s\S]*?)!macroend/.exec(String(text)) || [])[1] || "";
-    /* Two ends, each its own: 30 for a copy open in another person's session (installer-mends im21), 1618 for this account's own. */
-    return /SetErrorLevel 1618\r?\n\s*Quit\b/.test(m) && /SetErrorLevel 30\b[^\n]*\n\s*Quit\b/.test(m) && (m.match(/SetErrorLevel/g) || []).length === 2;
+    /* Two ends, each its own: 30 for a copy open in another person's session (installer-mends im21), 31 for this account's own. */
+    return /SetErrorLevel 31\b[^\n]*\n\s*Quit\b/.test(m) && /SetErrorLevel 30\b[^\n]*\n\s*Quit\b/.test(m) && (m.match(/SetErrorLevel/g) || []).length === 2;
   };
   const open = APP_OPEN.text();
-  ok(appOpen(open), "12e the app still open after the wait ends a silent run with 1618, or 30 where it is another person's (" + APP_OPEN.file + ", customCheckAppRunning)");
-  ok(!appOpen(open.replace("SetErrorLevel 1618", "SetErrorLevel 2")), "12e control: the old 2 put back reads red");
+  ok(appOpen(open), "12e the app still open after the wait ends a silent run with 31, or 30 where it is another person's (" + APP_OPEN.file + ", customCheckAppRunning)");
+  ok(!appOpen(open.replace("SetErrorLevel 31", "SetErrorLevel 2")), "12e control: the old 2 put back reads red");
 
   const codes = files => {
     const sets = {};
@@ -1227,7 +1227,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const noWrite = at(s, "!ifmacrodef etiudaSwap") > -1 && beforeSwap.indexOf("SetOutPath $INSTDIR") < 0;
     const cancel = /\n\s*AbortExtract7za:\n\s*SetErrorLevel 1618\n!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n!endif\n\s*Quit\b/.test(x);
     const retry = /"\$\(appCannotBeClosed\)" \/SD IDCANCEL IDCANCEL AbortExtract7za[\s\S]*?\n!ifmacrodef etiudaStageAbort\n\s*StrCpy \$R1 0\n\s*Goto RetryExtract7za\n!endif\n\s*RMDir \/r "\$PLUGINSDIR\\7z-out"\n/.test(x);
-    const close = ["1618", "30"].every(c => new RegExp("!ifmacrodef etiudaStageAbort\\n\\s*!insertmacro etiudaStageAbort\\n\\s*!endif\\n\\s*SetErrorLevel " + c + "\\b[^\\n]*\\n\\s*Quit\\b").test(macro(nsh, "customCheckAppRunning")));
+    const close = ["31", "30"].every(c => new RegExp("!ifmacrodef etiudaStageAbort\\n\\s*!insertmacro etiudaStageAbort\\n\\s*!endif\\n\\s*SetErrorLevel " + c + "\\b[^\\n]*\\n\\s*Quit\\b").test(macro(nsh, "customCheckAppRunning")));
     return noWrite && cancel && retry && close;
   };
   ok(untouched(S, X, NSH), "16c nothing writes the install folder before the swap, and the three ways out before it (Cancel on a locked"
@@ -1237,7 +1237,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16c control: Cancel on a locked extract leaving the stage reads red");
   ok(!untouched(S, X.replace(/\n!ifmacrodef etiudaStageAbort\n\s*StrCpy \$R1 0\n\s*Goto RetryExtract7za\n!endif/, ""), NSH),
     "16c control: Retry falling through to the in-place overwrite that ignores errors reads red");
-  ok(!untouched(S, X, NSH.replace(/(\n\s*)!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n\s*!endif(\n\s*SetErrorLevel 1618)/, "$2")),
+  ok(!untouched(S, X, NSH.replace(/(\n\s*)!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n\s*!endif(\n\s*SetErrorLevel 31)/, "$2")),
     "16c control: the app still open leaving the stage reads red");
   const onlyStage = nsh => {
     const ab = code(macro(nsh, "etiudaStageAbort"));

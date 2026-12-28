@@ -76,14 +76,14 @@
  *   im20 EACH PICTURE IS A STILL, shown by NSIS itself: electron-builder names the sidebar and header bitmaps, and no script of ours starts a
  *       timer or loads a picture by hand
  *   im21 A COPY OPEN IN ANOTHER PERSON'S SESSION ENDS 30, at once, with nothing asked to close; this account's own that will not close keeps
- *       1618: customCheckAppRunning run line by line over a computer in memory
+ *       31: customCheckAppRunning run line by line over a computer in memory
  *   im22 EVERY cmd.exe LINE CARRIES /D, so an account's own AutoRun command never runs with administrator rights
  *       b  tools/patch-nsis.cjs takes either earlier form of its account test to the current one, once
  *   im23 THE USER-NAME FILTER IS MADE AFRESH AT EACH LOOK, never read back from the part without rights
  *   im24 THE SETUP LEAVES NO COPY OF ITSELF in the person's folder, and the script cleans after none
  *   im25 ONE SETUP AT A TIME ON THE WHOLE COMPUTER: the mutex is Global\, and another account's refusal reads as running
  *   im26 THE ACCOUNT'S NAME COMES FROM WINDOWS, never from %USERNAME%, which the person's own environment may set; a name cmd.exe would read
- *       otherwise, or none told, is in no line: nothing is asked to close and the run ends at the box, 1618 when silent
+ *       otherwise, or none told, is in no line: nothing is asked to close and the run ends at the box, 31 when silent
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -2538,22 +2538,23 @@ const otherPersonsCode = (nsh, readme) => {
   const thenOwn = runs(nsh, { own: true, other: true, moved: true, retry: [leaves] }), thenOn = runs(nsh, { other: true, retry: [leaves] });
   const cases = {
     other: ends(other, "30", false) && other.sleeps === 0 && other.boxes.length === 1, both: ends(both, "30", false) && both.sleeps === 0,
-    own: ends(own, "1618", true) && own.sleeps === 20, perUser: ends(perUser, "1618", true),
+    own: ends(own, "31", true) && own.sleeps === 20, perUser: ends(perUser, "31", true),
     closes: !!closes && !closes.quit && closes.asked > 0 && closes.kept, none: !!none && !none.quit && none.asked === 0 && none.kept,
-    thenOwn: ends(thenOwn, "1618", true) && thenOwn.boxes.length === 2 && thenOwn.boxes[0] === thenOwn.boxes[1],
+    thenOwn: ends(thenOwn, "31", true) && thenOwn.boxes.length === 2 && thenOwn.boxes[0] === thenOwn.boxes[1],
     thenOn: !!thenOn && !thenOn.quit && thenOn.kept,
   };
   const row = c => (new RegExp("^\\| " + c + " \\|([^\\n]*)$", "m").exec(readme) || [])[1] || "";
-  cases.listed = /another person's session/.test(row(30)) && /Retry later/.test(row(30)) && !/another person's session/.test(row(1618)) && /\b1618 and 30 to a\s+retry\b/.test(readme);
+  cases.listed = /another person's session/.test(row(30)) && /Retry later/.test(row(30)) && !/another person's session|asked to close/.test(row(1618)) && /after being asked to close/.test(row(31)) && /Retry later/.test(row(31)) && /\b1618, 30 and 31 to a\s+retry\b/.test(readme);
   const off = Object.keys(cases).filter(k => !cases[k]);
   return { ok: off.length === 0, off, other: other && other.level, both: both && both.level, own: own && own.level };
 };
 const op1 = otherPersonsCode(NSH, README);
 check(op1.ok, "im21 an all-users install that finds a copy open in another person's session ends 30, at once and with nothing asked to close, this"
-  + " account's own copy open beside it or not; this account's own copy still open after it was asked ends 1618, after a Retry too; the box is"
-  + " the same one, and README.md lists 30 as retry later", JSON.stringify(op1));
+  + " account's own copy open beside it or not; this account's own copy still open after it was asked ends 31, after a Retry too; the box is"
+  + " the same one, and README.md lists both as retry later", JSON.stringify(op1));
 {
   const ctl = (from, to, what) => { const x = NSH.replace(from, to); check(x !== NSH && !otherPersonsCode(x, README).ok, "im21 control: " + what + " reads red"); };
+  ctl("SetErrorLevel 31 # plant:not-closed-code", "SetErrorLevel 1618", "this account's own copy ending 1618 again");
   ctl("SetErrorLevel 30 # plant:other-person-code", "SetErrorLevel 1618", "another person's copy ending 1618 again");
   ctl(/\n[^\n]*# plant:other-person-found[^\n]*/, "", "the copy found and not remembered");
   ctl("        ${Else}\n          StrCpy $R4 \"\"\n", "        ${Else}\n          StrCpy $R4 $R4\n", "this account's own copy, asked after a Retry, still read as another person's");
@@ -2666,7 +2667,7 @@ const nameFromWindows = nsh => {
   for (const [k, bad] of [["percent", "a%PATH%"], ["quote", "a\" & b"], ["none", null], ["empty", ""]])
     for (const mode of ["all", "CurrentUser"]) {
       const r = go(mode, bad), on = go(mode, bad, { own: false }), again = go(mode, bad, { retry: [w => { w.own = false; }] });
-      cases[k + " " + mode] = !!r && r.quit && r.level === "1618" && r.asked === 0 && r.sleeps === 0 && r.stageBack === 1 && r.cmds.length === 1 && r.cmds[0].indexOf("USERNAME") < 0
+      cases[k + " " + mode] = !!r && r.quit && r.level === "31" && r.asked === 0 && r.sleeps === 0 && r.stageBack === 1 && r.cmds.length === 1 && r.cmds[0].indexOf("USERNAME") < 0
         && !!on && !on.quit && on.kept && !!again && !again.quit && again.boxes.length === 1;
     }
   const off = Object.keys(cases).filter(k => !cases[k]);
@@ -2674,7 +2675,7 @@ const nameFromWindows = nsh => {
 };
 const nw = nameFromWindows(NSH);
 check(nw.ok, "im26 the setup's lines name the account as Windows gives it, asked once, never as the environment does; a name with a percent sign or a quote,"
-  + " or none told, is in no line: an open copy then ends the run at the box, 1618 when silent, with nothing asked to close", JSON.stringify(nw));
+  + " or none told, is in no line: an open copy then ends the run at the box, 31 when silent, with nothing asked to close", JSON.stringify(nw));
 {
   const ctl = (from, to, what) => { const x = NSH.replace(from, to); check(x !== NSH && !nameFromWindows(x).ok, "im26 control: " + what + " reads red"); };
   ctl(/(taskkill\.exe" [^\n]*USERNAME eq )\$etiudaAccount/, "$1%USERNAME%", "one line naming the account from the environment");

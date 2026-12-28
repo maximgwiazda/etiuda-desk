@@ -4509,7 +4509,7 @@ function installerUpdateTests() {
        parse, so taskkill never ran. NOW: the line after /C in one more pair (installer-mends im8 runs it). */
     return [!!m, /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq \$etiudaAccount""`/.test(m),
       !/\/F\b|Stop-Process|KILL_PROCESS|-Force/.test(m), /DetailPrint "\$R6"/.test(m),
-      /MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "\$R9" \/SD IDCANCEL IDRETRY`/.test(m), /SetErrorLevel 1618\r?\n\s*Quit\b/.test(m)];
+      /MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "\$R9" \/SD IDCANCEL IDRETRY`/.test(m), /SetErrorLevel 31\b[^\n]*\n\s*Quit\b/.test(m)];
   };
   const keeps = text => {
     const m = macro(text, "customRemoveFiles");
@@ -4522,7 +4522,7 @@ function installerUpdateTests() {
     const check = tpl(path.join("include", "allowOnlyOneInstallerInstance.nsh"));
     got = asks(nsh).concat([/!ifmacrodef customCheckAppRunning\r?\n\s*!insertmacro customCheckAppRunning\r?\n\s*!else/.test(check)]);
   } catch (e) { got = "electron-builder's templates could not be read: " + e.message; }
-  eq("1152a the installer asks a running Etiuda to close with taskkill and no /F, the close its window's X sends, says so, asks for Retry where it stays open, and a silent install gives up with 1618, the retry-later code, rather than stopping it; electron-builder inserts this in place of its own check",
+  eq("1152a the installer asks a running Etiuda to close with taskkill and no /F, the close its window's X sends, says so, asks for Retry where it stays open, and a silent install gives up with 31, a retry-later code of its own, rather than stopping it; electron-builder inserts this in place of its own check",
     got, [true, true, true, true, true, true, true]);
   const words = macro(nsh, "customCheckAppRunning");
   const grab = head => {
