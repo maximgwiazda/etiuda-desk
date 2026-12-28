@@ -3526,7 +3526,8 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .about-ver{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 14px;margin:4px 0 14px}
 .about-ver .up-ab{margin-left:auto;align-self:center;display:inline-flex;gap:8px;white-space:nowrap} /* plant:about-see-right */
 .about-num{font-size:54px;font-weight:300;line-height:1;letter-spacing:.5px;color:var(--ink)}
-.about-cap{font-size:13px;line-height:1.55;color:var(--dim)}
+/* A long sentence wraps beside the number, not under it. */
+.about-cap{flex:1 1 220px;min-width:0;font-size:13px;line-height:1.55;color:var(--dim)}
 .about-h{margin:0 0 8px}
 .about-new{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:10px}
 .about-new li{position:relative;padding-left:30px;font-size:13.5px;line-height:1.5;color:var(--dim)}
