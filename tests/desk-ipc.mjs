@@ -1614,7 +1614,7 @@ try {
     const rawBytes = fileExists ? fs.readFileSync(tf) : Buffer.alloc(0);
     const draftAbsent = !rawBytes.includes(draftText) && !rawBytes.includes("Customer A");
     const heldUnderSignal = mainTest.closeHeld(wSig, fakeEv);
-    signalSealed = !!(handled && fileExists && draftAbsent && !heldUnderSignal && !fakeEv.prevented && wSig.closes >= 1);
+    signalSealed = !!(handled && handled.closed === true && fileExists && draftAbsent && !heldUnderSignal && !fakeEv.prevented && wSig.closes >= 1);
     mainTest.sessionHeld.delete(wSig.webContents.id);
   } catch (e) { signalSealed = false; }
   check(signalSealed,
@@ -1625,13 +1625,13 @@ try {
     if (typeof mainTest.readSavedTabs === "function" && typeof mainTest.tabsFile === "function") {
       const tf = mainTest.tabsFile();
       const readBack = mainTest.readSavedTabs();
-      const unlinked = !fs.existsSync(tf);
+      const stays = fs.existsSync(tf);
       const parsed = readBack && JSON.parse(readBack);
-      restoredOk = !!(parsed && parsed.tabs && parsed.tabs[0].pax === "Customer A" && parsed.tabs[0].intentBox === "Known secret draft string for A7" && unlinked);
+      restoredOk = !!(parsed && parsed.tabs && parsed.tabs[0].pax === "Customer A" && parsed.tabs[0].intentBox === "Known secret draft string for A7" && stays);
     }
   } catch (e) { restoredOk = false; }
   check(restoredOk,
-    "1152h the next start reads the saved tabs from disk, unlinks the file, and restores the draft");
+    "1152h the next start reads the saved tabs from disk and restores the draft, the file kept until the page says it back");
 
   let twoWindowsKept = false;
   try {
@@ -1654,6 +1654,7 @@ try {
   let noSealingAsks = false;
   try {
     sealOk = false;
+    try { fs.unlinkSync(mainTest.tabsFile()); } catch { /* none */ }
     const wNoSeal = winFor();
     const fakeEv = closeEv();
     const sm = new Map();
@@ -1663,7 +1664,7 @@ try {
     const tf = mainTest.tabsFile();
     const noFile = !fs.existsSync(tf);
     const held = mainTest.closeHeld(wNoSeal, fakeEv);
-    noSealingAsks = !handled && noFile && held && fakeEv.prevented;
+    noSealingAsks = handled.closed === false && handled.cause === "unsealable" && noFile && held && fakeEv.prevented;
   } catch (e) { noSealingAsks = false; }
   finally { sealOk = true; }
   check(noSealingAsks,
@@ -1686,16 +1687,16 @@ try {
     mainTest.sessionHeld.set(wFail.webContents.id, sm);
     const origWriteFileSync = fs.writeFileSync;
     fs.writeFileSync = () => { throw new Error("Planted disk failure"); };
-    let handled = true;
+    let handled = null;
     try {
       handled = mainTest.handleUpdateClose();
     } catch (_) {
-      handled = false;
+      handled = null;
     } finally {
       fs.writeFileSync = origWriteFileSync;
     }
     const held = mainTest.closeHeld(wFail, fakeEv);
-    writeFailAsks = !handled && wFail.closes === 0 && !wFail.etiudaInstallerClose && held && fakeEv.prevented && wFail.sent.includes("etiuda:ask-close");
+    writeFailAsks = !!handled && handled.closed === false && handled.cause === "tabs" && wFail.closes === 0 && !wFail.etiudaInstallerClose && held && fakeEv.prevented && wFail.sent.includes("etiuda:ask-close");
     mainTest.sessionHeld.delete(wFail.webContents.id);
   } catch (e) { writeFailAsks = false; }
   check(writeFailAsks,

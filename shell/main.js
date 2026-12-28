@@ -8351,7 +8351,7 @@ ipcMain.handle("etiuda:desk-patch", (e, text, took) =>
    At an installer's close alone, and only upon an explicit installer signal (--update-close) when safeStorage
    sealing is available, the desk seals open tabs and drafts with safeStorage to disk (tabs.json) and exits
    without a modal (updates-8 condition of 2026-11-01, Board 958 row A7). If sealing is unavailable, nothing
-   is written and closing asks as ruled. The next start unlinks and restores every window's saved tabs. */
+   is written and closing asks as ruled. The next start restores every window's saved tabs, and removes the file once its page says them back. */
 const sessionHeld = new Map();
 let pendingSavedTabs = null;
 /* Saved conversations another program held when they were asked for: read again at each page's load and before each write, which adds them to
@@ -8372,6 +8372,9 @@ function tabsFile() {
    removed: it is then marked, by a file whose being there is the whole of it, handed to no page, asked to go until it has, and written over
    by the next seal, which takes the mark away. */
 let tabsSpentHere = false, tabsSpentTimer = null;
+/* Read for a page, tabs.json stays until that page has said its session back, so a start that stops first gives the conversations again.
+   `tabsOwed` is the window handed them, 0 where none is yet, null where nothing is owed. */
+let tabsOwed = null;
 const tabsSpentAt = () => path.join(app.getPath("userData"), "tabs-spent");
 const tabsSpent = () => tabsSpentHere || fs.existsSync(tabsSpentAt()); /* plant:tabs-spent */
 function tabsUnmark() {
@@ -8390,6 +8393,7 @@ function tabsUnnote() {
 /* Answers whether it has gone. The mark stands until its note has gone too. */
 function tabsSpend() {
   clearTimeout(tabsSpentTimer);
+  tabsOwed = null;
   let gone = true;
   try { fs.unlinkSync(tabsFile()); } catch (e) { gone = e.code === "ENOENT"; }
   if (gone && tabsUnnote() && tabsUnmark()) return true;
@@ -8449,6 +8453,7 @@ function writeSavedTabs(win, file = tabsFile()) {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     if (file === tabsFile()) storeTabsCountAnew();
     writeReplacing(file, sealed);
+    if (file === tabsFile()) tabsOwed = null; /* a new seal is not the one a page's first word removes */ /* plant:tabs-owed-seal */
     if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false; /* still marked, it would be read by nobody */ /* plant:tabs-unmark */
     return true;
   } catch (e) {
@@ -8506,7 +8511,7 @@ function readSavedTabs(file = tabsFile(), keep = false) {
       result = plain;
     }
     if (result) {
-      if (!keep && file === tabsFile()) tabsSpend(); /* plant:tabs-spend-read */
+      if (!keep && file === tabsFile()) tabsOwed = 0; /* plant:tabs-owed */
       else if (!keep) try { fs.unlinkSync(file); } catch (e) {}
       return result;
     }
@@ -8518,10 +8523,27 @@ function readSavedTabs(file = tabsFile(), keep = false) {
   }
 }
 
-function handleUpdateClose(wins) {
-  if (typeof typingWrite === "function") typingWrite(); /* no question is asked here, so what is typed is kept */
-  const saved = writeSavedTabs();
-  if (saved === false) return false;
+/* Whether `typed` is on disk: in typing.json, or, where the desk does not work, in the tabs' file beside its conversations, which is the one
+   place a typing session with no conversation does not go. */
+function typingOnDisk(typed, saved) {
+  if (typingKept === typed) return true;
+  return saved === true && !signinWorksNow() && [...sessionHeld.values()].every(m => {
+    const text = m.get("eSessionTabs");
+    return !tabsTyped(text) || (JSON.parse(text).tabs || []).length > 0;
+  });
+}
+/* The close for an update asks nothing, so it goes on only where what is open and typed is on disk. Answers {closed: true}, or
+   {closed: false, cause} with every window left open: "unsealable" where this computer cannot seal what would be lost, else "tabs" or
+   "typing", whichever was not written. `mayLose` is the person's word, taken beforehand, that what cannot be sealed may be lost. */
+function handleUpdateClose(wins, mayLose) {
+  const typed = typingHeld();
+  if (sessionHeld.size) typingNow = typed;
+  typingWrite();
+  const saved = writeSavedTabs(), sealable = branchSealable();
+  if (!(mayLose === true && !sealable)) { /* plant:close-may-lose */
+    if (saved === false) return { closed: false, cause: sealable ? "tabs" : "unsealable" };
+    if (typed && !typingOver && !typingOnDisk(typed, saved)) return { closed: false, cause: sealable ? "typing" : "unsealable" }; /* plant:close-typing-kept */
+  }
   const list = (wins && Array.isArray(wins) ? wins : (typeof BrowserWindow.getAllWindows === "function" ? BrowserWindow.getAllWindows() : []))
     .concat(theWindow ? [theWindow] : []);
   const seen = new Set();
@@ -8531,7 +8553,7 @@ function handleUpdateClose(wins) {
     win.etiudaInstallerClose = true;
     try { win.close(); } catch (_) {}
   }
-  return saved === true;
+  return { closed: true };
 }
 
 ipcMain.on("etiuda:session", (e, op, key, value) => {
@@ -8546,11 +8568,12 @@ ipcMain.on("etiuda:session", (e, op, key, value) => {
       if (pendingSavedTabs) {
         sm.set("eSessionTabs", pendingSavedTabs);
         pendingSavedTabs = "";
+        if (tabsOwed === 0) tabsOwed = id;
       }
     }
     const m = sessionHeld.get(id);
     if (op === "get") out = m.has(key) ? m.get(key) : null;
-    else if (op === "set" && typeof value === "string") { m.set(key, key === "eSessionTabs" && typeof typingWith === "function" ? typingWith(value) : value); out = true; if (key === "eSessionTabs" && typeof storeTabsAgain === "function") storeTabsAgain(); }
+    else if (op === "set" && typeof value === "string") { if (key === "eSessionTabs" && tabsOwed === id) tabsSpend(); /* plant:tabs-spend-said */ m.set(key, key === "eSessionTabs" && typeof typingWith === "function" ? typingWith(value) : value); out = true; if (key === "eSessionTabs" && typeof storeTabsAgain === "function") storeTabsAgain(); }
     else if (op === "del") { m.delete(key); out = true; }
     else if (op === "clear") { m.clear(); out = true; }
     if (op !== "get" && (key === "eSessionTabs" || op === "clear") && typeof typingSoon === "function") typingSoon();
@@ -8897,6 +8920,7 @@ ipcMain.on("etiuda:host", (e) => {
     if (pendingSavedTabs) {
       sm.set("eSessionTabs", pendingSavedTabs);
       pendingSavedTabs = "";
+      if (tabsOwed === 0) tabsOwed = senderId;
     }
   }
   /* Before the session is read below: conversations set aside are handed back into it. */
@@ -15397,6 +15421,7 @@ function storeTabsBack(id) {
     const typing = tabsTyped(open) || tabsTyped(late) ? typingJoin(open.typing, late.typing) : null;
     m.set("eSessionTabs", JSON.stringify(Object.assign({ v: 1, tabs: late.tabs.map(t => (open.tabs.some(o => o.id === t.id) ? Object.assign({}, t, { id: t.id + "-late" }) : t)).concat(open.tabs), activeTabId: open.activeTabId || late.activeTabId }, typing ? { typing } : {})));
     pendingSavedTabs = "";
+    if (tabsOwed === 0) tabsOwed = id;
   }
   if (m && left && (!who || left.who === who) && !tabsWork(m.get("eSessionTabs")).length) {
     const text = readSavedTabs(tabsFile(), true);
@@ -15442,16 +15467,20 @@ function typingWait(ms) {
   typingTimer = setTimeout(typingWrite, ms);
   if (typingTimer && typeof typingTimer.unref === "function") typingTimer.unref();
 }
-/* The page has said its session again: what it holds typed is written after a pause, or after TYPING_MOST_MS of typing with none. */
-function typingSoon() {
-  if (!typingOpened || typingOver || !sessionHeld.size || !typingMine()) return;
+/* What the pages hold typed and not saved, as text, "" for none. */
+function typingHeld() {
   let all = null;
   for (const m of sessionHeld.values()) {
     let s = null;
     try { s = JSON.parse(m.get("eSessionTabs") || "null"); } catch { s = null; }
     if (tabsTyped(s)) all = typingJoin(all, s.typing);
   }
-  typingNow = all ? JSON.stringify(all) : "";
+  return all ? JSON.stringify(all) : "";
+}
+/* The page has said its session again: what it holds typed is written after a pause, or after TYPING_MOST_MS of typing with none. */
+function typingSoon() {
+  if (!typingOpened || typingOver || !sessionHeld.size || !typingMine()) return;
+  typingNow = typingHeld();
   if (!typingNow || typingNow === typingKept) { typingWrite(); return; }
   if (!typingTimer) typingSince = Date.now();
   typingWait(Math.max(0, Math.min(TYPING_PAUSE_MS, typingSince + TYPING_MOST_MS - Date.now())));
