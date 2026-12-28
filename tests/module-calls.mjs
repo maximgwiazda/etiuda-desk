@@ -3544,6 +3544,34 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ revision.js, what a loaded revision says it brought */
+{
+  const RV = await import(MOD("revision.js")), RN = await import(MOD("revision-news.js"));
+  const EM = await import(MOD("edition-marks.js")), ST = await import(MOD("storage.js")), AS = await import(MOD("app-state.js"));
+  const news = kinds => ({ r: 13, e: "", items: kinds.map((k, i) => ({ id: "c-rv" + i, kind: k, used: false, uses: 0 })) });
+  const titles = M => [["new", "new"], ["new"], ["new", "changed"], ["gone", "gone"], ["changed", "gone"]].map(k => M.titleOf(news(k))).join(" | ");
+  const want = "Rev 13 loaded: 2 new replies | Rev 13 loaded: 1 new reply | Rev 13 loaded: 2 replies changed or added"
+    + " | Rev 13 loaded: 2 replies are withdrawn | Rev 13 loaded: 2 replies have changed";
+  const hadCards = AS.cards, hadCats = AS.cats.slice();
+  try {
+    check("revision.js", "1007rv1 a loaded revision says new, changed or added, or withdrawn by what it brought, and the list's own line says added where all are new", () => {
+      AS.setCards([{ id: "c-rv0", en: "One." }, { id: "c-rv1", en: "Two." }]);
+      AS.setCats([]);
+      ST.lySet("EditionMarks", JSON.stringify({ cards: { "c-rv0": { k: "new" }, "c-rv1": { k: "new" } } }));
+      EM.forgetEditionMarks();
+      RN.keepNewsNow(news(["new", "new"]));
+      AS.setEditionView(true);
+      const bar = (/<span><b>.*?<\/span>/.exec(RV.editionBarHtml()) || [""])[0];
+      return eq(titles(RV) + " || " + bar, want + " || <span><b>2</b> replies added</span>");
+    });
+    if (PLANTS_ON) await check("revision.js", "1007rv1p with what was brought unread the title says changed of replies that are new",
+      () => withPlanted("revision.js", "rev-title-kinds", "  ", M => titles(M) !== want));
+  } finally {
+    AS.setEditionView(false); AS.setCards(hadCards); AS.setCats(hadCats);
+    ST.lyDel("EditionMarks"); ST.lyDel("News"); EM.forgetEditionMarks();
+  }
+}
+
 /* ------------------------------------------------------------------ tabs.js, the path of a conversation
    Board 814: each conversation tab keeps the replies sent in it (ruled 2026-10-01 10:34), and a
    card copied straight after another in the same tab is what the desk learns from. The tabs are
