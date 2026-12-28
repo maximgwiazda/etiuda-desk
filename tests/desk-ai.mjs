@@ -38,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 108;
+const EXPECTED = 110;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -1763,6 +1763,28 @@ await block(async () => {
   else {
     const red = await numbersLine("Dwa bagaze.", "Trzy bagaze.", aiFrom(edited(AI_SRC, "? NUM_PL[w] : undefined", "? undefined : undefined")));
     check(red === "", "dw14p with the Polish words left out, a changed Polish number comes back unsaid and dw14 fails: " + JSON.stringify(red));
+  }
+});
+
+/* dw15: ONE NUMBER WRITTEN ANOTHER WAY IS NO CHANGE: a grouped number regrouped, thousands marks, a full hour without its
+   minutes and a compound spelled out. A changed number still is. */
+await block(async () => {
+  const same = [["Your reference is 40 11 22.", "Your reference is 401122."], ["Your reference is 40 11 22.", "Your reference is 40-11-22."],
+    ["Opłata wynosi 1.200 zł.", "Opłata to 1200 zł."], ["Spotkanie o 9.00.", "Spotkanie o godzinie 9."], ["Meet at 9:00.", "Meet at 9."],
+    ["Two thousand five hundred pounds.", "£2,500."], ["One hundred and twenty days.", "120 days."],
+    ["Dwa tysiące pięćset złotych.", "2500 złotych."], ["Sto dwadzieścia dni.", "120 dni."], ["I have 1 question.", "I have one question."]];
+  const moved = [["Your reference is 40 11 22.", "Your reference is 40 22 11.", "40 11 22>40 22 11"], ["Open 9-17.", "Open 9-18.", "17>18"],
+    ["It weighs 1,5 kg.", "It weighs 15 kg.", "1,5>15"], ["Within one week.", "In a week.", "one>"], ["Twenty one days.", "20 days.", "twenty one>20"]];
+  const quiet = [], said = [];
+  for (const [a, b] of same) quiet.push(await numbersLine(a, b));
+  for (const [a, b] of moved) said.push(await numbersLine(a, b));
+  check(quiet.every(x => x === "") && JSON.stringify(said) === JSON.stringify(moved.map(m => m[2])),
+    "dw15 a regrouped reference number, thousands marks, a full hour and a spelled compound are no change, and a changed number is: "
+    + JSON.stringify({ quiet, said }));
+  if (PLANTS_OFF) skipPlant("dw15p the compound not added up (ETIUDA_PLANTS=off)");
+  else {
+    const red = await numbersLine("One hundred and twenty days.", "120 days.", aiFrom(edited(AI_SRC, "part += n; /* plant:reword-compound */", "break; /* plant:reword-compound */")));
+    check(red !== "", "dw15p with a compound not added up, the same number reads as changed and dw15 fails: " + JSON.stringify(red));
   }
 });
 

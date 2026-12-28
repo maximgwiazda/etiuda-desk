@@ -347,21 +347,38 @@ function numbersOf(text) {
   s = s.replace(/(?<![\d:.])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])(?:\s*(a\.?m\.?|p\.?m\.?)(?!\p{L}))?/giu, (all, h, m, half) => take(clock(h, m, half), all));
   s = s.replace(/(?<![\d.,])(1[0-2]|0?[1-9])\s*(a\.?m\.?|p\.?m\.?)(?!\p{L})/giu, (all, h, half) => take(clock(h, "", half), all));
   s = s.replace(/(?<!\p{L})((?:godz\.|godzin[aęiy]|o)\s+)([01]?\d|2[0-3])\.([0-5]\d)(?!\d|\.\d|\s*(?:zł|zl|%|€|\$|£))/giu, (all, lead, h, m) => lead + take(clock(h, m), h + "." + m));
+  /* A number in three groups or more, or after a "+", is one run however it is spaced: a telephone number regrouped. */
+  s = s.replace(/\((\+?\d{2,4})\) ?(?=\d)/g, "$1 ")
+    .replace(/(?:\+\d+(?:[ \u00a0\u202f-]\d{2,})+|(?<![\d.,:+])\d+(?:[ \u00a0\u202f-]\d{2,}){2,})(?!\d|[.,:]\d)/g, all => take(all.replace(/\D/g, ""), all)); /* plant:reword-regrouped */
   s = s.replace(/(?<![\d.,])\d{1,3}(?:(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?|(?:,\d{3})+(?:\.\d+)?)(?![\d]|[.,]\d)|\d+(?:[.,]\d+)*/g, (all) => {
-    const plain = all.replace(/[\s\u00a0\u202f]+/g, "").replace(/,(?=\d{3}(?:\D|$))/g, "").replace(",", "."), n = Number(plain);
+    /* Groups of three are thousands whichever mark parts them; a comma left after that is a decimal point. */
+    const plain = all.replace(/[\s\u00a0\u202f]+/g, "")
+      .replace(/^[1-9]\d{0,2}(?:[.,]\d{3})+(?=$|[.,]\d{1,2}$)/, m => m.replace(/\D/g, "")).replace(",", "."), n = Number(plain);
     return take(Number.isFinite(n) ? String(n) : plain, all);
   });
   const tokens = s.toLowerCase().match(/\p{L}+|[.,;:!?]/gu) || [];
   for (let i = 0; i < tokens.length; i++) {
-    const w = tokens[i];
-    let n = numberWord(w);
-    if (n === undefined) continue;
+    const w = tokens[i], alone = /^(?:tysiąc|milion)$/.test(w);
+    if (numberWord(w) === undefined && !alone) continue;
+    /* A compound is added up: "two thousand five hundred", "one hundred and twenty", "dwa tysiące pięćset". */
+    let total = alone ? NUM_TIMES[w] : 0, part = alone ? 0 : numberWord(w);
     const said = [w];
-    const next = () => numberWord(tokens[i + 1]);
-    while (n >= 20 && next() !== undefined && next() < (n >= 100 ? 100 : 10) && next() > 0) { n += next(); said.push(tokens[++i]); }
-    if (Object.prototype.hasOwnProperty.call(NUM_TIMES, tokens[i + 1])) { n *= NUM_TIMES[tokens[i + 1]]; said.push(tokens[++i]); }
+    for (;;) {
+      const t = tokens[i + 1];
+      if (t === "hundred" && part > 0 && part < 100) part *= 100;
+      else if (t !== "hundred" && part > 0 && Object.prototype.hasOwnProperty.call(NUM_TIMES, t)) { total += part * NUM_TIMES[t]; part = 0; }
+      else {
+        const and = t === "and" && (part ? part % 100 === 0 : total > 0) ? 1 : 0;
+        const n = numberWord(tokens[i + 1 + and]);
+        const room = !part ? (total ? 1000 : 0) : part % 100 === 0 ? 100 : part >= 20 && part % 10 === 0 ? 10 : 0;
+        if (n === undefined || !(n > 0 && n < room)) break;
+        if (and) said.push(tokens[++i]);
+        part += n; /* plant:reword-compound */
+      }
+      said.push(tokens[++i]);
+    }
     const soft = NUM_SOFT.has(w) && said.length === 1 && !NUM_UNIT.has(tokens[i + 1]);
-    out.push({ key: String(n), said: said.join(" "), soft });
+    out.push({ key: String(total + part), said: said.join(" "), soft });
   }
   return out;
 }
@@ -376,6 +393,9 @@ function numbersChanged(from, to) { /* plant:reword-numbers */
   };
   pair((a, b) => a.key === b.key && !a.soft && !b.soft);
   pair((a, b) => a.key === b.key);
+  /* "9:00" and "9" are one hour. */
+  const hour = k => (/^\d\d:00$/.test(k) ? String(Number(k.slice(0, 2))) : k);
+  pair((a, b) => hour(a.key) === hour(b.key)); /* plant:reword-hour */
   const missing = rest.filter(a => !a.soft).map(a => a.said), extra = right.filter(b => !b.soft).map(b => b.said);
   return missing.length || extra.length ? { missing, extra } : null;
 }
