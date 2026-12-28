@@ -453,6 +453,9 @@ function pickPage() {
   /* The replies of the first suggestion, shown as the rows while the selected words stand as given: asked of the desk, which
      answers them and takes nothing. rowsOf names the suggestion they belong to. */
   let rowsOf = "", rowsAsk = 0, took = false;
+  /* The person moved the mark over the rows as they stand: a late answer draws no other rows under it. A window
+     opening under a resting pointer sends a move of no length, which is not the person's. */
+  let moved = false;
   const list = () => (blank() && last && !rowsOf)
     ? [Object.assign({ again: true }, last)].concat(rows.filter(r => r.id !== last.id || r.vi !== last.vi)) : rows;
   /* THE MARK STAYS ON ITS REPLY when the list is drawn again under it: `held` is the row it was on. Where that reply has gone it is on none (-1),
@@ -465,10 +468,10 @@ function pickPage() {
   function lookRows(again) {
     const first = stands() && suggest.length > 0 ? suggest[0].id : "";
     if (took || !first || typeof P.rowsOf !== "function") { if (!took && !first) rowsOf = ""; return; }
-    if (first === rowsOf && !again) return;
+    if ((first === rowsOf || moved) && !again) return;
     const mine = ++rowsAsk; /* plant:pick-rows-take */
     Promise.resolve(P.rowsOf(first)).then(text => {
-      if (mine !== rowsAsk || !stands() || !suggest.length || suggest[0].id !== first) return;
+      if (mine !== rowsAsk || (moved && !again) || !stands() || !suggest.length || suggest[0].id !== first) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
       const held = list()[at];
@@ -549,7 +552,7 @@ function pickPage() {
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
       if (!Array.isArray(o.rows)) return;
-      took = true; rowsOf = ""; rowsAsk++;
+      took = true; rowsOf = ""; rowsAsk++; moved = false;
       takeIndex(o, false);
       if (!Array.isArray(o.rest)) { restRows = o.rows.slice(); restSaid = o.count || ""; }
       if (mine === asked) { rows = o.rows; said = o.count || ""; }
@@ -1000,7 +1003,7 @@ function pickPage() {
     suggest = Array.isArray(o.suggest) ? o.suggest.filter(s => s && s.id) : [];
     picked = Array.isArray(o.picked) ? o.picked : [];
     sgAt = -1;
-    rowsOf = ""; rowsAsk++; took = false;
+    rowsOf = ""; rowsAsk++; took = false; moved = false;
     if (kept) { findAgain(); at = (blank() && last && list().length > 1) ? 1 : 0; }
     else { q.value = oneLine(chosen); inBox = false; at = (last && list().length > 1) ? 1 : 0; asked++; }
     box.scrollTop = 0;
@@ -1084,6 +1087,7 @@ function pickPage() {
     findBox();
   }
   q.addEventListener("input", () => {
+    moved = false;
     note = "";
     rwShut();
     if (rwOn !== null || rwSaid) { rwN++; rwOn = null; rwOut = ""; rwSaid = ""; paintRw(); }
@@ -1172,6 +1176,7 @@ function pickPage() {
       /* The arrows go round; a page stops at either end. */
       if (at < 0 && step === -1) at = 0;
       at = Math.abs(step) === 1 ? (at + step + all.length) % all.length : Math.min(Math.max(at + step, 0), all.length - 1);
+      moved = true;
       paint(true);
       return;
     }
@@ -1218,7 +1223,7 @@ function pickPage() {
   }
   box.addEventListener("mousemove", e => {
     const li = e.target.closest && e.target.closest("li[data-i]");
-    if (li && (+li.dataset.i !== at || sgAt >= 0)) { at = +li.dataset.i; sgAt = -1; paint(false); }
+    if (li && (+li.dataset.i !== at || sgAt >= 0)) { at = +li.dataset.i; sgAt = -1; if (e.movementX || e.movementY) moved = true; paint(false); }
   });
   box.addEventListener("mousedown", e => e.preventDefault());
   box.addEventListener("click", e => {

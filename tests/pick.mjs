@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 245 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 19);
+const EXPECTED = 246 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 19);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1968,7 +1968,7 @@ try {
       onOpen(JSON.stringify(Object.assign({ rows: pRows, words: { selected: "The words you selected. Type to change them.", none: "none" } }, o)));
       await tick(5);
       const opened = { box: q2.value, note: note.hidden ? "" : note.textContent, calls: calls.slice(), looked: looked.slice(), html: html };
-      if (h && h.stop) { await tick(5); return { opened, key, calls, looked, html: () => html, tick5: () => tick(5) }; }
+      if (h && h.stop) { await tick(5); return { opened, key, calls, looked, html: () => html, tick5: () => tick(5), open: m => { onOpen(JSON.stringify(m)); return tick(5); } }; }
       key("ArrowUp"); key("Enter");
       await tick(5);
       const stepped = calls.slice(opened.calls.length);
@@ -2042,6 +2042,21 @@ try {
     await on.tick5();
     check(J4(on.calls) === J4(['copy {"id":"t:post-2","vi":0,"of":"t:post"}']),
       "4r2 the arrow keys walk the rows as they walk the resting list, and Enter on one is the one copy a pick is, nothing else sent: " + J4(on.calls));
+    /* The organisation's order comes after the opening: it draws its rows while the mark was not moved, and leaves them once it was. */
+    const late = async moved => {
+      const d = await rowsRun(script, { selected: SEL, suggest: SG });
+      if (moved) d.key("ArrowDown");
+      await d.open({ reorder: true, suggest: SG.slice().reverse() });
+      const rows = shown(d);
+      d.key("Enter");
+      await d.tick5();
+      return [rows, d.calls[0]];
+    };
+    const lateMoved = await late(true), lateStill = await late(false);
+    check(J4(lateMoved) === J4(["T t:post-1|T t:post-2", 'copy {"id":"t:post-2","vi":0,"of":"t:post"}'])
+      && J4(lateStill) === J4(["T t:lamp-1|T t:lamp-2", 'copy {"id":"t:lamp-1","vi":0,"of":"t:lamp"}']),
+      "4r6 suggestions in another order after the mark was moved leave the rows and the mark, so Enter copies the reply it stood on; unmoved, the new first one's replies are drawn: "
+      + J4([lateMoved, lateStill]));
     const none = await rowsRun(script, { selected: SEL, suggest: [] });
     const noSel = await rowsRun(script, { suggest: SG });
     check(none.looked.length === 0 && shown(none) === "T a|T b|T c" && noSel.looked.length === 0 && shown(noSel) === "T a|T b|T c",
