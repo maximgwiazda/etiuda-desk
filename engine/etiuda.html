@@ -22327,7 +22327,6 @@ What is typed here stays in this browser.`;
   // src/modules/card-carry.js
   var ID_LISTS = ["favourites", "hidden", "cardOrder", "removed"];
   var CARRIED = "eCarriedNow";
-  var bootStars = 0;
   var bootKept = 0;
   function renameCard(from, to) {
     const ov = pack.overrides || {};
@@ -22834,12 +22833,11 @@ What is typed here stays in this browser.`;
       bootKept = rescueEdits(alive, (id, l) => l, {}, revOf(storedCatalog()));
       if (bootKept) keepOwnShelves(BASE_CATS);
       if (moved + bootKept || settled) savePack();
-      bootStars = (pack.favourites || []).filter((id) => !alive.has(id)).length;
     }
     tellCarried();
   }
   function tellCarried() {
-    let kept = bootKept, stars = bootStars;
+    let kept = bootKept, stars = 0;
     try {
       const v = JSON.parse(ssGet(CARRIED) || "null");
       ssDel(CARRIED);
@@ -34092,11 +34090,6 @@ What is typed here stays in this browser.`;
       pack.intentFavourites.push(id);
       pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);
     }
-    const alive = /* @__PURE__ */ new Set();
-    for (let j = 0; j < intentCount(); j++) {
-      if (!isIntentHiddenIdx(j)) alive.add(intentIdAt(j));
-    }
-    pack.intentFavourites = pack.intentFavourites.filter((x) => alive.has(x));
     savePack();
     drawIntentRail();
   }
@@ -34104,7 +34097,6 @@ What is typed here stays in this browser.`;
     const alive = new Set((cards || []).map((m) => m && m.id).filter(Boolean));
     retiredCards().forEach((m) => alive.add(m.id));
     const hasCatalog = (cards || []).some((m) => m && !m._custom);
-    if (hasCatalog) pack.favourites = (pack.favourites || []).filter((id) => alive.has(id));
     if (hasCatalog) ["useCounts", "useAt"].forEach((n) => {
       const o = pack[n];
       if (o && typeof o === "object") Object.keys(o).forEach((id) => {

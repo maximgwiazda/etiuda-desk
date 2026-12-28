@@ -22,8 +22,8 @@
  *   f1  a flagged reply the revision removes is named once in the bubble; one only retired is not said to be removed
  *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
  *   s1  a reply filed in a category this desk does not know reads No category, its stored key kept, and is back in it when it returns
- *   t1 to t2  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
- *       Edits made over the later revision stand, and a second hand-over of the same content changes nothing.
+ *   t1 to t4  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
+ *       Edits and stars made over the later revision stand, and a second hand-over of the same content changes nothing.
  * Plants, each in a copy of the built page, turn their own t check red.
  */
 import fs from "node:fs";
@@ -44,7 +44,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 43;
+const EXPECTED = 47;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -373,14 +373,32 @@ async function editsBehind(file) {
   await shut([a, b]);
   return { t1: got.over["c-new"] === "My words for the new one." && got.own === 0, t2: got.over["c-a"] === BASE["c-a"][0] && now === held, got };
 }
+async function starsBehind(file) {
+  const [a, b] = await pair(file, true);
+  await a.evaluate(() => { toggleFavourite("c-new"); toggleIntentFavourite("t:t-new"); });
+  await hand(a, b);
+  await restart(b);
+  await sleep(2000);
+  const said = await b.evaluate(() => (document.getElementById("toast") || {}).textContent || "");
+  await b.evaluate(() => { toggleFavourite("c-k"); });
+  const one = await mineOf(b);
+  await b.evaluate(() => { toggleIntentFavourite("t:t-one"); });
+  const got = await mineOf(b), held = await hand(b, a), now = await layerOf(a);
+  await shut([a, b]);
+  return { t3: one.stars.indexOf("c-new") > -1 && !/off your list/.test(said) && now === held, t4: got.scen.indexOf("t:t-new") > -1, got, said };
+}
 const TWO = {
   t1: [editsBehind, "t1 a computer behind, started again, keeps the edit of a reply it does not have yet and makes no second reply"],
-  t2: [editsBehind, "t2 and keeps an edit that says what its older text says, writing nothing"]
+  t2: [editsBehind, "t2 and keeps an edit that says what its older text says, writing nothing"],
+  t3: [starsBehind, "t3 a star on a reply it does not have yet stands through its start and another star, and nothing is said"],
+  t4: [starsBehind, "t4 and so does a star on a scenario it does not have yet"]
 };
 /* Each check's mend taken out of a copy of the built page: [check, the built text, what stands in its place]. */
 const PLANTS = [
   ["t1", "if (behindEdit(id, rev)) return;", "void 0;"],
-  ["t2", "if (!took && behindEdit(id, rev)) return;", "void 0;"]
+  ["t2", "if (!took && behindEdit(id, rev)) return;", "void 0;"],
+  ["t3", "const hasCatalog = (cards || []).some((m) => m && !m._custom);", "const hasCatalog = (cards || []).some((m) => m && !m._custom); if (hasCatalog) pack.favourites = (pack.favourites || []).filter((id) => alive.has(id));"],
+  ["t4", "pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);\n    }\n    savePack();\n    drawIntentRail();", "pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);\n    }\n    pack.intentFavourites = pack.intentFavourites.filter((x) => Array.from({ length: intentCount() }, (_, j) => intentIdAt(j)).includes(x));\n    savePack();\n    drawIntentRail();"]
 ];
 async function twoRuns() {
   const seen = new Map();

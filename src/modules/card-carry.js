@@ -21,7 +21,7 @@ import { v2AltLabel, v2BracketLines, v2CatKey, v2PlainMarker } from "./catalog-v
    that is gone has nothing left to mark, and the desk is told how many went. */
 const ID_LISTS=["favourites","hidden","cardOrder","removed"];
 const CARRIED="eCarriedNow";
-let bootStars=0, bootKept=0;
+let bootKept=0;
 
 function renameCard(from,to){
   const ov=pack.overrides||{};
@@ -464,8 +464,7 @@ function carryCardLayer(c){
   return alive;
 }
 /** The boot half, for a layer that arrives with no activation: a 1.16.7 desk's keys copied across,
- *  or a build carrying a new edition of its own catalog. Before the first rebuild, which is what
- *  drops a star whose card is not here. */
+ *  or a build carrying a new edition of its own catalog. Before the first rebuild. */
 function carryAtBoot(){
   rebuildBaseCards();
   if(BASE_M.length){
@@ -478,12 +477,11 @@ function carryAtBoot(){
     bootKept=rescueEdits(alive,(id,l)=>l,{},revOf(storedCatalog()));
     if(bootKept) keepOwnShelves(BASE_CATS);
     if(moved+bootKept || settled) savePack();
-    bootStars=(pack.favourites||[]).filter(id=>!alive.has(id)).length;
   }
   tellCarried();
 }
 function tellCarried(){
-  let kept=bootKept, stars=bootStars;
+  let kept=bootKept, stars=0;
   try{
     const v=JSON.parse(ssGet(CARRIED)||"null");
     ssDel(CARRIED);

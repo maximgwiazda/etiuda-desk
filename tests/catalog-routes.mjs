@@ -531,7 +531,9 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   check("30 a card this desk had removed, which the edition then retires, stays removed: out of the export as it was",
     !!gone && gone.cards.map(c => c.id).join(",") === "c-a,c-c",
     gone ? gone.cards.map(c => c.id).join(",") : "nothing");
-  fresh(); land(edition([], ["c-c"]));
+  fresh();
+  (await import(MOD("catalog-scope.js"))).carryCatalogState(CT.parseCatalogFile(JSON.stringify(edition([], ["c-c"]))), true);
+  land(edition([], ["c-c"]));
   check("31 control: an edition that drops the card instead, unedited, takes its star and its count, as it always did",
     listed() === "c-a,c-b" && PK.pack.favourites.join(",") === "c-b" && !("c-c" in PK.pack.useCounts),
     listed() + " | " + PK.pack.favourites.join(",") + " | " + JSON.stringify(PK.pack.useCounts));
