@@ -5865,7 +5865,7 @@ CASES.offersWait = async (s, swapSpec) => {
     TJ.joinTook({ leads: [{ team: "t-1", lead: "Anna", print: "1234", admitted: true, seen: true }] });
     /* The team's first listing counts as told, so it is set down as heard: a door an earlier leg left standing would hold it. The two
        below are news against it. */
-    ST.lsSet("eCatalogTold", JSON.stringify({ "t-1": [] }));
+    ST.lsSet("eCatalogTold", JSON.stringify({ "t-1": ["k-list-0"] }));
 
     SGN.signinNow();
     SGN.bootFirstSignin();

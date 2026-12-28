@@ -1799,8 +1799,8 @@ await block(async () => {
     return all;
   };
   const got = await via();
-  check(got.every(r => r.ok && r.text === 'Hello "Ada",\n\tyour order left.'),
-    "dw16 an answer with raw line breaks inside its JSON is shown with them, four times running: " + JSON.stringify(got[3]));
+  check(got.every(r => r.ok && r.text === 'Hello "Ada",\n your order left.'),
+    "dw16 an answer with raw line breaks inside its JSON is shown with them, a tab as a space, four times running: " + JSON.stringify(got[3]));
   if (PLANTS_OFF) skipPlant("dw16p the raw breaks left as they came (ETIUDA_PLANTS=off)");
   else {
     const red = await via(aiFrom(edited(AI_SRC, "q => q.replace(/\\r\\n?|\\n/g, ", "q => String(q).replace(/(?!)/g, ")));
