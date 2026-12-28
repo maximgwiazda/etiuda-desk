@@ -54,6 +54,11 @@ function act(name, arg){
   try{ return Promise.resolve(h.updateAct(name, arg)).catch(()=>"no"); }catch(e){ return Promise.resolve("no"); }
 }
 
+/* An act changes the buttons under the pointer, so the second press of a double press does nothing. A key press has detail 0. */
+function repeated(e){
+  return e.detail>1; /* plant:update-double-press */
+}
+
 /* ---- the words ---- */
 const put=(s,o)=>Object.keys(o).reduce((a,k)=>a.split("{"+k+"}").join(String(o[k])),s);
 /* MB of 1,048,576 bytes, as Windows shows a file's size. */
@@ -126,10 +131,10 @@ const sentence=x=>x && !/[.!?]$/.test(x) ? x+"." : x;
 
 /* ---- About's version row ---- */
 /* The line under the version and the buttons at the row's end; `key` moves only when a button does. `act` is the state's one act,
-   [name, word] or null; `of` is another state to word, where the standing one is to be measured against it. */
+   [name, word] or null; `lead` the state's title where the line opens with it; `of` another state to word, to measure against. */
 function aboutSays(of){
   const s=of||now, offer=updateOffered();
-  let line, acts=[];
+  let line, lead="", acts=[];
   const say=sayOf(s);
   /* A folder the setup refused is spoken of as if that had been known from the start. */
   const known=refusedFolder(s); /* plant:update-about-folder */
@@ -138,7 +143,8 @@ function aboutSays(of){
     line=put(t("Newest available: {VERSION}. On this computer it is installed by running its installer."),{VERSION:s.version});
     acts=say.acts;
   } else if(say){
-    line=sentence(say.title)+" "+sentence(say.about||say.line);
+    lead=sentence(say.title);
+    line=lead+" "+sentence(say.about||say.line);
     acts=say.acts;
   } else line=s.is==="newest" || s.is==="installed" ? t("This is the newest version.")
     : s.is==="none" ? t("No version newer than this build has been published.")
@@ -147,7 +153,7 @@ function aboutSays(of){
   const buttons=acts.map(a=>'<button type="button" class="btn" data-up="'+a[0]+'">'+esc(a[1])+'</button>').join("")
     +(see ? '<button type="button" class="btn about-see" id="setUpdateSee" data-up="see" data-e-open="update" title="'+esc(t("Opens the page of this release"))+'">'
       +esc(t("See what's new"))+'</button>' : "");
-  return {line, offer, buttons, act:acts[0]||null, key:uiLang()+"|"+acts.map(a=>a[0]+a[1]).join()+(see ? "|see" : "")};
+  return {line, lead, offer, buttons, act:acts[0]||null, key:uiLang()+"|"+acts.map(a=>a[0]+a[1]).join()+(see ? "|see" : "")};
 }
 /* For Settings' About page under a host, null in a browser, where nothing is looked for. */
 function updateAbout(){ return updateHost() ? aboutSays() : null; }
@@ -178,7 +184,7 @@ function menuOnShow(){
   if(b && typeof b.getClientRects==="function" && !b.getClientRects().length) return false; /* plant:update-no-menu */
   return true;
 }
-let foot=null;
+let foot=null, footWords={line:"", rest:"", room:""};
 /* The foot's credit in its parts: the maker, the program and its version, the licence. `who` is the maker's name, inflected in Polish,
    the two words before the sign. */
 function creditParts(){
@@ -210,24 +216,31 @@ function paintFoot(){
     foot.innerHTML=footHtml(creditParts(), up.act);
     if(had){ const b=foot.querySelector("button"); if(b) b.focus({preventScroll:true}); }
   }
+  /* At the foot the act stands beside a ready version's title, so the sentence about Restart is left to About and the bubble. */
+  const words=now.is==="ready" && !now.allUsers ? up.lead : up.line;
   /* While a download's numbers move the sentence keeps the room of its longest, so the act stays where it is. */
-  const room=now.is==="downloading" ? aboutSays(Object.assign({}, now, {got:now.size})).line : up.line;
-  const line=foot.querySelector(".sf-line"), ghost=foot.querySelector(".sf-ghost");
-  if(line.textContent!==up.line) line.textContent=up.line;
-  if(ghost.textContent!==room) ghost.textContent=room;
+  footWords={line:words, rest:now.is==="refused" && up.lead ? up.line.slice(up.lead.length+1) : "",
+    room:now.is==="downloading" ? aboutSays(Object.assign({}, now, {got:now.size})).line : words};
   fitFoot();
 }
-/* Short of width the maker and the licence leave first, then the sentence fades, whole in its tooltip; the act is never cut. */
+/* Short of width the maker and the licence leave first, then a refusal's title, so that its reason is read, then the sentence
+   fades. The tooltip keeps the whole; the act is never cut. */
 function fitFoot(){
   if(!foot) return;
-  const say=foot.querySelector(".sf-say"), line=foot.querySelector(".sf-line");
+  const say=foot.querySelector(".sf-say"), line=foot.querySelector(".sf-line"), ghost=foot.querySelector(".sf-ghost");
+  const put=(el,x)=>{ if(el.textContent!==x) el.textContent=x; };
+  const over=()=>say.scrollWidth>say.clientWidth;
+  put(line, footWords.line);
+  put(ghost, footWords.room);
   statusPlace();
   foot.classList.remove("tight");
-  if(say.scrollWidth>say.clientWidth) foot.classList.add("tight");
+  if(over()) foot.classList.add("tight");
+  const short=!!footWords.rest && over();
+  if(short){ put(line, footWords.rest); put(ghost, footWords.rest); }
   const cut=line.getBoundingClientRect().width>say.getBoundingClientRect().width+.5;
   say.classList.toggle("is-cut", cut);
   say.classList.toggle("cut-r", cut);
-  const tip=cut ? line.textContent : "";
+  const tip=cut || short ? footWords.line : "";
   if(say.title!==tip) say.title=tip;
 }
 
@@ -357,7 +370,7 @@ function wireBubble(el){
   el.addEventListener("mousedown", e=>e.preventDefault());
   el.addEventListener("click", e=>{
     const b=e.target.closest ? e.target.closest("[data-up]") : null;
-    if(b) bubblePress(b.getAttribute("data-up"));
+    if(b && !repeated(e)) bubblePress(b.getAttribute("data-up"));
   });
   // Keys on its buttons are its own, not the list's or the tabs'.
   el.addEventListener("keydown", e=>{ if(/^(Tab|Enter| |Arrow|Home|End|Page)/.test(e.key)) e.stopPropagation(); });
@@ -560,7 +573,7 @@ function wireUpdateOffer(){
     ["input","pointerdown","keydown"].forEach(n=>document.addEventListener(n, fold, true));
     document.addEventListener("click", e=>{
       const b=e.target && e.target.closest ? e.target.closest(".up-ab [data-up], #stxUpdate [data-up]") : null;
-      if(b) aboutPress(b.getAttribute("data-up"));
+      if(b && !repeated(e)) aboutPress(b.getAttribute("data-up"));
     });
     if(typeof addEventListener==="function") addEventListener("resize", fitFoot);
     watchPage();

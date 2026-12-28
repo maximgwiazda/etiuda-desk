@@ -2885,7 +2885,7 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
   mask-composite:intersect}
 body.glass-off #stxEvent::before,body.glass-off .stx-bad::before,body.glass-off #stxUpdate::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
 /* The update's line at the foot where no Menu is on show (update-offer.js): the signature's ink and patch, one line, only the act and
-   a cut sentence taking the pointer. The ghost holds the room of the longest the sentence gets while a download runs. */
+   a shortened sentence taking the pointer. The ghost holds the room of the longest the sentence gets while a download runs. */
 #stxUpdate{position:relative;display:flex;align-items:baseline;width:max-content;max-width:var(--stx-max,calc(100vw - 32px));white-space:pre;
   color:color-mix(in srgb,var(--ink) 78%,transparent);text-shadow:0 0 2px var(--bg),0 0 4px var(--bg);font-variant-numeric:tabular-nums}
 #stx>:not(:empty)~#stxUpdate{margin-top:7px}
@@ -2893,7 +2893,7 @@ body.glass-off #stxEvent::before,body.glass-off .stx-bad::before,body.glass-off 
 #stxUpdate>.sf-say{flex:0 1 auto;min-width:0;display:grid;grid-template-columns:max-content;overflow:hidden}
 .sf-say>span{grid-area:1/1}
 .sf-say>.sf-ghost{visibility:hidden}
-.sf-say.is-cut{pointer-events:auto}
+.sf-say[title]:not([title=""]){pointer-events:auto}
 .sf-act{pointer-events:auto;margin:0 0 0 .45em;padding:0;border:0;background:none;font:inherit;color:inherit;text-shadow:inherit;
   text-decoration:underline;text-underline-offset:3px;cursor:default}
 .sf-act:hover,.sf-act:focus-visible{color:var(--accent)}
@@ -23651,6 +23651,9 @@ What is typed here stays in this browser.`;
       return Promise.resolve("no");
     }
   }
+  function repeated(e) {
+    return e.detail > 1;
+  }
   var put2 = (s, o) => Object.keys(o).reduce((a, k) => a.split("{" + k + "}").join(String(o[k])), s);
   var mbOf = (b) => Math.floor((b || 0) / 1048576);
   var sizeMb = (s) => Math.round((s.size || 0) / 1048576);
@@ -23747,7 +23750,7 @@ What is typed here stays in this browser.`;
   var sentence = (x) => x && !/[.!?]$/.test(x) ? x + "." : x;
   function aboutSays(of) {
     const s = of || now, offer = updateOffered();
-    let line, acts = [];
+    let line, lead = "", acts = [];
     const say = sayOf(s);
     const known = refusedFolder(s);
     if (s.is === "admin" || known && s.act !== "folder") line = put2(t("Newest available: {VERSION}. An administrator installs it on this computer."), { VERSION: s.version });
@@ -23755,12 +23758,13 @@ What is typed here stays in this browser.`;
       line = put2(t("Newest available: {VERSION}. On this computer it is installed by running its installer."), { VERSION: s.version });
       acts = say.acts;
     } else if (say) {
-      line = sentence(say.title) + " " + sentence(say.about || say.line);
+      lead = sentence(say.title);
+      line = lead + " " + sentence(say.about || say.line);
       acts = say.acts;
     } else line = s.is === "newest" || s.is === "installed" ? t("This is the newest version.") : s.is === "none" ? t("No version newer than this build has been published.") : t("Whether a newer version exists could not be checked just now.");
     const see = offer || s.is === "installed" || s.is === "newest";
     const buttons = acts.map((a) => '<button type="button" class="btn" data-up="' + a[0] + '">' + esc(a[1]) + "</button>").join("") + (see ? '<button type="button" class="btn about-see" id="setUpdateSee" data-up="see" data-e-open="update" title="' + esc(t("Opens the page of this release")) + '">' + esc(t("See what's new")) + "</button>" : "");
-    return { line, offer, buttons, act: acts[0] || null, key: uiLang() + "|" + acts.map((a) => a[0] + a[1]).join() + (see ? "|see" : "") };
+    return { line, lead, offer, buttons, act: acts[0] || null, key: uiLang() + "|" + acts.map((a) => a[0] + a[1]).join() + (see ? "|see" : "") };
   }
   function updateAbout() {
     return updateHost() ? aboutSays() : null;
@@ -23791,6 +23795,7 @@ What is typed here stays in this browser.`;
     return true;
   }
   var foot = null;
+  var footWords = { line: "", rest: "", room: "" };
   function creditParts() {
     const by = t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}", "2026"), who = /(\S+ \S+) ©/.exec(by);
     return { by, who: who ? who[1] : "", app: t("Etiuda Desk"), version: E_VERSION, lic: t("Etiuda Source-Available Licence 1.0") };
@@ -23827,22 +23832,35 @@ What is typed here stays in this browser.`;
         if (b) b.focus({ preventScroll: true });
       }
     }
-    const room = now.is === "downloading" ? aboutSays(Object.assign({}, now, { got: now.size })).line : up3.line;
-    const line = foot.querySelector(".sf-line"), ghost = foot.querySelector(".sf-ghost");
-    if (line.textContent !== up3.line) line.textContent = up3.line;
-    if (ghost.textContent !== room) ghost.textContent = room;
+    const words = now.is === "ready" && !now.allUsers ? up3.lead : up3.line;
+    footWords = {
+      line: words,
+      rest: now.is === "refused" && up3.lead ? up3.line.slice(up3.lead.length + 1) : "",
+      room: now.is === "downloading" ? aboutSays(Object.assign({}, now, { got: now.size })).line : words
+    };
     fitFoot();
   }
   function fitFoot() {
     if (!foot) return;
-    const say = foot.querySelector(".sf-say"), line = foot.querySelector(".sf-line");
+    const say = foot.querySelector(".sf-say"), line = foot.querySelector(".sf-line"), ghost = foot.querySelector(".sf-ghost");
+    const put3 = (el, x) => {
+      if (el.textContent !== x) el.textContent = x;
+    };
+    const over = () => say.scrollWidth > say.clientWidth;
+    put3(line, footWords.line);
+    put3(ghost, footWords.room);
     place();
     foot.classList.remove("tight");
-    if (say.scrollWidth > say.clientWidth) foot.classList.add("tight");
+    if (over()) foot.classList.add("tight");
+    const short = !!footWords.rest && over();
+    if (short) {
+      put3(line, footWords.rest);
+      put3(ghost, footWords.rest);
+    }
     const cut = line.getBoundingClientRect().width > say.getBoundingClientRect().width + 0.5;
     say.classList.toggle("is-cut", cut);
     say.classList.toggle("cut-r", cut);
-    const tip = cut ? line.textContent : "";
+    const tip = cut || short ? footWords.line : "";
     if (say.title !== tip) say.title = tip;
   }
   function paintMarks() {
@@ -23985,7 +24003,7 @@ What is typed here stays in this browser.`;
     el.addEventListener("mousedown", (e) => e.preventDefault());
     el.addEventListener("click", (e) => {
       const b = e.target.closest ? e.target.closest("[data-up]") : null;
-      if (b) bubblePress(b.getAttribute("data-up"));
+      if (b && !repeated(e)) bubblePress(b.getAttribute("data-up"));
     });
     el.addEventListener("keydown", (e) => {
       if (/^(Tab|Enter| |Arrow|Home|End|Page)/.test(e.key)) e.stopPropagation();
@@ -24211,7 +24229,7 @@ What is typed here stays in this browser.`;
       ["input", "pointerdown", "keydown"].forEach((n) => document.addEventListener(n, fold2, true));
       document.addEventListener("click", (e) => {
         const b = e.target && e.target.closest ? e.target.closest(".up-ab [data-up], #stxUpdate [data-up]") : null;
-        if (b) aboutPress(b.getAttribute("data-up"));
+        if (b && !repeated(e)) aboutPress(b.getAttribute("data-up"));
       });
       if (typeof addEventListener === "function") addEventListener("resize", fitFoot);
       watchPage();

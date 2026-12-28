@@ -2885,7 +2885,7 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
   mask-composite:intersect}
 body.glass-off #stxEvent::before,body.glass-off .stx-bad::before,body.glass-off #stxUpdate::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
 /* The update's line at the foot where no Menu is on show (update-offer.js): the signature's ink and patch, one line, only the act and
-   a cut sentence taking the pointer. The ghost holds the room of the longest the sentence gets while a download runs. */
+   a shortened sentence taking the pointer. The ghost holds the room of the longest the sentence gets while a download runs. */
 #stxUpdate{position:relative;display:flex;align-items:baseline;width:max-content;max-width:var(--stx-max,calc(100vw - 32px));white-space:pre;
   color:color-mix(in srgb,var(--ink) 78%,transparent);text-shadow:0 0 2px var(--bg),0 0 4px var(--bg);font-variant-numeric:tabular-nums}
 #stx>:not(:empty)~#stxUpdate{margin-top:7px}
@@ -2893,7 +2893,7 @@ body.glass-off #stxEvent::before,body.glass-off .stx-bad::before,body.glass-off 
 #stxUpdate>.sf-say{flex:0 1 auto;min-width:0;display:grid;grid-template-columns:max-content;overflow:hidden}
 .sf-say>span{grid-area:1/1}
 .sf-say>.sf-ghost{visibility:hidden}
-.sf-say.is-cut{pointer-events:auto}
+.sf-say[title]:not([title=""]){pointer-events:auto}
 .sf-act{pointer-events:auto;margin:0 0 0 .45em;padding:0;border:0;background:none;font:inherit;color:inherit;text-shadow:inherit;
   text-decoration:underline;text-underline-offset:3px;cursor:default}
 .sf-act:hover,.sf-act:focus-visible{color:var(--accent)}
