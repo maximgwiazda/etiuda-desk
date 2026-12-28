@@ -1,5 +1,6 @@
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
 import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, INTENT_BLANK_CLEARS, SW_STORE } from "./content-model.js";
+import { scenarioFields } from "./edit-over.js";
 import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edFocusUnless, edKept, edMarkClean, edNavHtml, edReopen, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
@@ -15,7 +16,7 @@ import { markCutText } from "./cut-text.js";
 import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { removeIntent } from "./favourites.js";
 import { catIconAuto, catIconFor, catIconKey, catIconSvg, catSlot, catSlotAuto, categoryIsOverridden, hueIsOffered, resetCategory } from "./cat-identity.js";
-import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden } from "./intent-id.js";
+import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden, saveIntentOrder } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
 import { eWhenStored } from "./storage.js";
@@ -483,11 +484,11 @@ function openIntentEditor(idx, fromManage, onMade){
     }
     if(isNew){
       newId=uid("ui:");
-      pack.intentCustom.push(Object.assign({id:newId},next));
+      pack.intentCustom.push(Object.assign({id:newId},scenarioFields(next)));
     } else if(isCustom){
       const ix=(pack.intentCustom||[]).findIndex(x=>x.id===id);
       if(ix<0){ toastRefusal(t("Scenario not found")); return; }
-      pack.intentCustom[ix]=Object.assign({id:id},next);
+      pack.intentCustom[ix]=Object.assign({id:id},scenarioFields(next,pack.intentCustom[ix]));
     } else {
       /* Only what differs from the catalog's own wording is kept, so a field left as the catalog has it takes the next
          edition's (overrideAgainstBase in card-model.js, for a card). Nothing differing is no edit. */
@@ -505,6 +506,7 @@ function openIntentEditor(idx, fromManage, onMade){
     }
     const done=isNew ? null : edSaving();
     const stored=savePack(); refreshAfterIntents();
+    if(isNew) saveIntentOrder();
     const said=at=>ok=>{ if(!ok) return; toast(isNew?"Scenario added":"Scenario saved"); const el=at(); if(el) edPanelSaved(el); };
     /* As in the card editor: Save keeps the screen, and a new intent is re-opened on the
        index it landed at so a second Save edits it rather than adding another. */

@@ -41,6 +41,9 @@ const MOD = n => pathToFileURL(join(MODDIR, n)).href;
 /* A PLANT IN A SCRATCH COPY OF ONE MODULE: its tagged line replaced, its imports pointed back at src/modules, so it shares the
    state a leg has set there, and `fn` is given it. A string, which fails the check, where the tag is not on exactly one line. */
 const PLANTS_ON = process.env.ETIUDA_PLANTS !== "off";
+/* A body unlike any other card's, so no two fixtures count as near twins. */
+const ownWords = id => { let h = 7, s = ""; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  for (let i = 0; i < 40; i++) { h = (h * 1103515245 + 12345) >>> 0; s += String.fromCharCode(97 + (h >>> 16) % 26); } return s; };
 const withPlanted = async (file, tag, line, fn) => {
   const fs = await import("node:fs"), os = await import("node:os");
   const lines = fs.readFileSync(join(MODDIR, file), "utf8").split("\n");
@@ -298,9 +301,9 @@ const eq = (got, want) => got === want ? true
     () => eq(both(P, TABLED),
       "Ingrid/Ingrid|Karen/Karen|Helen/Helen|Carmen/Carmen|Doris/Doris|Maniu/Mani|Broniu/Broni|Franiu/Frani|Heniu/Henia|Józiu/Józia"
       + "|Kaziu/Kazia|Gawle/Gawła|Lwie/Lwa|Anastasio/Anastasii"));
-  const GENDER = () => [both(P, ["Jennifer", "Michal", "Anna"], "f"), both(P, ["Jennifer", "Michal"], "m"), both(P, ["Jennifer"], "n"),
-    both(P, ["Jennifer"])].join(" ; ");
-  const GENDER_WANT = "Jennifer/Jennifer|Michal/Michal|Anno/Anny ; Jenniferze/Jennifera|Michale/Michała ; Jenniferze/Jennifera ; Jenniferze/Jennifera";
+  const GENDER = () => [both(P, ["Gretchen", "Michal", "Anna"], "f"), both(P, ["Gretchen", "Michal"], "m"), both(P, ["Gretchen"], "n"),
+    both(P, ["Gretchen"])].join(" ; ");
+  const GENDER_WANT = "Gretchen/Gretchen|Michal/Michal|Anno/Anny ; Gretchenie/Gretchena|Michale/Michała ; Gretchenie/Gretchena ; Gretchenie/Gretchena";
   check("polish.js", "1209n2 a woman's name ending in a consonant stays as typed in both cases; male, open and no gender decline it as before",
     () => eq(GENDER(), GENDER_WANT));
   const PLAIN = ["Stanislaw", "Pawel", "Michal", "Rafal", "Lukasz", "Jozef", "Grazyna", "Malgorzata", "Elzbieta", "Bozena", "Zaneta", "Blażej"];
@@ -353,16 +356,20 @@ const eq = (got, want) => got === want ? true
   const CAROL_WANT = "Carolu/Carola ; Carol/Carol ; Carol/Carol ; Carol/Carol";
   check("polish.js", "1209n13 Carol set male declines (Carolu, Carola), and stays as typed with no gender known, set female and open",
     () => eq(carol(P), CAROL_WANT));
+  const SPELT = ["Yuliia", "Nataliia", "Anastasiia", "Patricia", "Alicia", "Lucia", "Marcia", "Vivek", "Abhishek", "Derek", "Tarek", "Malek", "Jessica", "Monica", "Veronica", "Bianca", "Erica", "Angelica", "Francesca", "Rebecca"];
+  const SPELT_WANT = "Yuliio/Yulii|Nataliio/Natalii|Anastasiio/Anastasii|Patricio/Patricii|Alicio/Alicii|Lucio/Lucii|Marcio/Marcii|Viveku/Viveka|Abhisheku/Abhisheka|Dereku/Dereka|Tareku/Tareka|Maleku/Maleka|Jessico/Jessiki|Monico/Moniki|Veronico/Veroniki|Bianco/Bianki|Erico/Eriki|Angelico/Angeliki|Francesco/Franceski|Rebecco/Rebekki";
+  check("polish.js", "1209n14 a passport's -iia, a -cia after a vowel, the listed -ek and -ca names each take the form Polish writes",
+    () => eq(both(P, SPELT), SPELT_WANT));
   const hyphened = M => [both(M, ["Anna-Maria", "Jan-Paweł", "Jan-Pawel", "Mary-Jane"]), both(M, ["Anna-Ingrid", "Ewa-Ruth"], "f"),
     ["Jan-Pawel", "Malgorzata-Anna"].map(n => M.plFirstName(n)).join("|")].join(" ; ");
-  const PLANTS_PL = [["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
+  const PLANTS_PL = [["pl-iia", "", "1209n14", M => both(M, SPELT), null], ["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
     ["pl-women-m", "  return PL_NAMES[n.toLowerCase()] || PL_WOMEN[n.toLowerCase()];", "1209n13", carol, CAROL_WANT],
     ["pl-women", "\"\",", "1209n12", womenRead, WOMEN_WANT + " ; " + WOMEN.join("|")],
     ["pl-hyphen-voc", "", "1209n11", hyphened, HYPHENED_WANT], ["pl-hyphen-gen", "", "1209n11", hyphened, HYPHENED_WANT],
     ["pl-hyphen-first", "", "1209n11", hyphened, HYPHENED_WANT],
     ["pl-exempt", "  if(PL_VOC_EXEMPT.has(typed.toLowerCase())) return null;", "1209n9", M => both(M, NOT_NAMES), NOT_NAMES_WANT],
-    ["pl-gender", "", "1209n2", M => [both(M, ["Jennifer", "Michal", "Anna"], "f"), both(M, ["Jennifer", "Michal"], "m"),
-    both(M, ["Jennifer"], "n"), both(M, ["Jennifer"])].join(" ; "), GENDER_WANT],
+    ["pl-gender", "", "1209n2", M => [both(M, ["Gretchen", "Michal", "Anna"], "f"), both(M, ["Gretchen", "Michal"], "m"),
+    both(M, ["Gretchen"], "n"), both(M, ["Gretchen"])].join(" ; "), GENDER_WANT],
     ["pl-letters", "  return typed;", "1209n3", M => both(M, PLAIN), null],
     ["pl-plain", "", "1209n5", M => ["Lucja"].map(n => M.plFirstName(n) + "/" + M.plVocative(n) + "/" + M.plGenitive(n)).join("|"), "Lucja/Lucjo/Lucji"]];
   for (const [tag, line, leg, read, want] of PLANTS_PL) {
@@ -996,6 +1003,100 @@ const CARD_B = {
         return eq(read(["pl", "en"]), read(["en", "pl"]));
       });
   } finally { CM.setContentLangs(wasLangs); }
+}
+
+/* ------------------------------------------------------------------ spell.js, card-search.js, rail-list.js: the words that match */
+{
+  const SP = await import(MOD("spell.js"));
+  const CS = await import(MOD("card-search.js"));
+  const RL = await import(MOD("rail-list.js"));
+  const CM = await import(MOD("content-model.js"));
+  const II = await import(MOD("intent-id.js"));
+  const AS = await import(MOD("app-state.js"));
+  const DM = await import(MOD("dom.js"));
+  const had = { en: CM.SW_STORE.en.slice(), pl: CM.SW_STORE.pl.slice(), ids: CM.SW_IDS.slice(), order: II.intentOrder,
+    cards: AS.cards, doc: globalThis.document };
+  const reply = (id, en) => ({ id, c: "gen", t: "Reply " + id, en });
+  const catalog = list => { AS.setCards(list); SP.dropCatalogVocab(); };
+  /* The ids the desk lists for a typed query. */
+  const listed = (q, spell = SP, search = CS) => {
+    const terms = spell.cardSearchTerms(q);
+    return AS.cards.filter(m => search.cardMatchesSearch(m, terms)).map(m => m.id).join();
+  };
+  const grab = box => {
+    globalThis.document = { querySelector: s => (s === "#intent" ? box : null), createElement: () => ({ getContext: () => null }), createRange: () => null };
+    DM.grabDom();
+  };
+  const put = (key, list) => { CM.SW_STORE[key].length = 0; list.forEach(v => CM.SW_STORE[key].push(v)); };
+  const scenarios = list => {
+    put("en", list); put("pl", list);
+    CM.setIntentIds(list.map((_, i) => "q-w" + i)); II.snapshotBaseIntents(); II.setIntentOrder(list.map((_, i) => i));
+  };
+  /* The scenarios the panel matches for what is in the box. */
+  const matched = (box, q, rail = RL) => { box.value = q; rail.displayIntentRows(); return AS.railOrder.join(); };
+  const box = { value: "" };
+  grab(box);
+  try {
+    // [16-2]
+    const held = spell => {
+      catalog([reply("a", "The fee is 125,00 today."), reply("b", "Order 12500 is ready."), reply("c", "Change of e-mail address."), reply("d", "Your email is noted.")]);
+      return eq([listed("125,00", spell), listed("e-mail", spell).split(",").includes("c")].join("|"), "a|true");
+    };
+    check("spell.js", "a word a reply holds as typed is not corrected away: a sum, and e-mail beside replies that say email", () => held(SP));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP spell.js: lifting plant:typed-held turns the as-typed leg red (ETIUDA_PLANTS=off)"); }
+    else await check("spell.js", "lifting plant:typed-held corrects 125,00 to 12500, so the as-typed leg goes red",
+      () => withPlanted("spell.js", "typed-held", "  return false;", spell => held(spell) !== true));
+    // [16-3]
+    const joined = search => {
+      scenarios(["Wi-Fi on the train"]);
+      catalog([reply("w", "Wi-Fi is free."), reply("h", "Send us an e-mail."), reply("p", "Check your email."), reply("n", "In 2-3 days.")]);
+      return eq(["wifi", "wi-fi", "email", "e-mail", "23"].map(q => listed(q, SP, search)).concat(matched(box, "wifi"), matched(box, "wi-fi")).join("|"),
+        "w|w|h,p|h,p||0|0");
+    };
+    check("card-search.js", "a hyphenated word is found joined and apart, in replies and scenarios, and a range of digits is left alone", () => joined(CS));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP card-search.js: lifting plant:joined-forms turns the hyphen leg red (ETIUDA_PLANTS=off)"); }
+    else await check("card-search.js", "lifting plant:joined-forms loses wifi, so the hyphen leg goes red",
+      () => withPlanted("card-search.js", "joined-forms", "  return s;", search => joined(search) !== true));
+    // [16-m1]
+    const signs = spell => {
+      catalog([reply("g", "A glaze."), reply("m", "A mug, €12.")]);
+      return eq(["\"glaze\"", "„glaze”", "(glaze)", "mug.", "#mug", "€"].map(q => listed(q, spell)).join("|"), "g|g|g|m|m|m");
+    };
+    check("spell.js", "signs round a typed word do not count, and a sign typed alone stays", () => signs(SP));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP spell.js: lifting plant:bare-word turns the signs leg red (ETIUDA_PLANTS=off)"); }
+    else await check("spell.js", "lifting plant:bare-word keeps the quotation marks, so the signs leg goes red",
+      () => withPlanted("spell.js", "bare-word", "const bareWord=term=>term;", spell => signs(spell) !== true));
+    // [16-7]
+    const mistyped = rail => {
+      scenarios(["Glaze cracks", "Zorble question"]);
+      catalog([reply("g", "The glaze is food safe.")]);
+      return eq([matched(box, "galze", rail), matched(box, "zorbel", rail)].join("|"), "0|1");
+    };
+    check("rail-list.js", "a typing error is mended for scenarios too, a word only a scenario has among them", () => mistyped(RL));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:rail-corrected turns the mistyped leg red (ETIUDA_PLANTS=off)"); }
+    else await check("rail-list.js", "lifting plant:rail-corrected scores the scenarios by the raw words, so the mistyped leg goes red",
+      () => withPlanted("rail-list.js", "rail-corrected", "  const terms=railQuery()?splitWords(railQuery()):[];", rail => mistyped(rail) !== true));
+    // [16-4]
+    const SC = await import(MOD("scoring.js"));
+    const cased = search => {
+      scenarios([]);
+      catalog([reply("y", "Karty pokładowe."), reply("a", "Karta jest ważna."), reply("x", "Karton pod drzwiami.")]);
+      const grade = m => SC.termFieldQuality(CS.cardSearchIndex(m), "body", "karta");
+      return eq(listed("karta", SP, search) + "|" + (grade(AS.cards[0]) === 1) + "|" + (grade(AS.cards[1]) > 1), "y,a|true|true");
+    };
+    check("card-search.js", "a short Polish word finds its other case endings, at the lowest grade, and not a longer word", () => cased(CS));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP card-search.js: lifting plant:case-ending turns the endings leg red (ETIUDA_PLANTS=off)"); }
+    else await check("card-search.js", "lifting plant:case-ending loses karty, so the endings leg goes red",
+      () => withPlanted("card-search.js", "case-ending", "    hit=terms.every(t => hay.indexOf(t)!==-1 || uniq.some(w=>wordMatchesTerm(w,t)));", search => cased(search) !== true));
+    // [16-end]
+    box.value = "";
+  } finally {
+    grab(null);
+    if (had.doc === undefined) delete globalThis.document; else globalThis.document = had.doc;
+    AS.setCards(had.cards); SP.dropCatalogVocab();
+    put("en", had.en); put("pl", had.pl);
+    CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+  }
 }
 
 /* ------------------------------------------------------------------ card-model.js */
@@ -2578,11 +2679,10 @@ const CARD_B = {
 }
 
 /* ------------------------------------------------------------------ favourites.js
-   THE DATA-LOSS INVARIANT, in the module's own words: departed ids take their stars "but ONLY
-   while a CATALOG is loaded. Pruning without one treats every card as deleted, so a single boot
-   after an eject, a missing sibling or a failed import silently erases the lot. Custom cards do
-   not count as a catalog." Both halves are asserted, because the half that matters is the one
-   where nothing is pruned. */
+   THE DATA-LOSS INVARIANT, in the module's own words: a star stays through a redraw, and departed ids
+   take their tallies "but ONLY while a CATALOG is loaded. Pruning without one treats every card as
+   deleted, so a single boot after an eject, a missing sibling or a failed import silently erases the
+   lot. Custom cards do not count as a catalog." */
 {
   const F = await import(MOD("favourites.js"));
   const P = await import(MOD("pack.js"));
@@ -2592,15 +2692,22 @@ const CARD_B = {
     A.setCards(cards); P.pack.favourites = favs;
     try { return fn(); } finally { A.setCards(hadCards); P.pack.favourites = hadFavs; }
   };
-  check("favourites.js", "a star on a card that has departed the catalog is pruned",
+  /* The stars and counts a redraw leaves, one count of them on a card the desk does not have. */
+  const starsAndCounts = () => {
+    const had = P.pack.useCounts;
+    P.pack.useCounts = { departed: 3 };
+    try { F.syncFavouritesMeta(); return P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts); }
+    finally { P.pack.useCounts = had; }
+  };
+  check("favourites.js", "a star on a card this catalog does not have stays through a redraw, and its counts go",
     () => withDesk([{ id: "k1", c: "bay" }, { id: "k2", c: "bay" }], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1"); }));
+      () => eq(starsAndCounts(), "k1,departed|{}")));
   check("favourites.js", "but with no catalog loaded NOTHING is pruned, or an eject erases the lot",
     () => withDesk([{ id: "k1", c: "bay", _custom: true }], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1,departed"); }));
+      () => eq(starsAndCounts(), 'k1,departed|{"departed":3}')));
   check("favourites.js", "and an empty desk prunes nothing either",
     () => withDesk([], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1,departed"); }));
+      () => eq(starsAndCounts(), 'k1,departed|{"departed":3}')));
 
   /* A RETIRED CARD IS ASLEEP (C07): in no list, yet alive for everything personal that follows a
      card. The two catalogs differ by the flag alone, so the flag is what each leg holds. */
@@ -2614,17 +2721,17 @@ const CARD_B = {
     finally { P.BASE_M.length = 0; hadBase.forEach(m => P.BASE_M.push(m));
       P.pack.useCounts = hadCounts; P.pack.useAt = hadAt; P.pack.removed = hadRemoved; }
   };
-  check("favourites.js", "a retired card keeps its star and its counts while it is in no list, and a departed one loses both",
+  check("favourites.js", "a retired card keeps its star and its counts while it is in no list, and a departed one loses its counts",
     () => asleepDesk(true, () => {
       F.syncFavouritesMeta();
       return eq(P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts) + "|" + JSON.stringify(P.pack.useAt),
-        'k1,k2|{"k1":2,"k2":5}|{"k2":"2026-09-01"}');
+        'k1,k2,departed|{"k1":2,"k2":5}|{"k2":"2026-09-01"}');
     }));
-  check("favourites.js", "CONTROL: the same card with no flag is a departed one, and its star and counts go",
+  check("favourites.js", "CONTROL: the same card with no flag is a departed one, and its counts go",
     () => asleepDesk(false, () => {
       F.syncFavouritesMeta();
       return eq(P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts) + "|" + JSON.stringify(P.pack.useAt),
-        'k1|{"k1":2}|{}');
+        'k1,k2,departed|{"k1":2}|{}');
     }));
   check("favourites.js", "and its day counts, which the picker's 28 days are summed from, wait for it too, while a departed card's go",
     () => asleepDesk(true, () => {
@@ -3443,6 +3550,81 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ revision.js, what a loaded revision says it brought */
+{
+  const RV = await import(MOD("revision.js")), RN = await import(MOD("revision-news.js"));
+  const EM = await import(MOD("edition-marks.js")), ST = await import(MOD("storage.js")), AS = await import(MOD("app-state.js"));
+  const news = kinds => ({ r: 13, e: "", items: kinds.map((k, i) => ({ id: "c-rv" + i, kind: k, used: false, uses: 0 })) });
+  const titles = M => [["new", "new"], ["new"], ["new", "changed"], ["gone", "gone"], ["changed", "gone"]].map(k => M.titleOf(news(k))).join(" | ");
+  const want = "Rev 13 loaded: 2 replies added | Rev 13 loaded: 1 reply added | Rev 13 loaded: 2 replies changed or added"
+    + " | Rev 13 loaded: 2 replies are withdrawn | Rev 13 loaded: 2 replies have changed";
+  const hadCards = AS.cards, hadCats = AS.cats.slice();
+  try {
+    check("revision.js", "1007rv1 a loaded revision says new, changed or added, or withdrawn by what it brought, and the list's own line says added where all are new", () => {
+      AS.setCards([{ id: "c-rv0", en: "One." }, { id: "c-rv1", en: "Two." }]);
+      AS.setCats([]);
+      ST.lySet("EditionMarks", JSON.stringify({ cards: { "c-rv0": { k: "new" }, "c-rv1": { k: "new" } } }));
+      EM.forgetEditionMarks();
+      RN.keepNewsNow(news(["new", "new"]));
+      AS.setEditionView(true);
+      const bar = (/<span><b>.*?<\/span>/.exec(RV.editionBarHtml()) || [""])[0];
+      return eq(titles(RV) + " || " + bar, want + " || <span><b>2</b> replies added</span>");
+    });
+    if (PLANTS_ON) await check("revision.js", "1007rv1p with what was brought unread the title says changed of replies that are new",
+      () => withPlanted("revision.js", "rev-title-kinds", "  ", M => titles(M) !== want));
+  } finally {
+    AS.setEditionView(false); AS.setCards(hadCards); AS.setCats(hadCats);
+    ST.lyDel("EditionMarks"); ST.lyDel("News"); EM.forgetEditionMarks();
+  }
+}
+
+/* ------------------------------------------------------------------ note-pane.js, the note the keys open */
+{
+  const NP = await import(MOD("note-pane.js")), AS = await import(MOD("app-state.js")), Dom = await import(MOD("dom.js"));
+  const had = ["document", "addEventListener", "innerWidth", "innerHeight", "getComputedStyle", "requestAnimationFrame", "matchMedia"].map(k => [k, globalThis[k]]);
+  const mk = () => ({ style: {}, dataset: {}, className: "", id: "", innerHTML: "", offsetWidth: 100, offsetHeight: 50, scrollWidth: 0, clientWidth: 0, scrollHeight: 0, clientHeight: 0,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null,
+    appendChild() {}, querySelector: () => null, querySelectorAll: () => [], remove() {}, contains: () => false, getContext: () => ({}),
+    getBoundingClientRect: () => ({ top: 10, left: 10, width: 300, height: 100, right: 310, bottom: 110 }) });
+  const card = Object.assign(mk(), { dataset: { id: "c-np1" }, querySelector: s => (s === '[data-act="note"]' ? {} : null) });
+  const block = { dataset: { v: "0" }, closest: () => card };
+  card.querySelectorAll = () => [block];
+  const listEl = Object.assign(mk(), { querySelectorAll: () => [card] }), box = Object.assign(mk(), { tagName: "INPUT", value: "parcel" });
+  const hadCards = AS.cards;
+  const doc = { activeElement: null, documentElement: mk(), addEventListener() {}, createElement: mk, getElementById: () => null, querySelectorAll: () => [],
+    body: Object.assign(mk(), { classList: { add() {}, remove() {}, toggle() {}, contains: c => c === "e-kbdnav" } }), createRange: () => ({}),
+    querySelector: s => (s === "#list" ? listEl : s === "#intent" ? box : /c-np1/.test(s) ? card : null) };
+  const wait = () => new Promise(r => setTimeout(r, 380));
+  const run = async M => {
+    let key = null;
+    Object.assign(globalThis, { document: doc, addEventListener: (t, fn) => { if (t === "keydown") key = fn; }, innerWidth: 1200, innerHeight: 800,
+      getComputedStyle: () => ({ getPropertyValue: () => "" }), requestAnimationFrame: () => 0, matchMedia: () => ({ matches: false }) });
+    Dom.grabDom();
+    AS.setCards([{ id: "c-np1", t: "Parcel", en: "On its way.", note: "Check the address first." }]);
+    AS.putEntrySel(null); box.value = "";
+    M.closeNotePane();
+    M.wireNotePane();
+    const press = k => key({ key: k }), got = [];
+    press("ArrowDown"); AS.putEntrySel({ id: "c-np1", vi: 0 }); await wait(); got.push(M.notePaneOpen());
+    press("Escape"); got.push(M.notePaneOpen()); await wait(); got.push(M.notePaneOpen());
+    M.toggleNotePane({ closest: () => card, setAttribute() {} }, "c-np1"); press("Escape"); got.push(M.notePaneOpen());
+    M.closeNotePane(); AS.putEntrySel(null); box.value = "parcel"; doc.activeElement = box;
+    press("Enter"); doc.activeElement = null; await wait(); got.push(M.notePaneOpen());
+    M.closeNotePane();
+    return got.join();
+  };
+  try {
+    const got = await run(NP);
+    check("note-pane.js", "1007np1 a third of a second after the keys come to a reply with a note, or release a search onto its first result, its note opens; the next key closes it, where a note its button opened waits for Escape",
+      () => eq(got, "true,false,false,true,true"));
+    if (PLANTS_ON) await check("note-pane.js", "1007np1p with the closing lifted Escape finds the keys' own note still standing",
+      () => withPlanted("note-pane.js", "note-keys-close", "  ", async M => (await run(M)) !== "true,false,false,true,true"));
+  } finally {
+    AS.setCards(hadCards); AS.putEntrySel(null);
+    had.forEach(([k, v]) => { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; });
+  }
+}
+
 /* ------------------------------------------------------------------ tabs.js, the path of a conversation
    Board 814: each conversation tab keeps the replies sent in it (ruled 2026-10-01 10:34), and a
    card copied straight after another in the same tab is what the desk learns from. The tabs are
@@ -3890,8 +4072,8 @@ const CARD_B = {
   const SC = await import(MOD("shortcuts.js"));
   const CH = await import(MOD("card-chain.js"));
   const fs = await import("node:fs");
-  const card = (id, next) => (next ? { id, c: "orders", en: "Body of " + id, t: "Title " + id, next: next.map(to => ({ to })) }
-    : { id, c: "orders", en: "Body of " + id, t: "Title " + id });
+  const card = (id, next) => (next ? { id, c: "orders", en: ownWords(id), t: "Title " + id, next: next.map(to => ({ to })) }
+    : { id, c: "orders", en: ownWords(id), t: "Title " + id });
   const liveOf = list => new Map(list.map(m => [m.id, m]));
   const said = rows => rows.map(r => r.id + (r.learnt ? "~" + r.n : "")).join(",");
     const L1 = [card("c-nd-a", ["c-nd-b", "c-nd-gone", "c-nd-a", "c-nd-c"]), card("c-nd-b"), card("c-nd-c"), card("c-nd-d"),
@@ -3927,7 +4109,7 @@ const CARD_B = {
         if (from < 0 || to < 0) return "dockList is absent from next-dock.js";
         const pad = "\n  [...live.keys()].forEach(id=>{ if(out.length<DOCK_MAX && !taken.has(id)){ taken.add(id); out.push({id:id, learnt:false, n:0}); } });\n  return out;";
         const body = src.slice(from, to).replace(/\n  return out;$/, pad);
-        const f = new Function("nextLive", "DOCK_MAX", "DOCK_LEARNT_MIN", body + "\n}\nreturn dockList;")(CH.nextLive, ND.DOCK_MAX, ND.DOCK_LEARNT_MIN);
+        const f = new Function("nextLive", "DOCK_MAX", "DOCK_LEARNT_MIN", "nearTwin", body + "\n}\nreturn dockList;")(CH.nextLive, ND.DOCK_MAX, ND.DOCK_LEARNT_MIN, ND.nearTwin);
         return eq(padRows(f) === "c-nd-m1,c-nd-m2~3|", false);
       });
   }
@@ -3989,8 +4171,31 @@ const CARD_B = {
         LP.bumpUseCount("c-nd-lead", "en");
         const lead = shown() + " " + said(ND.dockNow().rows) + " " + JSON.stringify(ND.pathBeads(["c-nd-lead"]));
         check("next-dock.js", "814X1 a reply with no list and nothing learnt offers no list and no digit, the desk's most-used cards notwithstanding; a reply with its own list shows only that list, and the digit and the beads agree",
-          () => eq(bare + " | " + lead, 'shown - still  null | shown 1 pulse c-nd-u4 {"sent":1,"more":false,"open":true}'));
+          () => eq(bare + " | " + lead, 'hidden - still  null | shown 1 pulse c-nd-u4 {"sent":1,"more":false,"open":true}'));
       } finally { PK.resetPack(); Object.assign(PK.pack, JSON.parse(held)); }
+    }
+    /* A reply near alike the one just sent corrected it: the pair is neither offered nor drawn as a chain, however often it was copied. */
+    {
+      const PK = await import(MOD("pack.js"));
+      const DS = await import(MOD("desk-stats.js"));
+      const held = JSON.stringify(PK.pack);
+      try {
+        PK.resetPack();
+        const said2 = (id, days) => ({ id, c: "orders", t: "Title " + id, en: "The parcel left our warehouse today and arrives within " + days + " working days." });
+        const one = said2("c-nd-w1", "two"), twin = said2("c-nd-w2", "five");
+        const other = { id: "c-nd-w3", c: "orders", t: "Title other", en: "Your refund is on its way back to the card you paid with." };
+        const planned = Object.assign({}, one, { next: [{ to: "c-nd-w2" }] });
+        PK.pack.dayIds = ["c-nd-w1", "c-nd-w2", "c-nd-w3"];
+        PK.pack.days = { [DS.statsYmd()]: { c: { 0: 4 }, i: {}, p: { 0: { 1: 4, 2: 3 } }, m: 0, l: {} } };
+        AS.setCards([one, twin, other]);
+        const offers = M => eq([said(M.dockList("c-nd-w1", liveOf([one, twin, other]), DS.statsLearntAfter(PK.pack, "c-nd-w1"), new Set())),
+          said(M.dockList("c-nd-w1", liveOf([planned, twin]), [], new Set())), JSON.stringify(M.pathBeads(["c-nd-w1", "c-nd-w2"]))].join("|"),
+          "c-nd-w3~3|c-nd-w2|null");
+        check("next-dock.js", "814T1 a learnt reply near alike the one just sent is not offered and makes no chain with it, where the card's own list keeps one",
+          () => offers(ND));
+        if (PLANTS_ON) await check("next-dock.js", "814T1p with no likeness judged the near alike reply is offered again",
+          () => withPlanted("next-dock.js", "near-twin", "  return false;", M => offers(M) !== true));
+      } finally { PK.resetPack(); Object.assign(PK.pack, JSON.parse(held)); AS.setCards(hadCards); }
     }
     // A switch of tab finishes on the next frame, which reads hooks put back below.
     await new Promise(r => setTimeout(r, 20));
@@ -4159,12 +4364,12 @@ const CARD_B = {
     const typed = LN.lanesKey();
     box.value = ""; const opened = LN.lanesKey(); seen.push(state());
     document.activeElement = body; const closed = LN.lanesKey(); seen.push(state());
-    // A reply with nothing after it leaves the button there, digitless, as the door to the lanes.
+    // A reply with nothing that can follow takes the button away: only the open page keeps it.
     LP.bumpUseCount("c-ln-d", "en"); seen.push(state() + " digit:" + (badge.textContent || "-"));
-    check("lanes.js", "814ln4 the button and Space switch to the lanes and back: a line before the first reply, the reply now and its next after a copy, typing in the search box gives the cards back whole, and the button stays once a reply was sent",
+    check("lanes.js", "814ln4 the button and Space switch to the lanes and back: a line before the first reply, the reply now and its next after a copy, typing in the search box gives the cards back whole, and the button leaves where nothing can follow",
       () => eq(seen.join(" | ") + " | " + [empty, drawn, typed, opened, closed].join(";"),
         "cards live hidden nofab false | lanes inert shown fab true | cards live hidden fab false emptied | lanes inert shown fab true | cards live hidden fab false"
-        + " | cards live hidden fab false digit:-"
+        + " | cards live hidden nofab false digit:-"
         + " | true;true,2,true,true;false;true;true"));
     /* The Timeline shows the card's list and edits nothing: the list is edited in the card editor's Next fold
        (814A to 814C, 814R), so a row here carries no grip, no remove, no add, no way back to the catalog's and no
@@ -4465,8 +4670,8 @@ const CARD_B = {
   const LP = await import(MOD("list-pointer.js"));
   const ST = await import(MOD("storage.js"));
   const fs = await import("node:fs");
-  const card = (id, next) => (next ? { id, c: "orders", en: "Body of " + id, t: "Title " + id, next: next.map(to => ({ to })) }
-    : { id, c: "orders", en: "Body of " + id, t: "Title " + id });
+  const card = (id, next) => (next ? { id, c: "orders", en: ownWords(id), t: "Title " + id, next: next.map(to => ({ to })) }
+    : { id, c: "orders", en: ownWords(id), t: "Title " + id });
   const pairs = new Set(["a>b", "b>c", "c>d", "d>e"]), linked = (a, b) => pairs.has(a + ">" + b);
   const said = b => (b ? b.sent + (b.more ? "+" : "") + (b.open ? "o" : "") : "none");
   check("next-dock.js", "814bd1 the beads are the linked run at the path's end, at most three and a lead-in past them, an open one while replies wait, and none for a lone reply with nothing waiting",
@@ -6179,6 +6384,49 @@ const CARD_B = {
     shy.hidden = false; RS.runShortcut("escape");
     check("tabs.js", "1022u5 a bubble hidden behind a question is left alone by Escape; shown again it goes on the press, before the wipe of the conversations takes the next",
       () => eq([hiddenKept, bubble() ? "bubble" : "none", took, strip()].join("|"), "true/0|none|0|dp-a:Anna,dp-b:Bartek"));
+    /* 1022u6: Reset in Quick facts throws nothing typed away for good; Undo brings it back into an open editor, as Cancel's does. */
+    const FX = await import(MOD("facts.js"));
+    const PK = await import(MOD("pack.js"));
+    const factsIds = ["factsPanel", "factsEdit", "factsEditBtn", "factsSaveBtn", "factsCancelBtn", "factsResetBtn", "factsBtn"];
+    factsIds.forEach(id => { byId["#" + id] = el({ focus() {}, setSelectionRange() {} }); });
+    const hadFacts = PK.pack.facts, hadBase = PK.pack.factsBase, ev = { stopPropagation() {} };
+    const hadClose = [Object.prototype.hasOwnProperty.call(H.hooks, "closeSettingsMenu"), H.hooks.closeSettingsMenu];
+    H.hooks.closeSettingsMenu = () => {};
+    const resetUndo = FM => {
+      const panel = byId["#factsPanel"], ta = byId["#factsEdit"], go = id => byId["#" + id].onclick(ev);
+      panel.classList.remove("editing");
+      PK.pack.facts = null;
+      delete PK.pack.factsBase;
+      FM.wireFactsEditor();
+      go("factsEditBtn"); ta.value = "SAVED LINE"; go("factsSaveBtn");
+      go("factsEditBtn"); ta.value = "TYPED LINE\nSAVED LINE"; go("factsResetBtn");
+      ta.value = "";
+      press();
+      const typed = [PK.pack.facts, panel.classList.contains("editing"), ta.value];
+      go("factsCancelBtn"); go("factsEditBtn"); go("factsResetBtn"); press();
+      const untouched = [PK.pack.facts, panel.classList.contains("editing")];
+      /* Typed again after the Reset, before Undo: both typings stand. */
+      go("factsEditBtn"); ta.value = "SAVED LINE\nFIRST"; go("factsResetBtn");
+      go("factsEditBtn"); ta.value = "SECOND\n" + ta.value; press();
+      const both = ["SAVED LINE", "FIRST", "SECOND"].every(l => ta.value.split("\n").filter(x => x === l).length === 1) && panel.classList.contains("editing");
+      go("factsCancelBtn");
+      /* Saved again after the Reset, before Undo; and typed again after Cancel, before its Undo. */
+      const has = (text, ...lines) => lines.every(l => String(text).split("\n").filter(x => x === l).length === 1);
+      go("factsEditBtn"); go("factsResetBtn"); go("factsEditBtn"); ta.value = "THIRD\n" + ta.value; go("factsSaveBtn"); press();
+      const savedBoth = has(PK.pack.facts, "SAVED LINE", "THIRD");
+      go("factsEditBtn"); ta.value += "\nFOURTH"; go("factsCancelBtn"); go("factsEditBtn"); ta.value = "FIFTH\n" + ta.value; press();
+      const cancelBoth = has(ta.value, "SAVED LINE", "FOURTH", "FIFTH");
+      go("factsCancelBtn");
+      return eq(JSON.stringify(typed.concat(untouched, both, savedBoth, cancelBoth)),
+        JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false, true, true, true]));
+    };
+    check("facts.js", "1022u6 Reset's Undo puts the saved Quick facts back, and what was typed with them, in an open editor", () => resetUndo(FX));
+    if (PLANTS_ON) await check("facts.js", "1022u6p without the draft Reset's Undo keeps, the typing is lost",
+      () => withPlanted("facts.js", "reset-undo-typing", "", FM => resetUndo(FM) !== true));
+    PK.pack.facts = hadFacts;
+    if (hadBase === undefined) delete PK.pack.factsBase; else PK.pack.factsBase = hadBase;
+    factsIds.forEach(id => { delete byId["#" + id]; });
+    if (hadClose[0]) H.hooks.closeSettingsMenu = hadClose[1]; else delete H.hooks.closeSettingsMenu;
     check("ui-lang.js", "1206u6 an Undo is offered as the toast at the window's foot, not a bubble; its wait holds while the pointer or the focus is on it and runs again once it leaves; an offer replaced while held never re-arms",
       () => {
         const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, due = new Map();
@@ -6831,6 +7079,24 @@ const CARD_B = {
       () => eq([tabNames, onlyB, restoredStrip, restoredPax, closedBehind, closedBefore].join("|"),
         "Rename tab|-|New tab|-|Close this tab|Close the other tabs" + (back0 ? "|Reopen the last closed tab" : "")
         + "|dp-b:Bartek/Bartek/none|dp-a:Anna,dp-b:Bartek,dp-c:Celina|Bartek|dp-a:Anna,dp-c:Celina/Anna|dp-b,dp-c/Celina Nowak"));
+
+    const SCK = await import(MOD("shortcuts.js")), SLK = await import(MOD("shortcuts-list.js"));
+    const closeKeyTold = M => {
+      const def = SCK.SC_DEFS.find(d => d.id === "tabClose"), grp = SLK.SC_GROUPS.find(g => g.ids.indexOf("tabClose") >= 0);
+      /* In a browser the chord closes the browser's own tab, so neither place tells it there. */
+      const hadHost = window.E_HOST;
+      delete window.E_HOST;
+      const web = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab"), webList = SLK.shortcutsListHtml("").indexOf('data-sc="tabClose"') >= 0;
+      window.E_HOST = {};
+      let row = null, list = false;
+      try{ row = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab"); list = SLK.shortcutsListHtml("").indexOf('data-sc="tabClose"') >= 0; }
+      finally{ if (hadHost === undefined) delete window.E_HOST; else window.E_HOST = hadHost; }
+      return eq([row && row.key, list, def && SCK.formatActionChord("tabClose"), def && def.fixed, grp && grp.head, (web && web.key) || "none", webList].join("|"),
+        "Ctrl+W|true|Ctrl+W|1|Tabs and the customer|none|false");
+    };
+    check("context-menu.js", "1022u7 Ctrl+W is told: a fixed row among the tabs in Keyboard shortcuts, and beside Close this tab in the tab's menu", () => closeKeyTold(CX));
+    if (PLANTS_ON) await check("context-menu.js", "1022u7p the tab's menu without the key beside it is seen",
+      () => withPlanted("context-menu.js", "tab-close-key", '  rows.push({ label:t("Close this tab"), act:()=>closeTabById(id) });', M => closeKeyTold(M) !== true));
 
     const pageListen = {};
     globalThis.addEventListener = (k, fn) => { (pageListen[k] = pageListen[k] || []).push(fn); };
@@ -10666,6 +10932,173 @@ const CARD_B = {
   check("module-calls", "every named import a module calls is a function in the module that exports it: " + pairs
     + " called import(s) checked over " + files.length + " module(s), " + unloadable.length + " exporter(s) not loadable in bare node"
     + (unloadable.length ? " " + JSON.stringify(unloadable) : ""), () => wrong.length === 0 && pairs > 50 ? true : JSON.stringify(wrong));
+}
+
+/* ------------------------------------------------------------------ search-box.js, rail-list.js, search-meaning.js: the list a search gives.
+   The hooks are wired with nothing behind them, so the box's own settle runs; this block stands after every leg that needs them empty. */
+{
+  /* The stand-in document is up before anything is waited on: a timer an earlier leg left can fire at any await. */
+  const drawn = () => ({ classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, style: { setProperty() {}, removeProperty() {} } });
+  const hadDoc = globalThis.document;
+  globalThis.document = { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, documentElement: drawn(), body: drawn() };
+  const HK = await import(MOD("hooks.js"));
+  const hooksSrc = (await import("node:fs")).readFileSync(join(MODDIR, "hooks.js"), "utf8");
+  const slots = hooksSrc.slice(hooksSrc.indexOf("const SLOTS"), hooksSrc.indexOf("];", hooksSrc.indexOf("const SLOTS"))).match(/"[A-Za-z]+"/g);
+  if (!Object.isFrozen(HK.hooks)) HK.wireHooks(Object.fromEntries(slots.map(s => [s.slice(1, -1), () => {}])));
+  const SB = await import(MOD("search-box.js"));
+  const RL = await import(MOD("rail-list.js"));
+  const SP = await import(MOD("spell.js"));
+  const SM = await import(MOD("search-meaning.js") + "?own");   // its own copy: the module remembers whether a model is there
+  const D = await import(MOD("desk-stats.js"));
+  const P = await import(MOD("pack.js"));
+  const AS = await import(MOD("app-state.js"));
+  const DM = await import(MOD("dom.js"));
+  const had = { cards: AS.cards, cats: AS.cats, doc: hadDoc, host: globalThis.window.E_HOST, misses: P.pack.searchMisses, days: P.pack.days };
+  const on = {};
+  /* Every timer these legs start is cleared at the end, so none reads a document put away. */
+  const realSet = globalThis.setTimeout, timers = [];
+  globalThis.setTimeout = (...a) => { const h = realSet(...a); timers.push(h); return h; };
+  const box = { value: "", selectionStart: 0, selectionEnd: 0, classList: { toggle() {} }, addEventListener: (type, fn) => { on[type] = fn; }, blur() {} };
+  globalThis.document = { querySelector: s => (s === "#intent" ? box : null), querySelectorAll: () => [], getElementById: () => null, createElement: () => ({ getContext: () => null }),
+    createRange: () => null, documentElement: drawn(), body: drawn() };
+  DM.grabDom();
+  const reply = (id, c, en) => ({ id, c, t: "Reply " + id, en });
+  const catalog = list => { AS.setCards(list); SP.dropCatalogVocab(); };
+  /* What the settle does with the words now in the box. */
+  const settle = (q, rail = RL) => { box.value = q; rail.railSettle(); };
+  /* A new query typed into the box: the keystroke that starts it, then its settle. */
+  const fresh = (q, search = SB) => {
+    search.wireSearchBox();
+    box.selectionStart = 0; box.selectionEnd = box.value.length;
+    on.beforeinput({ inputType: "insertText" });
+    settle(q);
+  };
+  try {
+    // [17-1]
+    const past = search => {
+      catalog([reply("g", "x", "The glaze is safe.")]);
+      AS.setCats([]); AS.setEditionView(true); box.value = "";
+      fresh("zzqx", search);   // words nothing holds, so only the keystroke can put it down
+      return eq(AS.editionView, false);
+    };
+    check("search-box.js", "a new search puts the revision pill down, as it does a category", () => past(SB));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP search-box.js: lifting plant:drop-armed turns the revision-pill leg red (ETIUDA_PLANTS=off)"); }
+    else await check("search-box.js", "lifting plant:drop-armed arms for a category alone, so the revision-pill leg goes red",
+      () => withPlanted("search-box.js", "drop-armed", "    if(cats.length) setCatsDropArmed(true);", search => past(search) !== true));
+    // [17-5]
+    const kept = rail => {
+      catalog([reply("a", "x", "A glaze."), reply("b", "y", "A glaze for the dishwasher.")]);
+      AS.setEditionView(false);
+      AS.setCats(["x"]); settle("glaze", rail); const held = AS.cats.join();
+      settle("glaze dishwasher", rail); const gone = AS.cats.join();
+      AS.setCats(["x"]); settle("zzqx", rail); const nowhere = AS.cats.join();
+      return eq([held, gone, nowhere].join("|"), "x||x");
+    };
+    check("rail-list.js", "a chosen category stays while it has a match, and gives way once only other categories have one", () => kept(RL));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:drop-empty turns the chosen-category leg red (ETIUDA_PLANTS=off)"); }
+    else await check("rail-list.js", "lifting plant:drop-empty keeps the empty category, so the chosen-category leg goes red",
+      () => withPlanted("rail-list.js", "drop-empty", "  if(catsDropArmed){", rail => kept(rail) !== true));
+    // [17-8]
+    const counted = (search, rail) => {
+      catalog([reply("g", "x", "The glaze is safe.")]);
+      AS.setCats([]); AS.setEditionView(false); box.value = "";
+      P.pack.searchMisses = 0;
+      const seen = [];
+      const note = () => seen.push(P.pack.searchMisses);
+      settle("zzqx", rail); settle("zzqxw", rail); settle("zzqxwv", rail); note();   // pauses in typing
+      settle("", rail); note();                                                     // emptied: one search
+      settle("zzqx", rail); D.bumpUse(P.pack, "g"); settle("", rail); note();       // a reply copied from it
+      settle("glaze", rail); settle("", rail); note();                              // a word matched
+      settle("zzqx", rail); fresh("glaze", search); note();                         // typed over
+      const left = typeof D.searchLeft === "function" ? (D.searchSettled("one", false), [D.searchLeft(P.pack, "one"), D.searchLeft(P.pack, "two")].join()) : "none";
+      settle("", rail);
+      return eq(seen.join() + "|" + left, "0,1,1,1,2|false,true");
+    };
+    check("desk-stats.js", "a search that found nothing is counted once, when it ends, and not where a word matched or a reply was copied from it",
+      () => counted(SB, RL));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:miss-once turns the found-nothing leg red (ETIUDA_PLANTS=off)"); }
+    else await check("rail-list.js", "lifting plant:miss-once counts every pause, so the found-nothing leg goes red",
+      () => withPlanted("rail-list.js", "miss-once", "  if(!found) pack.searchMisses=(pack.searchMisses|0)+1;", rail => counted(SB, rail) !== true));
+    // [17-10]
+    globalThis.window.E_HOST = { aiState: () => ({ model: true, org: false }), setSearchAi() {}, searchPrepare: async () => ({ ready: true }),
+      searchRank: async () => ({ cards: [], intents: ["h", "v", "w"] }) };
+    const sunk = async search => {
+      catalog([reply("g", "x", "The glaze is safe.")]);
+      AS.setRailOrder([]);
+      box.value = "glaze"; search.noteSearchTyping(); search.searchOnSettle(); search.scheduleSearchRank();
+      await new Promise(done => setTimeout(done, 20));
+      const rows = [{ idx: 0, id: "w" }, { idx: 1, id: "v" }, { idx: 2, id: "h", hidden: true }];
+      return eq((search.mixIntentRows(rows) || []).map(r => r.id).join(), "v,w,h");
+    };
+    await check("search-meaning.js", "a hidden scenario stays at the foot of a list ordered by meaning", () => sunk(SM));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP search-meaning.js: lifting plant:meant-hidden turns the hidden-scenario leg red (ETIUDA_PLANTS=off)"); }
+    else await check("search-meaning.js", "lifting plant:meant-hidden puts it among the rest, so the hidden-scenario leg goes red",
+      () => withPlanted("search-meaning.js", "meant-hidden", "    if (!row || seen.has(row.id)) continue;", async search => (await sunk(search)) !== true));
+    // [17-9]
+    const PB = await import(MOD("pills-bar.js"));
+    const ST = await import(MOD("storage.js"));
+    const CM = await import(MOD("content-model.js"));
+    const II = await import(MOD("intent-id.js"));
+    /* An element that takes anything and draws nothing: each selector asked of it is one more of the same, kept. */
+    const node = () => {
+      const made = {}, kids = [];
+      return { children: kids, style: { setProperty() {}, removeProperty() {} }, dataset: {}, offsetWidth: 0, offsetHeight: 0, scrollTop: 0,
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
+        addEventListener() {}, removeEventListener() {}, appendChild(c) { kids.push(c); return c; }, append() {}, insertBefore(c) { kids.push(c); return c; },
+        replaceChildren() { kids.length = 0; }, remove() {}, focus() {}, contains: () => false, closest: () => null, matches: () => false,
+        querySelector(sel) { return made[sel] || (made[sel] = node()); }, querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+        get firstChild() { return kids[0] || null; }, set innerHTML(v) { kids.length = 0; this.html = v; }, get innerHTML() { return this.html || ""; } };
+    };
+    const reset = async (pillsBar, rail) => {
+      const root = node(), body = node();
+      globalThis.document = { querySelector: s => root.querySelector(s), querySelectorAll: () => [], getElementById: () => null,
+        createElement: () => Object.assign(node(), { getContext: () => null }), documentElement: node(), body, activeElement: null };
+      globalThis.document.createRange = () => ({ setStart() {}, setEnd() {}, selectNodeContents() {}, getBoundingClientRect: root.getBoundingClientRect, getClientRects: () => [] });
+      DM.grabDom();
+      const undo = () => { const el = body.children[body.children.length - 1]; if (el) el.querySelector("#eUndoBtn").onclick(); body.children.length = 0; };
+      Object.keys(CM.CATS).forEach(k => delete CM.CATS[k]);
+      CM.CATS["e-a"] = "Alpha"; CM.CATS["e-b"] = "Beta";
+      AS.setCats([]); AS.setCatOrder(["e-b", "e-a"]); ST.lySet("CatOrder", JSON.stringify(["e-b", "e-a"]));
+      pillsBar.drawPillsCore();
+      DM.pills.firstChild.ondblclick();
+      const cats = [AS.catOrder.join(), String(ST.lyGet("CatOrder"))];
+      undo();
+      cats.push(AS.catOrder.join(), ST.lyGet("CatOrder"));
+      put("en", ["one", "two"]); put("pl", ["jeden", "dwa"]);
+      CM.setIntentIds(["q-one", "q-two"]); II.snapshotBaseIntents(); II.setIntentOrder([1, 0]);
+      rail.wireRailPointer();
+      DM.$("#intentRail").querySelector(".rail-head b").ondblclick();
+      const scen = [II.intentOrder.join()];
+      undo();
+      scen.push(II.intentOrder.join());
+      return eq(cats.join("|") + "#" + scen.join("|"), 'e-a,e-b|null|e-b,e-a|["e-b","e-a"]#0,1|1,0');
+    };
+    const hadCats = Object.assign({}, CM.CATS), hadOrder = AS.catOrder, hadListen = globalThis.addEventListener, hadStyle = globalThis.getComputedStyle, hadIntent = { en: CM.SW_STORE.en.slice(),
+      pl: CM.SW_STORE.pl.slice(), ids: CM.SW_IDS.slice(), order: II.intentOrder };
+    function put(key, list) { CM.SW_STORE[key].length = 0; list.forEach(v => CM.SW_STORE[key].push(v)); }
+    globalThis.addEventListener = () => {};
+    globalThis.getComputedStyle = () => ({ fontSize: "16px", getPropertyValue: () => "" });
+    try {
+      await check("pills-bar.js", "a double click that resets the order of categories or of scenarios can be undone", () => reset(PB, RL));
+      if (!PLANTS_ON) { skipped++; console.log("  SKIP pills-bar.js: lifting plant:order-back turns the reset-undo leg red (ETIUDA_PLANTS=off)"); }
+      else await check("pills-bar.js", "lifting plant:order-back offers no way back, so the reset-undo leg goes red",
+        () => withPlanted("pills-bar.js", "order-back", "    if(0) offerUndo(\"Category order reset\", ()=>animateReorder(()=>{", async bar => (await reset(bar, RL)) !== true));
+    } finally {
+      if (hadListen) globalThis.addEventListener = hadListen; else delete globalThis.addEventListener;
+      if (hadStyle) globalThis.getComputedStyle = hadStyle; else delete globalThis.getComputedStyle;
+      Object.keys(CM.CATS).forEach(k => delete CM.CATS[k]); Object.assign(CM.CATS, hadCats); AS.setCatOrder(hadOrder); ST.lyDel("CatOrder");
+      put("en", hadIntent.en); put("pl", hadIntent.pl); CM.setIntentIds(hadIntent.ids); II.snapshotBaseIntents(); II.setIntentOrder(hadIntent.order);
+    }
+    // [17-end]
+    box.value = "";
+  } finally {
+    timers.forEach(clearTimeout); globalThis.setTimeout = realSet;
+    globalThis.document = had.doc; if (had.doc === undefined) delete globalThis.document;
+    if (had.host === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = had.host;
+    AS.setCards(had.cards); AS.setCats(had.cats); AS.setEditionView(false); SP.dropCatalogVocab();
+    P.pack.searchMisses = had.misses; P.pack.days = had.days;
+  }
 }
 
 /* ------------------------------------------------------------------ the count, and this

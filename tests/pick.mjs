@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 244 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 246 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 19);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1968,7 +1968,7 @@ try {
       onOpen(JSON.stringify(Object.assign({ rows: pRows, words: { selected: "The words you selected. Type to change them.", none: "none" } }, o)));
       await tick(5);
       const opened = { box: q2.value, note: note.hidden ? "" : note.textContent, calls: calls.slice(), looked: looked.slice(), html: html };
-      if (h && h.stop) { await tick(5); return { opened, key, calls, looked, html: () => html, tick5: () => tick(5) }; }
+      if (h && h.stop) { await tick(5); return { opened, key, calls, looked, html: () => html, tick5: () => tick(5), open: m => { onOpen(JSON.stringify(m)); return tick(5); } }; }
       key("ArrowUp"); key("Enter");
       await tick(5);
       const stepped = calls.slice(opened.calls.length);
@@ -2000,7 +2000,7 @@ try {
       const lines = script.split("\n");
       const marks = ["pick-selected-box", "pick-selected-rest"].map(tag => lines.filter(l => l.indexOf("plant:" + tag) >= 0).length);
       const noBox = lines.filter(l => l.indexOf("plant:pick-selected-box") < 0).join("\n");
-      const from = " || (!!chosen && q.value === chosen)";
+      const from = " || stands()";
       const noRest = lines.map(l => (l.indexOf("plant:pick-selected-rest") >= 0 ? l.replace(from, "") : l)).join("\n");
       const b1 = await runSel(noBox, { selected: SEL, suggest: SUGGEST }), b2 = await runSel(noRest, { selected: SEL, suggest: SUGGEST });
       check(J3(marks) === "[1,1]" && noRest !== script && b1.opened.box === "" && J3(b2.stepped) !== J3(["take t:lamp"]),
@@ -2042,6 +2042,21 @@ try {
     await on.tick5();
     check(J4(on.calls) === J4(['copy {"id":"t:post-2","vi":0,"of":"t:post"}']),
       "4r2 the arrow keys walk the rows as they walk the resting list, and Enter on one is the one copy a pick is, nothing else sent: " + J4(on.calls));
+    /* The organisation's order comes after the opening: it draws its rows while the mark was not moved, and leaves them once it was. */
+    const late = async moved => {
+      const d = await rowsRun(script, { selected: SEL, suggest: SG });
+      if (moved) d.key("ArrowDown");
+      await d.open({ reorder: true, suggest: SG.slice().reverse() });
+      const rows = shown(d);
+      d.key("Enter");
+      await d.tick5();
+      return [rows, d.calls[0]];
+    };
+    const lateMoved = await late(true), lateStill = await late(false);
+    check(J4(lateMoved) === J4(["T t:post-1|T t:post-2", 'copy {"id":"t:post-2","vi":0,"of":"t:post"}'])
+      && J4(lateStill) === J4(["T t:lamp-1|T t:lamp-2", 'copy {"id":"t:lamp-1","vi":0,"of":"t:lamp"}']),
+      "4r6 suggestions in another order after the mark was moved leave the rows and the mark, so Enter copies the reply it stood on; unmoved, the new first one's replies are drawn: "
+      + J4([lateMoved, lateStill]));
     const none = await rowsRun(script, { selected: SEL, suggest: [] });
     const noSel = await rowsRun(script, { suggest: SG });
     check(none.looked.length === 0 && shown(none) === "T a|T b|T c" && noSel.looked.length === 0 && shown(noSel) === "T a|T b|T c",
@@ -3592,6 +3607,34 @@ try {
     "7f under the list the count follows what is found and the keys are shown as they work (Esc no longer among them, so the count has the room; was: Esc closes last), Shift+Enter only where there is another"
     + " language; the chip names the conversation the reply is filled for, and hides where there is none: " + JSON.stringify([foot, afterFind, afterNone, lone]));
 
+  /* The note of the chosen reply takes the foot once the choice has rested, and leaves it when another reply is chosen. */
+  const noteRun = async scriptText => {
+    const at = {};
+    const q = { value: "", placeholder: "", focus() {}, setAttribute() {}, addEventListener: (t, fn) => { at[t] = fn; } };
+    const box = { innerHTML: "", setAttribute() {}, addEventListener() {}, querySelectorAll: () => [] };
+    const cEl = { textContent: "", innerHTML: "", classList: { toggle() {} }, style: {}, scrollWidth: 0, clientWidth: 0 };
+    const kEl = { innerHTML: "", style: {} };
+    let open = null;
+    new Function("window", "document", scriptText)({ E_PICK: { find: () => Promise.resolve("{}"), copy() {}, close() {}, ready() {}, onOpen: fn => { open = fn; } } },
+      { getElementById: id => ({ q, rows: box, count: cEl, keys: kEl })[id] || null, documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } });
+    open(JSON.stringify({ rows: [row("a", 0, { note: "Ask {NAME} <first>" }), row("c", 0)], words: W7, count: "2 replies" }));
+    const before = cEl.textContent + "/" + cEl.innerHTML;
+    await tick(380);
+    const rested = [cEl.innerHTML.replace(/<svg.*<\/svg>/, "ICON "), kEl.style.display];
+    cEl.textContent = ""; cEl.innerHTML = "";
+    at.keydown({ key: "ArrowDown", code: "ArrowDown", preventDefault() {} });
+    await tick(380);
+    return JSON.stringify([before, rested, cEl.textContent, cEl.innerHTML, kEl.style.display]);
+  };
+  const noteWant = JSON.stringify(["2 replies/", ['ICON <span>Ask <span class="miss">NAME</span> &lt;first&gt;</span>', "none"], "2 replies", "", ""]);
+  const noteGot = await noteRun(script);
+  check(noteGot === noteWant, "7f2 the chosen reply's note takes the foot after a rest of a third of a second, with its icon, in place of the count and the key hints, and leaves with the choice: " + noteGot);
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  NOT RUN 7f2p plant:pick-note-rest (ETIUDA_PLANTS=off)");
+  else {
+    const planted = await noteRun(script.split("\n").map(l => (l.indexOf("plant:pick-note-rest") >= 0 ? "" : l)).join("\n"));
+    check(planted !== noteWant, "7f2p with the rest's line lifted the note never reaches the foot: " + planted);
+  }
+
   const twenty = Array.from({ length: 20 }, (_, i) => row("p" + i, 0));
   openWith(twenty);
   const pages = [];
@@ -4002,6 +4045,22 @@ try {
   if (pickAnswer("find", { q: "kettle" }).count !== "Teksty: 50 z 60") mismatches.push("pl desk " + pickAnswer("find", { q: "kettle" }).count);
   ST.lsDel("eUiLang");
   AS.putLang("en");
+  /* The picker's own copy of the rule for which words match, held to the desk's rows on the cases that rule turns on. */
+  const worded = (label, list, q, want) => {
+    prep(list);
+    openNow();
+    trackFind(label, q);
+    const got = ids(pickAnswer("find", { q: q }).rows);
+    if (got !== want) mismatches.push(label + " " + q + " " + got + " != " + want);
+  };
+  worded("held", [{ id: "c-s1", c: "orders", t: "Fee", en: "The fee is 125,00 today." }, { id: "c-s2", c: "orders", t: "Order", en: "Order 12500 is ready." }], "125,00", "c-s1/0");
+  const hyphens = [{ id: "c-h1", c: "orders", t: "Network", en: "Wi-Fi is free." }, { id: "c-h2", c: "orders", t: "Address", en: "Send us an e-mail." },
+    { id: "c-h3", c: "orders", t: "Inbox", en: "Check your email." }];
+  worded("joined", hyphens, "wifi", "c-h1/0");
+  worded("apart", hyphens, "e-mail", "c-h2/0 c-h3/0");
+  worded("signs", hyphens, "„wifi”,", "c-h1/0");
+  worded("cased", [{ id: "c-y", c: "orders", t: "Pass", en: "Karty pokładowe." }, { id: "c-a", c: "orders", t: "Card", en: "Karta jest ważna." },
+    { id: "c-x", c: "orders", t: "Box", en: "Karton pod drzwiami." }], "karta", "c-a/0 c-y/0");
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
   SP.dropCatalogVocab();
   pick7.find = findWas;

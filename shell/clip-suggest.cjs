@@ -147,6 +147,7 @@ function wordMatchesTerm(word, term) {
 var SUGGEST_SCORE_FLOOR = 2.5;
 var SUGGEST_LIMIT = 5;
 var MESSAGE_MAX_CHARS = 1500;
+var SHARE_MIN_SCENARIOS = 9;
 var AFFINITY_STOP = /* @__PURE__ */ new Set([
   "your",
   "with",
@@ -197,6 +198,15 @@ var POLITE_STOP = /* @__PURE__ */ new Set([
   "potrzebuje"
 ]);
 var GREET_STOP = /* @__PURE__ */ new Set(["hello", "hi", "hey", "witam", "czesc", "dzieki", "thanks", "thank"]);
+var LITTLE_STOP = new Set([
+  "a an the this that these those i me my mine we us our you your he him his she her it its they them their",
+  "am is are was were be been being do does did done have has had will would can could may might shall should must",
+  "to of in on at by for from with into about as and or but if so than then there here just also too very yes okay now not no never",
+  "a i o u w we z ze za na po do od ku przy przez dla bez nad pod",
+  "ja ty on ona ono my wy oni one mi mnie ciebie ci\u0119 ci go mu jej ich im nas nam was wam pan pana pani panu pani\u0105 si\u0119",
+  "to ta ten tej te tym tego t\u0119 t\u0105 \u017Ce bo lub albo oraz ale by jest s\u0105 by\u0107 by\u0142 by\u0142a by\u0142o b\u0119dzie b\u0119d\u0119 jestem mam ma masz mamy maj\u0105",
+  "czy ju\u017C jeszcze te\u017C tylko tak no tu tam ze mn\u0105 nie nigdy"
+].join(" ").split(" ").map((w) => foldDiacritics(w)));
 var PL_TRANS = /[,;]?\s+(?:a\s+do\s+tego|a\s+także|a\s+takz[e]|oraz\s+czy|a\s+przy\s+okazji|dodatkowo|ponadto|i\s+jeszcze\s+jedno|mam\s+też\s+pytanie|mam\s+te[z]\s+pytanie|chciał(?:a)?bym\s+też|chcial(?:a)?bym\s+te[z]|czy\s+mogę\s+też|czy\s+moge\s+te[z]|a\s+co\s+z|i\s+jak\s+wygląda|i\s+jak\s+wyglada|a\s+druga)\b/i;
 var EN_TRANS = /[,;]?\s+(?:and\s+also|and\s+I\s+also|also\s+can|plus\s+can|by\s+the\s+way|additionally|another\s+question|and\s+what\s+about|and\s+how\s+do\s+i)\b/i;
 var BUILT_IN_WORD_LANGS = ["en", "pl"];
@@ -216,6 +226,7 @@ function withoutGreeting(seg, greet) {
 }
 function isStopWord(w, own) {
   const folded = foldDiacritics(String(w || "").toLowerCase());
+  if (LITTLE_STOP.has(folded)) return true;
   return AFFINITY_STOP.has(folded) || POLITE_STOP.has(folded) || GREET_STOP.has(folded) || !!(own && own.has(folded));
 }
 function suggestEditDistance1(a, b) {
@@ -314,6 +325,23 @@ function intentName(tag) {
   const n = tag.name || {};
   return String(Object.values(n).find(Boolean) || "");
 }
+function meets(word, term) {
+  return term.length < 3 ? word === term : wordMatchesTerm(word, term);
+}
+function fieldWords(req, f) {
+  const texts = req[f] && typeof req[f] === "object" ? Object.values(req[f]) : typeof req[f] === "string" ? [req[f]] : [];
+  return texts.flatMap((txt) => txt ? splitWords(txt) : []);
+}
+function sharedWords(tags) {
+  const out = /* @__PURE__ */ new Set();
+  if (tags.length < SHARE_MIN_SCENARIOS) return out;
+  const df = /* @__PURE__ */ new Map();
+  for (const req of tags) {
+    for (const w of new Set(["topic", "clause", "action"].flatMap((f) => fieldWords(req, f)))) df.set(w, (df.get(w) || 0) + 1);
+  }
+  for (const [w, n] of df) if (n * 3 > tags.length) out.add(w);
+  return out;
+}
 function buildProfiles(catalog) {
   const cards = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
   const tags = (Array.isArray(catalog && catalog.tags) ? catalog.tags : []).filter((t) => t && t.kind === "request");
@@ -346,6 +374,7 @@ function buildProfiles(catalog) {
       }
     }
   }
+  const shared = sharedWords(tags);
   const profiles = [];
   for (const req of tags) {
     const id = String(req.id || "");
@@ -356,14 +385,11 @@ function buildProfiles(catalog) {
     const topicWords = [];
     const clauseWords = [];
     for (const f of ["topic", "clause", "action"]) {
-      const texts = req[f] && typeof req[f] === "object" ? Object.values(req[f]) : typeof req[f] === "string" ? [req[f]] : [];
-      for (const txt of texts) {
-        if (!txt) continue;
-        for (const w of splitWords(txt)) {
-          tier1.add(w);
-          if (f === "topic") topicWords.push(w);
-          else if (f === "clause") clauseWords.push(w);
-        }
+      for (const w of fieldWords(req, f)) {
+        if (shared.has(w)) continue;
+        tier1.add(w);
+        if (f === "topic") topicWords.push(w);
+        else if (f === "clause") clauseWords.push(w);
       }
     }
     const linked = cards.filter((m) => m.requests !== true && (m.requests || []).map(String).indexOf(id) > -1);
@@ -379,7 +405,7 @@ function buildProfiles(catalog) {
         if (!title) continue;
         for (const w of splitWords(title)) {
           const reach = titleIntents.get(w) ? titleIntents.get(w).size : 0;
-          if (reach <= 3 && !tier1.has(w)) tier2.add(w);
+          if (reach <= 3 && !tier1.has(w) && !shared.has(w)) tier2.add(w);
         }
       }
       if ((m.requests || []).length <= 2) {
@@ -387,7 +413,7 @@ function buildProfiles(catalog) {
         for (const body of bodies) {
           if (!body) continue;
           for (const w of splitWords(body)) {
-            if (tier1.has(w) || tier2.has(w)) continue;
+            if (tier1.has(w) || tier2.has(w) || shared.has(w)) continue;
             tier3.set(w, Math.max(tier3.get(w) || 0, 1));
           }
         }
@@ -560,20 +586,20 @@ function scoreSegment(segText, profiles, vocab, weightOf, cache, own) {
         base = 1 * p.tier3.get(term);
         tier = 3;
       } else {
-        for (const w of p.tier1) if (wordMatchesTerm(w, term)) {
+        for (const w of p.tier1) if (meets(w, term)) {
           base = 2.8;
           tier = 1;
           break;
         }
         if (!base) {
-          for (const w of p.tier2) if (wordMatchesTerm(w, term)) {
+          for (const w of p.tier2) if (meets(w, term)) {
             base = 1.8;
             tier = 2;
             break;
           }
         }
         if (!base) {
-          for (const [w, mult] of p.tier3.entries()) if (wordMatchesTerm(w, term)) {
+          for (const [w, mult] of p.tier3.entries()) if (meets(w, term)) {
             base = 0.7 * mult;
             tier = 3;
             break;
@@ -597,8 +623,8 @@ function scoreSegment(segText, profiles, vocab, weightOf, cache, own) {
     let sum = 0;
     for (let k = 0; k < Math.min(3, termMatches.length); k++) sum += termMatches[k].score;
     let topicHits = 0, clauseHits = 0;
-    for (const tw of p.topicWords) if (matched.has(tw) || [...matched].some((m) => wordMatchesTerm(tw, m))) topicHits++;
-    for (const cw of p.clauseWords) if (matched.has(cw) || [...matched].some((m) => wordMatchesTerm(cw, m))) clauseHits++;
+    for (const tw of p.topicWords) if (matched.has(tw) || [...matched].some((m) => meets(tw, m))) topicHits++;
+    for (const cw of p.clauseWords) if (matched.has(cw) || [...matched].some((m) => meets(cw, m))) clauseHits++;
     if (topicHits >= 2 || clauseHits >= 2) sum += 1.5;
     results.push({ id, score: Number(sum.toFixed(4)) });
   }

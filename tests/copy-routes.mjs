@@ -673,9 +673,15 @@ try {
       const picked = PICK.answerPick("copy", JSON.stringify({ id: "c-gap", vi: 0 }));
       const rows = PICK.pickRows("");
       const rowOf = id => (rows.find(r => r.id === id) || {}).x;
-      check(!!picked && !("text" in picked) && /Not ready: Gap needs a scenario, and none is chosen yet/.test(picked.say || "")
-          && rowOf("c-gap") === "Thank you for writing about \u0003scenario\u0004.",
-        "4c Quick replies says the line in place of pasting, and its row marks the empty place: " + JSON.stringify([picked, rowOf("c-gap")]));
+      /* A scenario chosen with no words in the reply's language is chosen in the desk's window too. */
+      const hadWords = CM.SW_STORE.en.slice(), hadIds = CM.SW_IDS.slice();
+      CM.SW_STORE.en.length = 0; CM.SW_STORE.en.push(""); CM.setIntentIds(["mute"]); AS.setIntentIdxs([0]);
+      const wordless = PICK.answerPick("copy", JSON.stringify({ id: "c-gap", vi: 0 }));
+      AS.setIntentIdxs([]); CM.SW_STORE.en.length = 0; hadWords.forEach(w => CM.SW_STORE.en.push(w)); CM.setIntentIds(hadIds);
+      const handed = a => JSON.stringify(a) === JSON.stringify({ ask: { id: "c-gap", vi: 0 } });
+      check(handed(picked) && handed(wordless) && rowOf("c-gap") === "Thank you for writing about \u0003scenario\u0004.",
+        "4c Quick replies hands a reply with no scenario, or one with no words for it, to the desk's window, where one can be chosen, and its row marks the empty place: "
+        + JSON.stringify([picked, wordless, rowOf("c-gap")]));
       const full = PICK.answerPick("copy", JSON.stringify({ id: "c-full", vi: 0 }));
       check(!!full && full.text === "Thank you." && rowOf("c-full") === full.text,
         "4d where the name falls out cleanly the row shows the words Enter pastes: " + JSON.stringify([full, rowOf("c-full")]));

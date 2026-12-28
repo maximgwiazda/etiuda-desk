@@ -15,7 +15,7 @@ import { uiLang, translateChrome, t } from "./ui-lang.js";
 import { statusEvent } from "./status-text.js";
 import { applyBootCatalog } from "./catalog-boot.js";
 import { syncLangSeg, applyLangUI } from "./lang-seg.js";
-import { carryAtBoot } from "./card-carry.js";
+import { carryAtBoot, settleSynced } from "./card-carry.js";
 import { roleSel } from "./dom.js";
 import { loadCatOrder } from "./cat-set.js";
 import { renderFacts } from "./facts.js";
@@ -110,6 +110,7 @@ function takeSyncedDesk(keys){
   const packed=mine("Pack"), counted=mine("Stats") || mine("Days"), ordered=mine("CatOrder"), intents=mine("IntentOrder");
   const heldAgain=packed ? intentsHeldById() : null;
   if(packed || counted) takePack(counted);
+  if(packed && settleSynced()) setIntentOrderLoaded(false); /* plant:synced-settles */
   if(heldAgain) heldAgain();
   if(intents) setIntentOrderLoaded(false);
   if(packed || ordered) loadCatOrder();

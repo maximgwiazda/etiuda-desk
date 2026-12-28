@@ -11,6 +11,7 @@ import { ssGet, ssSet } from "./storage.js";
 import { mgReduceMotion } from "./motion.js";
 import { launchMark, whenLaunchLanded } from "./launch-mark.js";
 import { bootFirstSignin, firstSigninKeys, firstSigninStands, onFirstSigninClosed } from "./signin.js";
+import { clockWords } from "./rail-list.js";
 
 let eReadyDone=false;
 let lastGreet;
@@ -75,6 +76,13 @@ function deskLaunch(){
   return h;
 }
 
+/* What the clock moves on screen: the part of the day, kept beside the greeting since Polish greets morning and afternoon alike, and
+   what the catalog's variables write. */
+function dayKey(){
+  let k=dayPart()+"|"+greeting();
+  k+="|"+clockWords(); /* plant:clock-words */
+  return k;
+}
 function wireOnOpen(){
   deskLaunch();
   /* Under reduced motion no opening covers the desk, so a sign-in screen that is due is in the same first frame as the work under it. */
@@ -100,15 +108,13 @@ function wireOnOpen(){
     firstSigninKeys();
     onFirstSigninClosed(focusEmptyLoadOnOpen);
   });
-  // A shift crosses a part of the day with the page still open - re-render on the boundary so the greeting
-  // and a {DAYPART} never go stale mid-session. The part of the day is kept beside the greeting, which
-  // Polish says alike for morning and afternoon.
-  const dayKey=()=>dayPart()+"|"+greeting();
+  // A shift crosses a boundary with the page still open - re-render on it so the words on screen are the ones a copy writes.
   lastGreet=dayKey();
   setInterval(()=>{ const g=dayKey(); if(g!==lastGreet){ lastGreet=g; render(); } }, 30000);
 }
 
 export {
   focusFirstEntryOnOpen,
+  dayKey,
   wireOnOpen
 };

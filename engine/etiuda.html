@@ -5833,7 +5833,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
               <button type="button" class="btn icbtn" id="factsEditBtn" title="Edit quick facts text" aria-label="Edit quick facts"><svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="tt-a" stroke-width="2.1" fill="currentColor" d="M6.34 16.08L5.3 19.7l3.62-1.03"/><path d="M6.5 15.5L16.5 5.5l3 3-10 10z"/><path d="M13.5 8.5l3 3"/></svg></button>
               <button type="button" class="btn" id="factsSaveBtn" hidden title="Save changes">Save</button>
               <button type="button" class="btn" id="factsCancelBtn" hidden title="Discard changes">Cancel</button>
-              <button type="button" class="btn" id="factsResetBtn" hidden title="Restore built-in quick facts">Reset</button>
+              <button type="button" class="btn" id="factsResetBtn" hidden title="Restore quick facts">Reset</button>
             </div>
           </div>
           <pre id="facts"></pre>
@@ -6926,7 +6926,7 @@ The pencil above opens them for editing:
 fees, deadlines, links, anything used often.
 
 A catalog can bring its own,
-and loading it replaces what is here.
+shown here while it is in use.
 
 What is typed here stays in this browser.`;
   var FACTS = FACTS_BUILT_IN;
@@ -6944,8 +6944,8 @@ What is typed here stays in this browser.`;
     });
     return out;
   }
-  function setCatalogFacts(text) {
-    FACTS = text;
+  function setCatalogFacts(text2) {
+    FACTS = text2;
   }
   function setCatalogWho(list2) {
     WHO_BASE = list2;
@@ -6963,6 +6963,7 @@ What is typed here stays in this browser.`;
     plFirstName: () => plFirstName,
     plGenitive: () => plGenitive,
     plVocative: () => plVocative,
+    plWomanGender: () => plWomanGender,
     zForm: () => zForm
   });
   var PL_VOWELS = "aąeęioóuy";
@@ -6984,6 +6985,7 @@ What is typed here stays in this browser.`;
   }
   var PL_NAME_FORMS = [
     // -nia is ambiguous (Ania -> Aniu, Melania -> Melanio), and -la carries no marker of a diminutive.
+    "Becia:Beciu:Beci Agacia:Agaciu:Agaci",
     "Ania:Aniu:Ani Hania:Haniu:Hani Renia:Reniu:Reni Sonia:Soniu:Soni Tania:Taniu:Tani",
     "Mania:Maniu:Mani Frania:Franiu:Frani Bronia:Broniu:Broni Genia:Geniu:Geni Dunia:Duniu:Duni Monia:Moniu:Moni Zenia:Zeniu:Zeni",
     "Ola:Olu:Oli Ula:Ulu:Uli Ela:Elu:Eli Ala:Alu:Ali Jola:Jolu:Joli Pola:Polu:Poli Nela:Nelu:Neli",
@@ -7007,6 +7009,10 @@ What is typed here stays in this browser.`;
     "Henio:Heniu:Henia Józio:Józiu:Józia Kazio:Kaziu:Kazia Stasio:Stasiu:Stasia Zbysio:Zbysiu:Zbysia Rysio:Rysiu:Rysia",
     "Zdzisio:Zdzisiu:Zdzisia Edzio:Edziu:Edzia Franio:Franiu:Frania Władzio:Władziu:Władzia Tadzio:Tadziu:Tadzia",
     "Grzesio:Grzesiu:Grzesia Jasio:Jasiu:Jasia Lesio:Lesiu:Lesia Gucio:Guciu:Gucia",
+    // -cia after a consonant in a full name, -ek names that keep their e, and -ca names whose c is said as k.
+    "Marcia:Marcio:Marcii Vivek:Viveku:Viveka Abhishek:Abhisheku:Abhisheka Derek:Dereku:Dereka Tarek:Tareku:Tareka Malek:Maleku:Maleka",
+    "Jessica:Jessico:Jessiki Monica:Monico:Moniki Veronica:Veronico:Veroniki Bianca:Bianco:Bianki Erica:Erico:Eriki",
+    "Angelica:Angelico:Angeliki Francesca:Francesco:Franceski Rebecca:Rebecco:Rebekki",
     // Women's names ending in a consonant, and Coco: not declined, whatever the gender the desk holds.
     "Abigail:Abigail:Abigail Ingrid:Ingrid:Ingrid Carmen:Carmen:Carmen Miriam:Miriam:Miriam Ruth:Ruth:Ruth Rut:Rut:Rut",
     "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
@@ -7034,6 +7040,8 @@ What is typed here stays in this browser.`;
     "Jasmin:Jasmin:Jasmin Nour:Nour:Nour Nur:Nur:Nur Mariam:Mariam:Mariam Meryem:Meryem:Meryem Hannah:Hannah:Hannah",
     "Sarah:Sarah:Sarah Leah:Leah:Leah Deborah:Deborah:Deborah Elif:Elif:Elif Zeynep:Zeynep:Zeynep Aylin:Aylin:Aylin",
     "Gül:Gül:Gül Ayşegül:Ayşegül:Ayşegül Aysegul:Aysegul:Aysegul Dilek:Dilek:Dilek Pilar:Pilar:Pilar",
+    "Jennifer:Jennifer:Jennifer Susan:Susan:Susan Heather:Heather:Heather Amber:Amber:Amber Vivian:Vivian:Vivian Joan:Joan:Joan Marion:Marion:Marion Lillian:Lillian:Lillian Meghan:Meghan:Meghan Kristen:Kristen:Kristen Kirstin:Kirstin:Kirstin Erin:Erin:Erin Robyn:Robyn:Robyn Carolyn:Carolyn:Carolyn Marilyn:Marilyn:Marilyn Rosalind:Rosalind:Rosalind",
+    "Meg:Meg:Meg Liz:Liz:Liz Jen:Jen:Jen Kathrin:Kathrin:Kathrin Birgit:Birgit:Birgit Katrin:Katrin:Katrin Maren:Maren:Maren Imogen:Imogen:Imogen Elisabeth:Elisabeth:Elisabeth Jill:Jill:Jill Gail:Gail:Gail Pam:Pam:Pam Cheryl:Cheryl:Cheryl",
     "Belén:Belén:Belén Belen:Belen:Belen Raquel:Raquel:Raquel Maribel:Maribel:Maribel"
   ].join(" ");
   function plNameTable(forms) {
@@ -7046,6 +7054,12 @@ What is typed here stays in this browser.`;
   }
   var PL_NAMES = plNameTable(PL_NAME_FORMS);
   var PL_WOMEN = plNameTable(PL_WOMEN_FORMS);
+  var PL_WOMEN_OPEN = new Set("carol joan nour nur".split(" "));
+  function plWomanGender(first) {
+    const k = String(first || "").toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(PL_WOMEN, k)) return "";
+    return PL_WOMEN_OPEN.has(k) ? "n" : "f";
+  }
   function plNameHit(n, gender) {
     return PL_NAMES[n.toLowerCase()] || (gender !== "m" ? PL_WOMEN[n.toLowerCase()] : void 0);
   }
@@ -7103,7 +7117,7 @@ What is typed here stays in this browser.`;
   }
   function plVocativeRule(n) {
     if (/ek$/i.test(n) && n.length > 3) return softEkStem(n) + "ku";
-    if (/(sia|zia|cia)$/i.test(n)) return n.slice(0, -1) + "u";
+    if (/(sia|zia|[^aąeęioóuy]cia)$/i.test(n)) return n.slice(0, -1) + "u";
     if (n.length > 2 && /a$/i.test(n)) return n.slice(0, -1) + "o";
     if (n.length > 2 && /[^aąeęioóuy]$/i.test(n)) {
       if (/ś$/i.test(n)) return n.slice(0, -1) + "siu";
@@ -7139,6 +7153,7 @@ What is typed here stays in this browser.`;
   }
   function plGenitiveRule(n) {
     if (/ek$/i.test(n) && n.length > 3) return softEkStem(n) + "ka";
+    if (/iia$/i.test(n)) return n.slice(0, -1);
     const ia = genitiveIa(n);
     if (ia) return ia;
     if (/[aąeęioóuy]ja$/i.test(n)) return n.slice(0, -2) + "i";
@@ -7310,10 +7325,13 @@ What is typed here stays in this browser.`;
   __export(words_exports, {
     WORD_PREFIX_MIN: () => WORD_PREFIX_MIN,
     WORD_STEM_MIN: () => WORD_STEM_MIN,
+    caseEndingMatch: () => caseEndingMatch,
     foldAccents: () => foldAccents,
     foldDiacritics: () => foldDiacritics,
+    joinHyphens: () => joinHyphens,
     sharedPrefixLen: () => sharedPrefixLen,
     splitWords: () => splitWords,
+    withJoined: () => withJoined,
     wordMatchesTerm: () => wordMatchesTerm
   });
   var WORD_PREFIX_MIN = 5;
@@ -7414,6 +7432,14 @@ What is typed here stays in this browser.`;
   function foldAccents(s) {
     return String(s || "").toLocaleLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[łŁ]/g, "l");
   }
+  var COMPOUND = /[\p{L}\p{N}]+(?:[-\u2010\u2011][\p{L}\p{N}]+)+/gu;
+  function joinHyphens(s) {
+    return s.replace(COMPOUND, (w) => /\p{L}/u.test(w) ? w.replace(/[-\u2010\u2011]/g, "") : w);
+  }
+  function withJoined(s) {
+    const j = joinHyphens(s);
+    return j === s ? s : j + " " + s;
+  }
   function splitWords(s) {
     return foldDiacritics(String(s == null ? "" : s).toLowerCase()).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   }
@@ -7430,6 +7456,10 @@ What is typed here stays in this browser.`;
     if (word.length >= WORD_STEM_MIN && term.indexOf(word) === 0) return true;
     if (term.length < WORD_PREFIX_MIN) return false;
     return sharedPrefixLen(word, term) >= WORD_PREFIX_MIN;
+  }
+  var CASE_ENDINGS = /* @__PURE__ */ new Set(["a", "y", "i", "e", "o", "u", "om", "ami", "ach", "ow", "em"]);
+  function caseEndingMatch(word, term) {
+    return CASE_ENDINGS.has(term.slice(4)) && CASE_ENDINGS.has(word.slice(4)) && word.slice(0, 4) === term.slice(0, 4);
   }
 
   // src/modules/greeting.js
@@ -7652,6 +7682,7 @@ What is typed here stays in this browser.`;
     VAR_INLINE_ONLY: () => VAR_INLINE_ONLY,
     VAR_NAME_RE: () => VAR_NAME_RE,
     VAR_OPS: () => VAR_OPS,
+    VAR_TITLES: () => VAR_TITLES,
     VAR_TOKEN_RE: () => VAR_TOKEN_RE,
     VAR_WORD_FACT: () => VAR_WORD_FACT,
     VAR_WORD_RE: () => VAR_WORD_RE,
@@ -7667,6 +7698,7 @@ What is typed here stays in this browser.`;
     varClock: () => varClock,
     varDayPart: () => varDayPart,
     varFillWords: () => varFillWords,
+    varFirstKey: () => varFirstKey,
     varHours: () => varHours,
     varInlinePick: () => varInlinePick,
     varMinutes: () => varMinutes,
@@ -7777,8 +7809,8 @@ What is typed here stays in this browser.`;
     if (min >= h.evening || min < h.morning) return 2;
     return min < h.afternoon ? 0 : 1;
   }
-  var VAR_NAMES_M = "kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce wayne kyle dave jake luke philippe";
-  var VAR_NAMES_F = "noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie valerie denise diane elaine doris iris gladys";
+  var VAR_NAMES_M = "kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce wayne kyle dave jake luke philippe mykola mykyta illia";
+  var VAR_NAMES_F = "noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie valerie denise diane elaine doris iris gladys tiffany brittany stacy tracy kimberly beverly dorothy shirley audrey hailey lindsay courtney penny jenny abby becky vicky cindy rosemary amelie marjorie jacqueline katherine leni mimi suzi keiko inés ines nel coco";
   var VAR_NAMES_N = "kim alex aleks sasha sasza andrea nicola jean robin sam chris charlie jordan taylor morgan ariel dominique claude camille maxime luca nikita dana eden noa kai yuki michele leslie";
   var VAR_NAME_TABLE = {};
   [["m", VAR_NAMES_M], ["f", VAR_NAMES_F], ["n", VAR_NAMES_N]].forEach((p) => {
@@ -7809,6 +7841,8 @@ What is typed here stays in this browser.`;
     if (!kind2 || VAR_OPS[kind2].indexOf(op) < 0) return false;
     const list2 = Array.isArray(val) ? val : [val];
     const among = (have, want) => want.some((x) => varFold(x) === have);
+    const named2 = list2.filter((x) => varText(x).trim() !== "");
+    if ((op === "is" || op === "isnot" || op === "oneof") && !named2.length) return false;
     switch (kind2) {
       case "time": {
         const at = varMinutes(val);
@@ -7840,14 +7874,24 @@ What is typed here stays in this browser.`;
         if (op === "set") return have !== "";
         if (op === "unset") return have === "";
         if (op === "isnot") return !among(have, [val]);
-        return among(have, op === "oneof" ? list2 : [val]);
+        return among(have, op === "oneof" ? named2 : [val]);
       }
     }
+  }
+  function varSpan(cs, fact) {
+    const two = cs.filter((c) => c && c.fact === fact && (c.op === "after" || c.op === "before"));
+    const a = two.find((c) => c.op === "after"), b = two.find((c) => c.op === "before");
+    if (two.length !== 2 || !a || !b) return null;
+    const at = (c) => fact === "time" ? varMinutes(c.value) : /^\d{2}-\d{2}$/.test(varText(c.value).trim()) ? varText(c.value).trim() : NaN;
+    return at(b) < at(a) ? two : null;
   }
   function ruleHolds(r, F) {
     const cs = r && Array.isArray(r.when) ? r.when : [];
     if (!cs.length) return true;
-    return r.join === "or" ? cs.some((c) => condHolds(c, F)) : cs.every((c) => condHolds(c, F));
+    if (r.join === "or") return cs.some((c) => condHolds(c, F));
+    let spans = [];
+    spans = ["time", "date"].map((f) => varSpan(cs, f)).filter(Boolean);
+    return cs.every((c) => spans.some((s) => s.indexOf(c) > -1) || condHolds(c, F)) && spans.every((s) => s.some((c) => condHolds(c, F)));
   }
   function varRuleAt(def, F) {
     const rs = def && Array.isArray(def.rules) ? def.rules : [];
@@ -8009,12 +8053,12 @@ What is typed here stays in this browser.`;
     ];
   }
   function varAddressOf(def) {
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const rs = def && Array.isArray(def.rules) ? def.rules.map((r) => ({ key: r.key, when: r.when || [], write: r.write || {} })) : null;
     if (!rs) return { pl: "first", en: "first" };
     for (const pl of VAR_ADDRESS_PL) for (const en of VAR_ADDRESS_EN) {
       const want = varAddressRules(pl, en).map((r) => ({ key: r.key, when: r.when, write: r.write }));
-      if (same(rs, want)) return { pl, en };
+      if (same2(rs, want)) return { pl, en };
     }
     return null;
   }
@@ -8259,6 +8303,7 @@ What is typed here stays in this browser.`;
     "shedWordmarkW",
     "cardFillKey",
     "keepPoolAcross",
+    "keepEditsOver",
     "restartDesk",
     "takeSyncedDesk",
     "startForAnother",
@@ -8329,9 +8374,9 @@ What is typed here stays in this browser.`;
         map[k] = String(first[k]);
       });
       else {
-        const text = h.deskRead();
-        if (text) {
-          const o = JSON.parse(text);
+        const text2 = h.deskRead();
+        if (text2) {
+          const o = JSON.parse(text2);
           Object.keys(o).forEach((k) => {
             map[k] = String(o[k]);
           });
@@ -8516,11 +8561,11 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function eDeskTake(text, n) {
+  function eDeskTake(text2, n) {
     if (!E_DESK || eWiping) return [];
     let o = null;
     try {
-      o = JSON.parse(text);
+      o = JSON.parse(text2);
     } catch (e) {
       return [];
     }
@@ -9103,8 +9148,8 @@ What is typed here stays in this browser.`;
     const at = kind2 && el ? all().indexOf(el) : -1;
     return () => {
       if (seen(el)) return el;
-      const same = own ? focusFind(document.body, own) : null;
-      if (seen(same)) return same;
+      const same2 = own ? focusFind(document.body, own) : null;
+      if (seen(same2)) return same2;
       if (at >= 0) {
         const now2 = all();
         if (now2.length) return now2[Math.min(at, now2.length - 1)];
@@ -10302,6 +10347,18 @@ What is typed here stays in this browser.`;
     "Rev {R} loaded: {N} replies have changed": "Wczytano wersję {R}: zmieniło się {N} odpowiedzi",
     "few␟Rev {R} loaded: {N} replies have changed": "Wczytano wersję {R}: zmieniły się {N} odpowiedzi",
     "many␟Rev {R} loaded: {N} replies have changed": "Wczytano wersję {R}: zmieniło się {N} odpowiedzi",
+    "Rev {R} loaded: {N} reply added": "Wczytano wersję {R}, dodane odpowiedzi: {N}",
+    "Rev {R} loaded: {N} replies added": "Wczytano wersję {R}, dodane odpowiedzi: {N}",
+    "few␟Rev {R} loaded: {N} replies added": "Wczytano wersję {R}, dodane odpowiedzi: {N}",
+    "many␟Rev {R} loaded: {N} replies added": "Wczytano wersję {R}, dodane odpowiedzi: {N}",
+    "Rev {R} loaded: {N} reply changed or added": "Wczytano wersję {R}, zmienione lub dodane odpowiedzi: {N}",
+    "Rev {R} loaded: {N} replies changed or added": "Wczytano wersję {R}, zmienione lub dodane odpowiedzi: {N}",
+    "few␟Rev {R} loaded: {N} replies changed or added": "Wczytano wersję {R}, zmienione lub dodane odpowiedzi: {N}",
+    "many␟Rev {R} loaded: {N} replies changed or added": "Wczytano wersję {R}, zmienione lub dodane odpowiedzi: {N}",
+    "Rev {R} loaded: {N} reply is withdrawn": "Wczytano wersję {R}, wycofane odpowiedzi: {N}",
+    "Rev {R} loaded: {N} replies are withdrawn": "Wczytano wersję {R}, wycofane odpowiedzi: {N}",
+    "few␟Rev {R} loaded: {N} replies are withdrawn": "Wczytano wersję {R}, wycofane odpowiedzi: {N}",
+    "many␟Rev {R} loaded: {N} replies are withdrawn": "Wczytano wersję {R}, wycofane odpowiedzi: {N}",
     "From {NAME}, {DATE}": "Od: {NAME}, {DATE}",
     "From {NAME}": "Od: {NAME}",
     "withdrawn": "wycofana",
@@ -10411,8 +10468,8 @@ What is typed here stays in this browser.`;
     "Scenario panel hidden": "Panel sytuacji ukryty",
     "Quick facts saved": "Zapisano szybkie fakty",
     "Quick facts match built-in default": "Szybkie fakty zgodne z wbudowanymi",
-    "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays on this computer.": "Szybkie fakty można uzupełnić samodzielnie.\n\nOłówek powyżej otwiera je do edycji:\nopłaty, terminy, linki, wszystko, czego często się używa.\n\nKatalog może zawierać własne,\na jego wczytanie zastępuje to, co jest tutaj.\n\nTo, co się tu wpisze, zostaje na tym komputerze.",
-    "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.": "Szybkie fakty można uzupełnić samodzielnie.\n\nOłówek powyżej otwiera je do edycji:\nopłaty, terminy, linki, wszystko, czego często się używa.\n\nKatalog może zawierać własne,\na jego wczytanie zastępuje to, co jest tutaj.\n\nTo, co się tu wpisze, zostaje w tej przeglądarce.",
+    "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use.": "Szybkie fakty można uzupełnić samodzielnie.\n\nOłówek powyżej otwiera je do edycji:\nopłaty, terminy, linki, wszystko, czego często się używa.\n\nKatalog może zawierać własne,\nwidoczne tutaj, gdy jest w użyciu.",
+    "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use.\n\nWhat is typed here stays in this browser.": "Szybkie fakty można uzupełnić samodzielnie.\n\nOłówek powyżej otwiera je do edycji:\nopłaty, terminy, linki, wszystko, czego często się używa.\n\nKatalog może zawierać własne,\nwidoczne tutaj, gdy jest w użyciu.\n\nTo, co się tu wpisze, zostaje w tej przeglądarce.",
     "is now a supporting category": "jest teraz kategorią wspierającą",
     "is an ordinary category": "jest zwykłą kategorią",
     "No {LANG} version for this reply": "Ta odpowiedź nie ma jeszcze wersji {LANG}",
@@ -10712,7 +10769,7 @@ What is typed here stays in this browser.`;
     "Save this reply on this computer": "Zapisz tę odpowiedź na tym komputerze",
     "Save this scenario on this computer": "Zapisz tę sytuację na tym komputerze",
     "Discard your edits and restore the catalog wording.": "Odrzuca zmiany i przywraca treść z katalogu.",
-    "Restore built-in quick facts": "Przywróć wbudowane szybkie fakty",
+    "Restore quick facts": "Przywróć szybkie fakty",
     "{KEY} is fixed and keeps its own meaning": "{KEY} to klawisz stały i zachowuje swoje znaczenie",
     "Saved {KEY}": "Zapisano {KEY}",
     "Saved {KEYS}. {COMMAND} has no shortcut now.": 'Zapisano {KEYS}. Polecenie "{COMMAND}" nie ma teraz skrótu.',
@@ -10765,6 +10822,7 @@ What is typed here stays in this browser.`;
     "Scenario reset": "Przywrócono sytuację z katalogu",
     "Scenario not found": "Nie znaleziono sytuacji",
     "Scenario order reset": "Przywrócono kolejność sytuacji",
+    "Category order reset": "Przywrócono kolejność kategorii",
     "Scenario panel width reset": "Przywrócono szerokość panelu sytuacji",
     "Shown again": "Pokazano ponownie",
     "Tab cleared": "Wyczyszczono rozmowę",
@@ -10797,7 +10855,7 @@ What is typed here stays in this browser.`;
     "Press Esc again to close all tabs": "Ponowne naciśnięcie Esc zamknie wszystkie rozmowy",
     "No scenario chosen": "Nie wybrano sytuacji",
     "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)": "Oczekiwanie na nowy skrót (Esc anuluje, Ctrl+Backspace przywraca domyślny)",
-    "Built-in quick facts restored": "Przywrócono wbudowane szybkie fakty",
+    "Quick facts restored": "Przywrócono szybkie fakty",
     "Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed.": "Ten tekst można skopiować, zaznaczając go w odpowiedzi i naciskając Ctrl+C; przeglądarka nie dała dostępu do schowka.",
     "Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.": "Ten tekst można skopiować, zaznaczając go w odpowiedzi i naciskając Ctrl+C; schowek tym razem go nie przyjął.",
     "Export is ready once the catalog holds a reply.": "Eksport będzie możliwy, gdy w katalogu pojawią się odpowiedzi.",
@@ -11206,7 +11264,7 @@ What is typed here stays in this browser.`;
     "Click <b>+</b> to write a reply of your own, in the category open now or in any other chosen in the editor.": "Proszę kliknąć <b>+</b>, żeby napisać własną odpowiedź: trafi do otwartej teraz kategorii albo do innej, wybranej w edytorze.",
     "A new reply": "Nowa odpowiedź",
     "A blank reply: the text in every language, a title and a category. <b>Create</b> keeps it, and <b>Cancel</b> leaves nothing behind.": "Pusta odpowiedź: treść w każdym języku, tytuł i kategoria. <b>Utwórz</b> zachowuje odpowiedź, a <b>Anuluj</b> nie zostawia po niej śladu.",
-    "A click on a link copies it whole. The text can be edited and stays on this computer.": "Kliknięcie linku kopiuje cały adres. Treść można zmieniać i pozostaje ona na tym komputerze.",
+    "A click on a link copies it whole. The text can be edited.": "Kliknięcie linku kopiuje cały adres. Treść można zmieniać.",
     "A click on a link copies it whole. The text can be edited and stays in this browser.": "Kliknięcie linku kopiuje cały adres. Treść można zmieniać i pozostaje ona w tej przeglądarce.",
     "Click <b>Quick facts</b> to open the links and figures worth having to hand.": "Proszę otworzyć <b>Szybkie fakty</b>: linki i liczby, które warto mieć pod ręką w rozmowie.",
     "Close them when ready, with the same button or a click outside, and the tour carries on.": "Kiedy wszystko jasne, proszę je zamknąć tym samym przyciskiem albo kliknięciem obok, a przewodnik poprowadzi dalej.",
@@ -12087,8 +12145,8 @@ What is typed here stays in this browser.`;
     if (isNaN(d.getTime())) return "";
     const f = DATE_FORMATS[key] || (DATE_FORMATS[key] = new Intl.DateTimeFormat(lang2 === "pl" ? "pl-PL" : "en-US", { day: "numeric", month: "short", timeZone: utc ? "UTC" : void 0 }));
     const parts2 = f.formatToParts(d), part = (n) => (parts2.find((x) => x.type === n) || {}).value || "";
-    const year = utc ? d.getUTCFullYear() : d.getFullYear(), same = year === (utc ? now2.getUTCFullYear() : now2.getFullYear());
-    let out = part("day") + " " + part("month") + (same ? "" : " " + year);
+    const year = utc ? d.getUTCFullYear() : d.getFullYear(), same2 = year === (utc ? now2.getUTCFullYear() : now2.getFullYear());
+    let out = part("day") + " " + part("month") + (same2 ? "" : " " + year);
     if (o.time) {
       const p = (v) => String(v).padStart(2, "0");
       out += ", " + (utc ? p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) : p(d.getHours()) + ":" + p(d.getMinutes()));
@@ -12416,6 +12474,7 @@ What is typed here stays in this browser.`;
   __export(pack_exports, {
     BASE_CATS: () => BASE_CATS,
     BASE_M: () => BASE_M,
+    behindEdit: () => behindEdit,
     catalogCardId: () => catalogCardId,
     countsAt: () => countsAt,
     dropNotice: () => dropNotice,
@@ -12433,6 +12492,7 @@ What is typed here stays in this browser.`;
     rebuildBaseCards: () => rebuildBaseCards,
     resetPack: () => resetPack,
     retiredCards: () => retiredCards,
+    revOf: () => revOf,
     savePack: () => savePack,
     saveStats: () => saveStats,
     setStatsFlush: () => setStatsFlush,
@@ -12771,6 +12831,7 @@ What is typed here stays in this browser.`;
     return at;
   }
   function bumpUse(pack2, id, at) {
+    missed = null;
     if (!id) return;
     if (!pack2.useCounts || typeof pack2.useCounts !== "object") pack2.useCounts = {};
     pack2.useCounts[id] = (pack2.useCounts[id] | 0) + 1;
@@ -12792,6 +12853,19 @@ What is typed here stays in this browser.`;
     pack2.intentCounts[id] = (pack2.intentCounts[id] | 0) + 1;
     const b = statsDay(pack2, at), k = statsIdAt(pack2, String(id));
     b.i[k] = (b.i[k] | 0) + 1;
+  }
+  var missed = null;
+  function searchSettled(tab, found) {
+    missed = found ? null : { tab };
+  }
+  function searchEnded(pack2) {
+    if (!missed) return false;
+    missed = null;
+    bumpMiss(pack2);
+    return true;
+  }
+  function searchLeft(pack2, tab) {
+    return !!missed && missed.tab !== tab && searchEnded(pack2);
   }
   function bumpMiss(pack2, at) {
     pack2.searchMisses = (pack2.searchMisses | 0) + 1;
@@ -13088,7 +13162,10 @@ What is typed here stays in this browser.`;
       intentCustom: [],
       baseCards: null,
       editBases: {},
-      unanswered: {}
+      unanswered: {},
+      editOver: {},
+      intentOver: {},
+      catOver: {}
     };
   }
   var pack = emptyPack();
@@ -13296,6 +13373,13 @@ What is typed here stays in this browser.`;
       const v = pack.unanswered[k];
       if (!v || typeof v !== "object" || !v.was || typeof v.was !== "object") delete pack.unanswered[k];
     });
+    ["editOver", "intentOver", "catOver"].forEach((n) => {
+      const map = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+      if (!map(pack[n])) pack[n] = {};
+      else Object.keys(pack[n]).forEach((k) => {
+        if (!map(pack[n][k]) || !map(pack[n][k].was)) delete pack[n][k];
+      });
+    });
     if (!pack.editBases || typeof pack.editBases !== "object" || Array.isArray(pack.editBases)) pack.editBases = {};
     else Object.keys(pack.editBases).forEach((k) => {
       if (!pack.editBases[k] || typeof pack.editBases[k] !== "object" || Array.isArray(pack.editBases[k])) delete pack.editBases[k];
@@ -13341,10 +13425,19 @@ What is typed here stays in this browser.`;
     });
     writePack();
   }
+  function keepOver() {
+    if (typeof hooks.keepEditsOver === "function") hooks.keepEditsOver();
+  }
+  var revOf = (c) => c && c.rev != null && Number.isFinite(+c.rev) ? +c.rev : null;
+  function behindEdit(id, rev) {
+    const o = (pack.editOver || {})[id] || {}, q = (pack.unanswered || {})[id] || {};
+    return rev != null && [o.r, o.kept, q.r].some((r) => r != null && r > rev);
+  }
   function savePack(dirtyIds) {
     const was = ePackEpoch;
     ePackEpoch++;
     keepEditBases();
+    keepOver();
     if (eStatsT) {
       clearTimeout(eStatsT);
       eStatsT = 0;
@@ -13423,15 +13516,16 @@ What is typed here stays in this browser.`;
     return JSON.stringify(pack);
   }
   function packUndoFor(was) {
+    keepOver();
     const a = JSON.parse(was), b = JSON.parse(JSON.stringify(pack)), steps = [];
-    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const same2 = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     const key = (v) => v && typeof v === "object" ? v.id != null ? "#" + v.id : null : JSON.stringify(v);
     const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
     const undone = (now2, x, y) => {
       if (![now2, x, y].every((v) => v === void 0 || isMap(v))) return x;
       const out = Object.assign({}, now2);
       Object.keys(Object.assign({}, x, y)).forEach((k) => {
-        if (same((x || {})[k], (y || {})[k]) || !same((now2 || {})[k], (y || {})[k])) return;
+        if (same2((x || {})[k], (y || {})[k]) || !same2((now2 || {})[k], (y || {})[k])) return;
         if (x && k in x) out[k] = x[k];
         else delete out[k];
       });
@@ -13439,13 +13533,13 @@ What is typed here stays in this browser.`;
     };
     Object.keys(Object.assign({}, a, b)).forEach((f) => {
       const x = a[f], y = b[f];
-      if (same(x, y)) return;
+      if (same2(x, y)) return;
       if (Array.isArray(x) && Array.isArray(y) && x.concat(y).every((v) => key(v) !== null)) {
         const inY = new Set(y.map(key)), inX = new Set(x.map(key));
         const lost = x.map((v, i) => ({ v, i })).filter((o) => !inY.has(key(o.v)));
         const added = new Set(y.filter((v) => !inX.has(key(v))).map(key));
         const before = new Map(x.map((v) => [key(v), v]));
-        const changed = new Map(y.filter((v) => before.has(key(v)) && !same(before.get(key(v)), v)).map((v) => [key(v), v]));
+        const changed = new Map(y.filter((v) => before.has(key(v)) && !same2(before.get(key(v)), v)).map((v) => [key(v), v]));
         steps.push(() => {
           const l = (Array.isArray(pack[f]) ? pack[f] : []).filter((v) => !added.has(key(v))).map((v) => changed.has(key(v)) ? undone(v, before.get(key(v)), changed.get(key(v))) || before.get(key(v)) : v);
           lost.forEach((o) => {
@@ -13454,7 +13548,7 @@ What is typed here stays in this browser.`;
           pack[f] = l;
         });
       } else if (isMap(x) && isMap(y)) {
-        const ks = Object.keys(Object.assign({}, x, y)).filter((k) => !same(x[k], y[k]));
+        const ks = Object.keys(Object.assign({}, x, y)).filter((k) => !same2(x[k], y[k]));
         steps.push(() => {
           if (!isMap(pack[f])) pack[f] = {};
           ks.forEach((k) => {
@@ -13621,14 +13715,14 @@ What is typed here stays in this browser.`;
     const l = c && Array.isArray(c.langs) && c.langs.length ? c.langs : DEFAULT_LANGS;
     return l.map((x) => v2Str(x && x.code)).filter(Boolean);
   }
-  function v2Unmark(text) {
+  function v2Unmark(text2) {
     const out = [];
     let cur = [], label2 = "", started = false;
     const close = () => {
       const body = cur.join("\n").trim();
       out.push(label2 ? body ? label2 + "\n" + body : label2 : body);
     };
-    v2Str(text).split("\n").forEach((line) => {
+    v2Str(text2).split("\n").forEach((line) => {
       const mark = V2_MARKER_RE.exec(line.trim());
       if (mark) {
         if (started) close();
@@ -13642,8 +13736,8 @@ What is typed here stays in this browser.`;
     if (started) close();
     return out.filter(Boolean).join("\n\n");
   }
-  function v2Mark(text, marker) {
-    const blocks2 = v2Str(text).split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  function v2Mark(text2, marker) {
+    const blocks2 = v2Str(text2).split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
     return blocks2.length ? blocks2.map((b) => {
       const first = (b.split("\n")[0] || "").trim();
       if (V2_MARKER_RE.test(first)) return b;
@@ -13897,11 +13991,11 @@ What is typed here stays in this browser.`;
   var V2_ID_RE = /^[a-z0-9][a-z0-9-]{2,63}$/;
   var V2_SHAPES = { plain: 1, steps: 1, alts: 1 };
   var V2_MARKER_RE = /^\[(step|alt)(:[^\x5d]*)?\]$/;
-  function v2BracketLines(text, marks) {
-    return v2Str(text).split("\n").map((s) => s.trim()).filter((s) => s.length > 2 && s.charAt(0) === "[" && s.charAt(s.length - 1) === "]" && V2_MARKER_RE.test(s) === !!marks);
+  function v2BracketLines(text2, marks) {
+    return v2Str(text2).split("\n").map((s) => s.trim()).filter((s) => s.length > 2 && s.charAt(0) === "[" && s.charAt(s.length - 1) === "]" && V2_MARKER_RE.test(s) === !!marks);
   }
-  function v2PlainMarker(alt, text) {
-    return alt ? "" : v2BracketLines(text, true)[0] || "";
+  function v2PlainMarker(alt, text2) {
+    return alt ? "" : v2BracketLines(text2, true)[0] || "";
   }
   function v2BodyProblems(c, id, primary, out) {
     const shape = v2Str(c && c.bodyShape);
@@ -14625,6 +14719,11 @@ What is typed here stays in this browser.`;
     }
     if (!intentsEqualStored(full.intents, base.intents)) o.intents = full.intents;
     if ("next" in full && !nextEqualStored(full.next, base.next)) o.next = Array.isArray(full.next) ? full.next : [];
+    const inUse2 = typeof hooks.storedCatalog === "function" ? revOf(hooks.storedCatalog()) : null;
+    const held3 = behindEdit(base.id, inUse2) ? Object.keys((pack.overrides || {})[base.id] || {}) : [];
+    held3.forEach((f) => {
+      if (f !== "changedAt" && !(f in o) && f in full) o[f] = CARD_BOOL_FLAGS.indexOf(f) > -1 ? full[f] ? 1 : 0 : full[f];
+    });
     if (o.next && Array.isArray(full.nextWas)) o.nextWas = full.nextWas.map(String);
     return o;
   }
@@ -15005,6 +15104,7 @@ What is typed here stays in this browser.`;
     intentKeywords: () => intentKeywords,
     intentNavName: () => intentNavName,
     intentPickedLine: () => intentPickedLine,
+    intentRowText: () => intentRowText,
     intentRows: () => intentRows,
     topicAt: () => topicAt,
     varMark: () => varMark
@@ -15056,8 +15156,8 @@ What is typed here stays in this browser.`;
       return said2.slice(at).join(" ");
     }
     if (first.includes(" ") && PAX_PARTICLE.test(first.split(" ")[0])) return first;
-    const words = String(full || "").split(" ").slice(1).map((w) => w.replace(/,+$/, "")).filter(Boolean);
-    while (words.length && /^(jr|sr|jnr|snr|ii|iii|iv)\.?$/i.test(words[words.length - 1])) words.pop();
+    const words = String(full || "").replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}/g, " ").trim().split(/\s+/).slice(1).map((w) => w.replace(/[()\[\]{}]/g, "").replace(/,+$/, "")).filter((w) => /\p{L}/u.test(w));
+    while (words.length && /^(jr|sr|jnr|snr|ii|iii|iv|md|phd)\.?$/i.test(words[words.length - 1])) words.pop();
     while (words.length > 1 && (/^\p{L}\.?$/u.test(words[0]) || SECOND_GIVEN.has(words[0].toLowerCase()))) words.shift();
     return words.join(" ");
   }
@@ -15084,6 +15184,17 @@ What is typed here stays in this browser.`;
   function paxUntitled(name) {
     const words = String(name || "").split(" ");
     return words.length > 1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name || "");
+  }
+  var PAX_OWN_TITLE = {
+    en: /^(?:mr|mrs|ms|miss|mstr|sir|madam)\.?$/i,
+    de: /^(?:herr|frau|hr)\.?$/i,
+    pl: /^(?:pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i
+  };
+  function paxRetitled(name, lang2, titles) {
+    const words = String(name || "").split(" "), own = PAX_OWN_TITLE[lang2];
+    if (words.length !== 2 || !own || !titles || own.test(words[0])) return String(name || "");
+    const g = PAX_FEMALE.test(words[0]) ? "f" : PAX_MALE.test(words[0]) ? "m" : "";
+    return g ? titles[g] + " " + words[1] : String(name || "");
   }
   function paxSaidOff(name) {
     const words = String(name || "").split(" ");
@@ -15205,8 +15316,17 @@ What is typed here stays in this browser.`;
     return raw.map((v) => intentIdxFromId(v)).filter((i) => i >= 0);
   }
   function saveIntentOrder() {
+    const out = intentOrder.map((i) => intentIdAt(i));
+    let was = null;
     try {
-      lySet("IntentOrder", JSON.stringify(intentOrder.map((i) => intentIdAt(i))));
+      was = JSON.parse(lyGet("IntentOrder") || "null");
+    } catch (e) {
+    }
+    if (Array.isArray(was)) was.forEach((id, at) => {
+      if (intentIdxFromId(id) < 0) out.splice(at, 0, id);
+    });
+    try {
+      lySet("IntentOrder", JSON.stringify(out));
     } catch (e) {
     }
   }
@@ -15331,7 +15451,8 @@ What is typed here stays in this browser.`;
     const first = firstKeyOf(pax ? pax.value : "");
     if (handGender && handGender.first !== first) handGender = null;
     if (handGender) return { v: handGender.v, hand: true, empty: !first };
-    return { v: paxTitleGender(pax ? pax.value : "") || nameGender(plFirstName(paxUntitled(first)), lg || lang), hand: false, empty: !first };
+    const name = plFirstName(paxUntitled(first));
+    return { v: paxTitleGender(pax ? pax.value : "") || plWomanGender(varFirstKey(name)) || nameGender(name, lg || lang), hand: false, empty: !first };
   }
   function setHandGender(v) {
     if (VAR_GENDERS.indexOf(v) < 0) return;
@@ -15550,6 +15671,16 @@ What is typed here stays in this browser.`;
       hint: "Open a tab for a new customer",
       def: { code: "KeyT", key: "t", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       inField: 1
+    },
+    /* Fixed: keydown.js matches Ctrl+W itself, after the loop, so it is listed and no other command takes it. `host`: listed under the desktop
+       host alone, for in a browser the chord closes the browser's own tab. */
+    {
+      id: "tabClose",
+      label: "Close tab",
+      def: { code: "KeyW", key: "w", ctrl: 1, alt: 0, shift: 0, meta: 0 },
+      inField: 1,
+      fixed: 1,
+      host: 1
     },
     {
       id: "quickFacts",
@@ -17690,8 +17821,8 @@ What is typed here stays in this browser.`;
     const words = document.createRange();
     if (!words || typeof words.selectNodeContents !== "function") return 0;
     words.selectNodeContents(span);
-    const text = words.getBoundingClientRect().width;
-    return text ? Math.min(210, Math.ceil(front.getBoundingClientRect().width - span.clientWidth + text) + 1) : 0;
+    const text2 = words.getBoundingClientRect().width;
+    return text2 ? Math.min(210, Math.ceil(front.getBoundingClientRect().width - span.clientWidth + text2) + 1) : 0;
   }
   function frontShare(need, w, n, room, margin) {
     if (!(need > w)) return [w, w];
@@ -18571,12 +18702,12 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/intent-text.js
-  function joinIntents(list2, lg) {
+  function joinIntents(list2, lg, again) {
     const L = lg || lang;
     if (list2.length < 2) return list2[0] || "";
     if (L !== "pl" && L !== "en") return joinTopics(list2, L);
     const tail = list2[list2.length - 1], head = list2.slice(0, -1);
-    return L === "pl" ? head.join(", ") + " oraz " + zForm(tail) + " " + tail : head.join(", ") + " and " + tail;
+    return L === "pl" ? head.join(", ") + " oraz " + (again ? zForm(tail) + " " : "") + tail : head.join(", ") + " and " + tail;
   }
   function scenarioForm(field, read4, l, comment) {
     const founding = (x) => x === "en" || x === "pl";
@@ -18619,11 +18750,11 @@ What is typed here stays in this browser.`;
     const names = intentIdxs.map(intentNavName).filter(Boolean).join(", ");
     return (intentIdxs.length > 1 ? t("Scenarios: {NAMES}") : t("Scenario: {NAME}")).replace(/\{NAMES?\}/, () => names);
   }
-  function intentFor(lg, X) {
+  function intentFor(lg, X, again) {
     X = X || deskContext();
     const L = lg || X.lang;
     if (X.intents.length) {
-      return joinIntents(X.intents.map((i) => pickedScenarioForm(i, "clause", L, X)).filter(Boolean), L);
+      return joinIntents(X.intents.map((i) => pickedScenarioForm(i, "clause", L, X)).filter(Boolean), L, again);
     }
     return String(X.intentText || "").trim();
   }
@@ -18824,7 +18955,7 @@ What is typed here stays in this browser.`;
   var GREETED_END = new RegExp("^\\s*(?:[,.!?…:;)]|" + MOOD + "|$)", "u");
   var CLOSING_END = new RegExp("^\\s*(?:[.!?…]|,\\s*$|" + MOOD + "|$)", "u");
   var AS_WRITTEN = /^(?:\p{Ll}[\p{Ll}\p{N}]*\p{Lu}|https?:|mailto:|www\.|[\p{L}\p{N}._+-]+@|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{Ll}{2,}(?![\p{L}\p{N}]))/u;
-  var raised = (all, lead, c, at, text) => AS_WRITTEN.test(text.slice(at + lead.length)) ? all : lead + c.toLocaleUpperCase();
+  var raised = (all, lead, c, at, text2) => AS_WRITTEN.test(text2.slice(at + lead.length)) ? all : lead + c.toLocaleUpperCase();
   var NO_GREET = "";
   var NO_ACTION = "";
   var LEAVES_BEFORE = /(?:(?:^|\n)[ \t]*(?:(?:[-*\u2013\u2022\u00B7\u25AA\u25E6\u2023]|\d{1,3}[.)])[ \t]+)?|[.!?…][ \t]+)[\u0001\u0002]*$/;
@@ -18982,8 +19113,9 @@ What is typed here stays in this browser.`;
     const address = (primaryVar, fallbackVar) => {
       if (!n || !m || !s.includes("{" + primaryVar + "}")) return n;
       const def = catalogVariable(primaryVar, X.vars || null) || catalogVariable(fallbackVar, X.vars || null);
-      if (def) return varWritten(def, m, L, facts(), X);
-      const first = paxFirstName(n);
+      const said2 = paxFirstName(n), first = paxRetitled(said2, L, VAR_TITLES[L]);
+      const voc = () => L === "pl" ? plVocative(first, X.gender) : first;
+      if (def) return varWritten(def, m, L, first === said2 ? facts() : Object.assign({}, facts(), { first, firstVoc: voc() }), X);
       return L === "pl" ? plVocative(first, X.gender) : first;
     };
     const nPax = address("PAX", "NAME_VOCATIVE");
@@ -19036,9 +19168,11 @@ What is typed here stays in this browser.`;
     });
     if (s.includes("{SCENARIO_INSTRUMENTAL}")) {
       const def = catalogVariable("SCENARIO_INSTRUMENTAL", X.vars || null);
-      const it = def ? varWritten(def, m, L, facts(), X) : intentFor(L, X);
+      const written = (again) => !def ? intentFor(L, X, again) : varWritten(def, m, L, again ? Object.assign({}, facts(), { intentsWords: intentFor(L, X, true) }) : facts(), X);
+      const it = written(false);
       if (!it) noteBlank("SCENARIO_INSTRUMENTAL", !!def, X);
-      if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp);
+      if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp + "\x07");
+      if (s.includes("\x07")) s = s.replace(/\u0007\{SCENARIO_INSTRUMENTAL\}/g, () => M2(written(true), varMark("SCENARIO_INSTRUMENTAL")));
       s = s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, () => M2(it, varMark("SCENARIO_INSTRUMENTAL")));
     }
     return VAR_DEPTH ? s : dropUnsaid(s, mark, X);
@@ -19048,9 +19182,9 @@ What is typed here stays in this browser.`;
     const was = GAPS, found = /* @__PURE__ */ new Set();
     GAPS = found;
     try {
-      const text = fill(s, m, 0, inL, X);
-      if (!text.trim() && String(s == null ? "" : s).trim()) found.add("empty");
-      return { text, gap: GAP_ORDER.find((k) => found.has(k)) || "" };
+      const text2 = fill(s, m, 0, inL, X);
+      if (!text2.trim() && String(s == null ? "" : s).trim()) found.add("empty");
+      return { text: text2, gap: GAP_ORDER.find((k) => found.has(k)) || "" };
     } finally {
       GAPS = was;
     }
@@ -19095,6 +19229,9 @@ What is typed here stays in this browser.`;
     })).filter((r) => r.t);
     return rows.map((r, i) => ({ r, i })).sort((a, b) => (a.r.hidden ? 1 : 0) - (b.r.hidden ? 1 : 0) || (a.r.fav ? 0 : 1) - (b.r.fav ? 0 : 1) || a.i - b.i).map((o) => o.r);
   }
+  function intentRowText(r) {
+    return withJoined(foldDiacritics([r.t, r.clause, r.alt, r.also, r.more].map((x) => String(x || "")).join(" ").toLowerCase()));
+  }
   var INTENT_KW_REACH_MAX = 2;
   var eIntentKw = null;
   function dropIntentKeywords() {
@@ -19106,7 +19243,7 @@ What is typed here stays in this browser.`;
     for (let i = 0; i < intentCount(); i++) at.set(intentIdAt(i), i);
     (cards || []).forEach((m) => {
       if (!m || m._hidden || !m.k) return;
-      const ws = splitWords(foldDiacritics(String(m.k).toLowerCase()));
+      const ws = splitWords(withJoined(foldDiacritics(String(m.k).toLowerCase())));
       normalizeCardIntents(m).map((id) => at.get(id)).filter((i) => i != null).forEach((i) => {
         let set = per.get(i);
         if (!set) {
@@ -19132,7 +19269,8 @@ What is typed here stays in this browser.`;
   // src/modules/card-search.js
   var SEARCH_FIELDS = ["title", "keys", "meta", "body"];
   function normHay(parts2) {
-    return foldDiacritics(parts2.map((x) => String(x == null ? "" : x)).join(" ").toLowerCase()).replace(/\s+/g, " ").trim();
+    const s = foldDiacritics(parts2.map((x) => String(x == null ? "" : x)).join(" ").toLowerCase()).replace(/\s+/g, " ").trim();
+    return withJoined(s);
   }
   var cardStaticHayCache = /* @__PURE__ */ new WeakMap();
   function cardBodies(m) {
@@ -19222,7 +19360,7 @@ What is typed here stays in this browser.`;
     let hit = terms.every((t2) => hay.indexOf(t2) !== -1);
     if (!hit) {
       const uniq = idx.uniq || (idx.uniq = [...new Set(idx.allWords)]);
-      hit = terms.every((t2) => hay.indexOf(t2) !== -1 || uniq.some((w) => wordMatchesTerm(w, t2)));
+      hit = terms.every((t2) => hay.indexOf(t2) !== -1 || uniq.some((w) => wordMatchesTerm(w, t2) || caseEndingMatch(w, t2)));
     }
     idx.mTerms = terms.slice();
     idx.match = hit;
@@ -19254,7 +19392,7 @@ What is typed here stays in this browser.`;
     if (word.indexOf(term) === 0) return Q_PREFIX;
     if (word.length >= WORD_STEM_MIN && term.indexOf(word) === 0) return Q_PREFIX;
     if (term.length >= WORD_PREFIX_MIN && sharedPrefixLen(word, term) >= WORD_PREFIX_MIN) return Q_PREFIX;
-    return wordMatchesTerm(word, term) ? Q_LOOSE : 0;
+    return wordMatchesTerm(word, term) || caseEndingMatch(word, term) ? Q_LOOSE : 0;
   }
   function termFieldQuality(idx, field, term) {
     const words = idx.words[field] || [];
@@ -19560,8 +19698,8 @@ What is typed here stays in this browser.`;
     }
     return true;
   }
-  function parseCatalogFile(text) {
-    const raw = String(text || "").replace(/^﻿/, "").trim();
+  function parseCatalogFile(text2) {
+    const raw = String(text2 || "").replace(/^﻿/, "").trim();
     if (!raw) throw new Error("file is empty");
     let data;
     try {
@@ -19645,7 +19783,8 @@ What is typed here stays in this browser.`;
       categories: {},
       intents: null,
       cards: cardsOut,
-      facts: data && typeof data.facts === "string" ? data.facts : ""
+      // Absent stays absent: Quick facts emptied on purpose are not Quick facts never written.
+      facts: data && typeof data.facts === "string" ? data.facts : void 0
     };
     if (data && data.version != null) cat.version = String(data.version);
     if (data && data.id != null) cat.id = String(data.id);
@@ -20179,11 +20318,11 @@ What is typed here stays in this browser.`;
       return Promise.resolve(null);
     }
   }
-  function eCatalogTaken(pin, text) {
+  function eCatalogTaken(pin, text2) {
     const h = eHost();
     if (!pin || !h || typeof h.catalogTaken !== "function") return;
     try {
-      h.catalogTaken(String(pin), text == null ? "" : String(text));
+      h.catalogTaken(String(pin), text2 == null ? "" : String(text2));
     } catch (e) {
     }
   }
@@ -20329,10 +20468,10 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (h && typeof h.onTeamSaid === "function") h.onTeamSaid(fn);
   }
-  function eWriteBranch(stem, text, marks) {
+  function eWriteBranch(stem, text2, marks) {
     if (!eHasBranch()) return Promise.resolve({ ok: false });
     try {
-      return Promise.resolve(eHost().writeBranch(String(stem || ""), String(text || ""), marks || null)).then((v) => ({ ok: !!(v && v.ok) })).catch(() => ({ ok: false }));
+      return Promise.resolve(eHost().writeBranch(String(stem || ""), String(text2 || ""), marks || null)).then((v) => ({ ok: !!(v && v.ok) })).catch(() => ({ ok: false }));
     } catch (e) {
       return Promise.resolve({ ok: false });
     }
@@ -20412,8 +20551,8 @@ What is typed here stays in this browser.`;
       return;
     }
     statsOwed = false;
-    const text = JSON.stringify(doc);
-    const sent = askId && !close ? fn(text, String(askId)) : fn(text);
+    const text2 = JSON.stringify(doc);
+    const sent = askId && !close ? fn(text2, String(askId)) : fn(text2);
     Promise.resolve(sent).then(statsHeard).catch(() => {
     });
   }
@@ -20522,8 +20661,8 @@ What is typed here stays in this browser.`;
     if (h.testService === true) testServiceBand(document);
     if (typeof h.onStatsAsk === "function") h.onStatsAsk(answerStats);
     noteDeskLayers();
-    if (typeof h.onDeskSynced === "function") h.onDeskSynced((text, n) => {
-      const keys2 = eDeskTake(text, n);
+    if (typeof h.onDeskSynced === "function") h.onDeskSynced((text2, n) => {
+      const keys2 = eDeskTake(text2, n);
       if (keys2.length) {
         try {
           hooks.takeSyncedDesk(keys2);
@@ -20897,12 +21036,14 @@ What is typed here stays in this browser.`;
     const id = String(cardId == null ? "" : cardId);
     const card = findCard(id);
     if (!card) return { refused: "no-such-card" };
+    const theirs = baseCard(id);
+    if (!theirs) return { refused: "not-offered" };
     const list2 = readFlags();
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
     if (inUse(list2).length >= FLAG_CAP) return { refused: "full" };
     const code = cardLang(card);
-    const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
+    const rec = { card: id, lang: code, seen: flagWordsHash(theirs, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
     if (!writeFlags(list2)) return { refused: "not-written" };
     const ends = readEnds();
@@ -20913,18 +21054,18 @@ What is typed here stays in this browser.`;
     tell();
     return copyFlag(rec);
   }
-  function flagNote(cardId, text, undrawn) {
+  function flagNote(cardId, text2, undrawn) {
     const id = String(cardId == null ? "" : cardId);
     const list2 = readFlags();
     const rec = list2.filter((f) => f.card === id)[0];
     if (!rec) return null;
-    if (text == null || text === "") {
+    if (text2 == null || text2 === "") {
       delete rec.note;
       if (!writeFlags(list2)) return { refused: "not-written" };
       tell(undrawn);
       return copyFlag(rec);
     }
-    const s = String(text);
+    const s = String(text2);
     if (s.length > NOTE_CAP) return { refused: "too-long" };
     if (CONTROL.test(s)) return { refused: "control" };
     rec.note = s;
@@ -21131,7 +21272,7 @@ What is typed here stays in this browser.`;
     return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.waits ? "w" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
-    if (!flagOfferedNow()) return "";
+    if (!flagOfferedNow() || !baseCard(id)) return "";
     const lit = !!flagState(id);
     const w = esc(t("This looks wrong"));
     return '<button type="button" class="flag-btn' + (lit ? " on" : "") + '" data-act="flag" title="' + w + '" aria-label="' + w + '" aria-pressed="' + (lit ? "true" : "false") + '" aria-expanded="' + (sentOpen === id ? "true" : "false") + '">' + ICON_FLAG + "</button>";
@@ -21424,6 +21565,7 @@ What is typed here stays in this browser.`;
     revisionDue: () => revisionDue,
     revisionLanded: () => revisionLanded,
     showWaiting: () => showWaiting,
+    titleOf: () => titleOf,
     wireRevision: () => wireRevision,
     wireScrolls: () => wireScrolls
   });
@@ -21584,11 +21726,11 @@ What is typed here stays in this browser.`;
       eb--;
     }
     const out = [];
-    const put3 = (op, text) => {
-      if (!text) return;
+    const put3 = (op, text2) => {
+      if (!text2) return;
       const l = out[out.length - 1];
-      if (l && l.op === op) l.text += text;
-      else out.push({ op, text });
+      if (l && l.op === op) l.text += text2;
+      else out.push({ op, text: text2 });
     };
     put3("same", A.slice(0, s).join(""));
     const a2 = A.slice(s, ea), b2 = B.slice(s, eb), n = a2.length, m = b2.length;
@@ -21983,13 +22125,13 @@ What is typed here stays in this browser.`;
   function editionDiffHtml(was, now2, pairs, words) {
     const marker = new Map(pairs || []);
     const split = (s) => {
-      let text = "";
+      let text2 = "";
       const at = [];
       for (const ch of String(s == null ? "" : s)) {
-        if (marker.has(ch)) at.push([text.length, marker.get(ch)]);
-        else text += ch;
+        if (marker.has(ch)) at.push([text2.length, marker.get(ch)]);
+        else text2 += ch;
       }
-      return { text, at };
+      return { text: text2, at };
     };
     const a = split(was), b = split(now2), INS = '<ins class="e-ins">';
     let pos = 0, k = 0, html = "", marked2 = false;
@@ -22049,10 +22191,137 @@ What is typed here stays in this browser.`;
   __export(card_carry_exports, {
     carryAtBoot: () => carryAtBoot,
     carryCardLayer: () => carryCardLayer,
+    settleSynced: () => settleSynced,
     takeAsked: () => takeAsked,
     takeTeamText: () => takeTeamText,
     teamTextTaken: () => teamTextTaken
   });
+
+  // src/modules/edit-over.js
+  var text = (v) => String(v == null ? "" : v);
+  var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function teamTextHash(v) {
+    return flagSha256(new TextEncoder().encode(text(v)));
+  }
+  function cardPaths() {
+    const out = { c: "shelf", alt: "bodyShape", seq: "bodyShape", lockLang: "lockLang", intents: "requests", next: "next" }, name = { t: "title" };
+    CARD_SHARED_FIELDS.forEach((k) => {
+      out[k] = k;
+    });
+    CARD_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
+      out[cardFieldKey(f, l)] = (name[f] || f) + "." + l;
+    }));
+    return out;
+  }
+  function intentPaths() {
+    const out = {}, name = { cmt: "action" };
+    INTENT_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
+      out[intentFieldKey(f, l)] = (name[f] || f) + "." + l;
+    }));
+    return out;
+  }
+  function catPaths() {
+    const out = { catIcons: "icon", catColors: "hue" };
+    CONTENT_LANGS.forEach((l) => {
+      out[catPackKey(l)] = "label." + l;
+    });
+    return out;
+  }
+  function cardValue(m, k) {
+    return k === "intents" ? normalizeCardIntents(m) : k === "next" ? m.next || [] : k === "alt" || k === "seq" ? +m[k] ? 1 : 0 : text(m[k]);
+  }
+  function catValue(id, k) {
+    const l = CONTENT_LANGS.find((x) => catPackKey(x) === k);
+    return k === "catIcons" ? text(CAT_ICONS_CATALOG[id]) : k === "catColors" ? text(CAT_COLORS_CATALOG[id]) : text(l === CONTENT_LANGS[0] ? BASE_CATS[id] : catCatalogLabel(l, id));
+  }
+  function kinds() {
+    const byId = new Map(BASE_M.map((m) => [m.id, m])), cats2 = {}, cat = catPaths();
+    Object.keys(cat).forEach((bag) => Object.keys(pack[bag] || {}).forEach((k) => {
+      (cats2[k] || (cats2[k] = {}))[bag] = pack[bag][k];
+    }));
+    Object.keys(pack.customCats || {}).forEach((k) => {
+      delete cats2[k];
+    });
+    return [
+      { name: "editOver", paths: cardPaths(), edits: pack.overrides || {}, of: (id) => {
+        const m = byId.get(id);
+        return m ? (k) => cardValue(m, k) : null;
+      } },
+      {
+        name: "intentOver",
+        paths: intentPaths(),
+        edits: pack.intentOverrides || {},
+        of: (id) => {
+          const i = intentIdxFromId(id);
+          return i >= 0 && i < BASE_N ? (k) => text((BASE_STORE[k] || [])[i]) : null;
+        }
+      },
+      { name: "catOver", paths: cat, edits: cats2, of: (id) => BASE_CATS[id] != null ? (k) => catValue(id, k) : null }
+    ];
+  }
+  function withFields(rec, keys2, of, r) {
+    const was = Object.assign({}, rec && rec.was), more = keys2.filter((k) => !(k in was)), at = rec ? rec.r : null;
+    if (rec && !more.length) return rec;
+    more.forEach((k) => {
+      was[k] = of ? of(k) : null;
+    });
+    return Object.assign({}, rec, { r: at == null ? r : r == null ? at : Math.max(at, r), was });
+  }
+  function wroteOver(name, id, keys2, of, r) {
+    if (keys2.length) (pack[name] || (pack[name] = {}))[id] = withFields(pack[name][id], keys2, of, r);
+  }
+  function keptOver(id, key, v, rev) {
+    const all = pack.editOver || (pack.editOver = {}), rec = all[id] || { r: null, was: {} };
+    const next = Object.assign({}, rec, { seen: Object.assign({}, rec.seen, { [key]: teamTextHash(v) }) });
+    if (rev != null) next.kept = Math.max(rec.kept == null ? rev : rec.kept, rev);
+    all[id] = next;
+  }
+  function scenarioFields(next, was) {
+    return Object.fromEntries(Object.entries(next).filter(([k, v]) => v || !!was && k in was));
+  }
+  function keepEditsOver() {
+    let rev;
+    kinds().forEach((x) => {
+      const all = pack[x.name] || {}, keep = {};
+      Object.keys(x.edits).forEach((id) => {
+        const keys2 = Object.keys(x.edits[id] || {}).filter((k) => k in x.paths), of = x.of(id);
+        const only2 = (o) => Object.fromEntries(Object.keys(o || {}).filter((k) => keys2.indexOf(k) > -1).map((k) => [k, o[k]]));
+        let rec = all[id];
+        if (!keys2.length || !rec && !of) return;
+        if (rec) {
+          const seen = only2(rec.seen);
+          rec = Object.assign(
+            { r: rec.r, was: only2(rec.was) },
+            Object.keys(seen).length ? { seen } : null,
+            Object.keys(seen).length && rec.kept != null ? { kept: rec.kept } : null
+          );
+        }
+        if (of && !(rec && keys2.every((k) => k in rec.was))) {
+          if (rev === void 0) rev = revOf(storedCatalog());
+          rec = withFields(rec, keys2, of, rev);
+        }
+        keep[id] = rec;
+      });
+      pack[x.name] = keep;
+    });
+  }
+  function editsOverSent() {
+    const out = {};
+    kinds().forEach((x) => Object.keys(pack[x.name] || {}).forEach((id) => {
+      const rec = pack[x.name][id], of = x.of(id), was = {};
+      if (!of || !x.edits[id]) return;
+      const shape = rec.was.alt ? rec.was.seq ? "steps" : "alts" : "plain";
+      Object.keys(rec.was).forEach((k) => {
+        const v = rec.was[k], path = x.paths[k];
+        if (!path || !(k in x.edits[id]) || v !== null && same(v, of(k))) return;
+        was[path] = v === null ? null : path === "bodyShape" ? shape : /^body\./.test(path) && shape !== "plain" ? v2Mark(v, shape === "steps" ? "[step]" : "[alt]") : path === "requests" ? v.map((i) => i.replace(/^t:/, "")) : path === "hue" && v ? +v : typeof v === "string" ? v.trim() : v;
+      });
+      if (!Object.keys(was).length) return;
+      const at = x.name === "editOver" ? "cards" : "tags";
+      (out[at] || (out[at] = {}))[x.name === "intentOver" ? id.replace(/^t:/, "") : id] = { r: rec.r, was };
+    }));
+    return Object.keys(out).length ? out : null;
+  }
 
   // src/modules/ids.js
   var ids_exports = {};
@@ -22087,7 +22356,6 @@ What is typed here stays in this browser.`;
   // src/modules/card-carry.js
   var ID_LISTS = ["favourites", "hidden", "cardOrder", "removed"];
   var CARRIED = "eCarriedNow";
-  var bootStars = 0;
   var bootKept = 0;
   function renameCard(from, to) {
     const ov = pack.overrides || {};
@@ -22095,11 +22363,12 @@ What is typed here stays in this browser.`;
       if (ov[to] == null) ov[to] = ov[from];
       delete ov[from];
     }
-    const q = pack.unanswered || {};
-    if (q[from] != null) {
-      if (q[to] == null) q[to] = q[from];
-      delete q[from];
-    }
+    [pack.unanswered || {}, pack.editOver || {}].forEach((q) => {
+      if (q[from] != null) {
+        if (q[to] == null) q[to] = q[from];
+        delete q[from];
+      }
+    });
     ID_LISTS.forEach((n) => {
       if (!Array.isArray(pack[n])) return;
       pack[n] = pack[n].map((x) => x === from ? to : x).filter((x, i, a) => a.indexOf(x) === i);
@@ -22291,11 +22560,12 @@ What is typed here stays in this browser.`;
     const own = "u:r" + flagSha256(new TextEncoder().encode(JSON.stringify([id, edit.changedAt]))).slice(0, 15);
     return alive.has(own) || removed.has(own) ? uid("u:") : own;
   }
-  function rescueEdits(alive, pin, lost) {
+  function rescueEdits(alive, pin, lost, rev) {
     const ov = pack.overrides || {}, removed = new Set(pack.removed || []), bases = pack.editBases || {};
     let kept = 0;
     Object.keys(ov).forEach((id) => {
       if (alive.has(id) || removed.has(id)) return;
+      if (behindEdit(id, rev)) return;
       const base = BASE_M.find((m) => m.id === id) || bases[id];
       if (!base) return;
       const full = Object.assign({}, base, ov[id]), own = {};
@@ -22318,6 +22588,7 @@ What is typed here stays in this browser.`;
       delete ov[id];
       delete bases[id];
       delete (pack.unanswered || {})[id];
+      delete (pack.editOver || {})[id];
       renameCard(id, own.id);
       alive.add(own.id);
       kept++;
@@ -22379,30 +22650,39 @@ What is typed here stays in this browser.`;
     }
     return JSON.stringify(o) !== was;
   }
-  function noteChoice(c, id, o, b, m, bodyKeys, same, answered2) {
+  function writtenOver(id, k, b) {
+    const was = ((pack.editOver || {})[id] || {}).was || {};
+    if (was[k] != null) return was[k];
+    return b ? String(b[k] == null ? "" : b[k]) : null;
+  }
+  function noteChoice(c, id, o, b, m, bodyKeys, same2, answered2) {
     const q = pack.unanswered || (pack.unanswered = {}), rec = q[id];
     if (answered2) {
       delete q[id];
       return false;
     }
-    const left = bodyKeys.filter((k) => o[k] != null && !same(k, o[k], m[k]));
-    const moved = left.filter((k) => b && !same(k, b[k], m[k]));
+    const seen = ((pack.editOver || {})[id] || {}).seen || {};
+    let left = bodyKeys.filter((k) => o[k] != null && !same2(k, o[k], m[k]));
+    left = left.filter((k) => seen[k] !== teamTextHash(m[k]));
+    const moved = left.filter((k) => writtenOver(id, k, b) != null && !same2(k, writtenOver(id, k, b), m[k]));
     if (!left.length) {
       delete q[id];
       return false;
     }
     const was = {};
     left.forEach((k) => {
+      const over = writtenOver(id, k, b);
+      if (over != null && same2(k, over, m[k])) return;
       if (rec && k in rec.was) {
-        if (!same(k, rec.was[k], m[k])) was[k] = rec.was[k];
-      } else if (moved.indexOf(k) > -1) was[k] = String(b[k] == null ? "" : b[k]);
+        if (!same2(k, rec.was[k], m[k])) was[k] = rec.was[k];
+      } else if (moved.indexOf(k) > -1) was[k] = over;
     });
     if (!Object.keys(was).length) {
       delete q[id];
-      if (rec && Object.keys(rec.was).every((k) => same(k, rec.was[k], m[k])) && dropRestoredMark(id, m)) dropNews(id);
+      if (rec && Object.keys(rec.was).every((k) => same2(k, rec.was[k], m[k])) && dropRestoredMark(id, m)) dropNews(id);
       return false;
     }
-    const name = moved.length || !rec ? editionNameOf(c || storedCatalog()) : rec;
+    const name = !rec || moved.some((k) => b && !same2(k, b[k], m[k])) ? editionNameOf(c || storedCatalog()) : rec;
     const next = { was, r: name.r, e: name.e || "" };
     if (JSON.stringify(next) === JSON.stringify(rec)) return false;
     q[id] = next;
@@ -22423,29 +22703,50 @@ What is typed here stays in this browser.`;
     if (!Object.keys(o).some((k) => k !== "changedAt")) delete pack.overrides[id];
   }
   var UNSETTLED = ["intents", "next", "nextWas", "ext", "changedAt"];
+  var LINKS = { intents: (l) => JSON.stringify(l.map((x) => String(x).replace(/^t:/, ""))), next: (l) => JSON.stringify(l.map((e) => String(e && e.to || ""))) };
+  function theirLinks(c, m) {
+    if (!c) return normalizeCardIntents(m);
+    return (m.intents || []).map((x) => typeof x === "number" ? String((c.intentIds || [])[x] || "i:" + x) : String(x));
+  }
+  function layOwn(all, name, id, mine, rev) {
+    const edit = all[id] || {}, rec = (pack[name] || {})[id];
+    Object.keys(mine).forEach((k) => {
+      if (rec && JSON.stringify(edit[k]) !== JSON.stringify(mine[k])) delete rec.was[k];
+    });
+    all[id] = Object.assign({}, edit, mine);
+    wroteOver(name, id, Object.keys(mine), null, rev);
+  }
   function settleEdits(c, list2, was) {
     const ov = pack.overrides || {}, bases = pack.editBases || {}, takes = takenFor.get(c);
     const now2 = new Map(list2.map((m) => [catalogCardId(m), m])), old = new Map(was.map((m) => [m.id, m]));
+    const rev = revOf(c || storedCatalog());
     let moved = 0;
     const flag = new Set(CARD_BOOL_FLAGS);
     const fields = editionFieldKeys(c, { langs: CONTENT_LANGS.map((code) => ({ code })) }), bodyKeys = fields.filter((k) => k.field === "body").map((k) => k.key);
-    const text = new Set(fields.map((k) => k.key));
-    const same = (k, a, b) => flag.has(k) ? !!(+a || 0) === !!(+b || 0) : String(a == null ? "" : a) === String(b == null ? "" : b);
+    const text2 = new Set(fields.map((k) => k.key));
+    const same2 = (k, a, b) => flag.has(k) ? !!(+a || 0) === !!(+b || 0) : String(a == null ? "" : a) === String(b == null ? "" : b);
     const settled = (k) => k.charAt(0) !== "_" && UNSETTLED.indexOf(k) < 0;
     Object.keys(ov).forEach((id) => {
       const m = now2.get(id), o = ov[id];
       if (!m || !o || typeof o !== "object") return;
       const b = old.get(id) || bases[id] || null, took = !!takes && takes.has(id);
-      const bodies = bodyKeys.filter((k) => k in o), shape = bodies.length ? editShape(o, b, bodies) : null;
+      if (!took && behindEdit(id, rev)) return;
+      const r = ((pack.editOver || {})[id] || {}).r;
+      let over = b;
+      if (r != null && rev != null && r >= rev) over = m;
+      const bodies = bodyKeys.filter((k) => k in o), shape = bodies.length ? editShape(o, over, bodies) : null, had = Object.keys(o);
       Object.keys(o).forEach((k) => {
         if (!settled(k) || shape && SHAPE.indexOf(k) > -1) return;
-        if (same(k, o[k], m[k]) || took && text.has(k) && b && !same(k, b[k], m[k])) {
+        if (same2(k, o[k], m[k]) || took && text2.has(k) && b && !same2(k, b[k], m[k])) {
           delete o[k];
           moved++;
         }
       });
-      if (shape && keepShape(o, m, b, shape, bodies, bodies.filter((k) => k in o), took, bodyKeys)) moved++;
-      if (noteChoice(c, id, o, b, m, bodyKeys, same, took || !!keptFor.get(c) && keptFor.get(c).has(id))) moved++;
+      if (shape && keepShape(o, m, over, shape, bodies, bodies.filter((k) => k in o), took, bodyKeys)) moved++;
+      wroteOver("editOver", id, Object.keys(o).filter((k) => had.indexOf(k) < 0), over ? (k) => cardValue(over, k) : null, rev);
+      const kept = !!keptFor.get(c) && keptFor.get(c).has(id);
+      if (kept) bodies.filter((k) => k in o && writtenOver(id, k, b) != null && !same2(k, writtenOver(id, k, b), m[k])).forEach((k) => keptOver(id, k, m[k], rev));
+      if (noteChoice(c, id, o, b, m, bodyKeys, same2, took || kept)) moved++;
       if (!Object.keys(o).some((k) => k !== "changedAt")) {
         delete ov[id];
         moved++;
@@ -22456,19 +22757,86 @@ What is typed here stays in this browser.`;
       if (!m || old.has(own.id)) return true;
       const o = {};
       Object.keys(own).forEach((k) => {
-        if (k !== "id" && settled(k) && !same(k, own[k], m[k])) o[k] = own[k];
+        if (k !== "id" && settled(k) && !same2(k, own[k], m[k])) o[k] = own[k];
+      });
+      Object.keys(LINKS).forEach((k) => {
+        if ((own[k] || []).length && LINKS[k](own[k]) !== LINKS[k](k === "intents" ? theirLinks(c, m) : m[k] || [])) o[k] = own[k];
       });
       const left = bodyKeys.filter((k) => k in o);
       if (left.length) keepShape(o, m, own, editShape(own, own, left), left, left, false, bodyKeys);
       if (Object.keys(o).length) {
-        if (own.changedAt) o.changedAt = own.changedAt;
-        ov[own.id] = o;
+        layOwn(ov, "editOver", own.id, o, rev);
+        if (own.changedAt) ov[own.id].changedAt = own.changedAt;
       }
       moved++;
       return false;
     });
     pack.overrides = ov;
     return moved > 0;
+  }
+  var SCENARIO_LISTS = ["intentHidden", "intentFavourites", "intentRemoved"];
+  function renameScenario(from, to) {
+    const follow = (l) => l.map((x) => x === from ? to : x).filter((x, i, a) => a.indexOf(x) === i);
+    SCENARIO_LISTS.forEach((n2) => {
+      if (Array.isArray(pack[n2])) pack[n2] = follow(pack[n2]);
+    });
+    (pack.custom || []).concat(Object.values(pack.overrides || {})).forEach((m) => {
+      if (m && Array.isArray(m.intents)) m.intents = follow(m.intents);
+    });
+    const n = pack.intentCounts || {};
+    if (n[from] != null) {
+      n[to] = (n[to] | 0) + (n[from] | 0);
+      delete n[from];
+    }
+    const d = pack.dayIds, at = Array.isArray(d) ? d.indexOf(from) : -1;
+    if (at > -1 && d.indexOf(to) < 0) d[at] = to;
+    try {
+      const order = JSON.parse(lyGet("IntentOrder") || "null");
+      if (Array.isArray(order) && order.indexOf(from) > -1) lySet("IntentOrder", JSON.stringify(follow(order)));
+    } catch (e) {
+    }
+  }
+  var EMPTIES = new Set(INTENT_TEXT_FIELDS.filter((f) => INTENT_BLANK_CLEARS[f]).flatMap((f) => CONTENT_LANGS.map((l) => intentFieldKey(f, l))));
+  function settleScenarios(c) {
+    const ids = c && c.intentIds || [], had = (pack.intentCustom || []).length;
+    const theirs = (k, i) => String(((c.intents || {})[k] || [])[i] || "").trim();
+    pack.intentCustom = (pack.intentCustom || []).filter((own) => {
+      const i = own && own.id ? ids.indexOf(own.id) : -1;
+      if (i < 0) return true;
+      const to = "t:" + own.id, left = {};
+      Object.keys(own).forEach((k) => {
+        if (k !== "id" && typeof own[k] === "string" && own[k].trim() !== theirs(k, i) && (own[k] || EMPTIES.has(k))) left[k] = own[k];
+      });
+      if (Object.keys(left).length) layOwn(pack.intentOverrides || (pack.intentOverrides = {}), "intentOver", to, left, revOf(c));
+      renameScenario(own.id, to);
+      return false;
+    });
+    return pack.intentCustom.length < had;
+  }
+  function settleTags(c) {
+    const ids = c && c.intentIds || [], ov = pack.intentOverrides || {}, langs = catalogLangs(c);
+    const same2 = (a, b) => String(a == null ? "" : a).trim() === String(b == null ? "" : b).trim();
+    Object.keys(ov).forEach((id) => {
+      const i = /^t:/.test(id) ? ids.indexOf(id.slice(2)) : -1, o = ov[id];
+      if (i < 0 || !o) return;
+      Object.keys(o).forEach((k) => {
+        if (same2(o[k], ((c.intents || {})[k] || [])[i])) delete o[k];
+      });
+      if (!Object.keys(o).length) delete ov[id];
+    });
+    const bags = langs.map((l) => [catPackKey(l, langs[0]), c[v2CatKey(l, langs[0])]]).concat([["catIcons", c.icons], ["catColors", c.colors]]);
+    Object.keys(c.categories || {}).forEach((k) => {
+      const left = bags.filter(([bag, theirs]) => {
+        const mine = (pack[bag] || {})[k];
+        if (mine == null) return false;
+        if (!same2(mine, (theirs || {})[k])) return true;
+        delete pack[bag][k];
+        return false;
+      }).map((x) => x[0]);
+      if ((pack.customCats || {})[k] == null) return;
+      delete pack.customCats[k];
+      wroteOver("catOver", k, left, null, revOf(c));
+    });
   }
   function carryCardLayer(c) {
     const list2 = c && c.cards || [];
@@ -22479,6 +22847,8 @@ What is typed here stays in this browser.`;
     rekeyOldCards(list2, alive);
     rekeyOldShelves(c && c.categories || {});
     settleEdits(c, list2, BASE_M);
+    settleScenarios(c);
+    if (c) settleTags(c);
     const find = linkFinder(c), lost = {};
     const pin = (id, l) => {
       const gone = [], out = pinLinks(l, find, gone);
@@ -22492,11 +22862,12 @@ What is typed here stays in this browser.`;
       const o = pack.overrides[id];
       if (o && o.intents) o.intents = pin(id, o.intents);
     });
-    const kept = rescueEdits(alive, pin, lost);
+    const kept = rescueEdits(alive, pin, lost, revOf(c));
     setLinksAside(lost);
     carryIntentLayer(find);
     keepOwnShelves(c && c.categories || {});
-    const stars = (pack.favourites || []).filter((id) => !alive.has(id)).length;
+    const had = new Set(BASE_M.map((m) => m.id));
+    const stars = (pack.favourites || []).filter((id) => !alive.has(id) && had.has(id)).length;
     if (kept || stars) {
       try {
         ssSet(CARRIED, JSON.stringify({ kept, stars }));
@@ -22513,16 +22884,20 @@ What is typed here stays in this browser.`;
         if (m && m.id) alive.add(m.id);
       });
       const moved = rekeyOldCards(BASE_M, alive) + rekeyOldShelves(BASE_CATS);
-      const settled = settleEdits(null, BASE_M, []);
-      bootKept = rescueEdits(alive, (id, l) => l, {});
+      const settled = [settleEdits(null, BASE_M, []), settleScenarios(storedCatalog())].some(Boolean);
+      bootKept = rescueEdits(alive, (id, l) => l, {}, revOf(storedCatalog()));
       if (bootKept) keepOwnShelves(BASE_CATS);
       if (moved + bootKept || settled) savePack();
-      bootStars = (pack.favourites || []).filter((id) => !alive.has(id)).length;
     }
     tellCarried();
   }
+  function settleSynced() {
+    const moved = BASE_M.length ? [settleEdits(null, BASE_M, []), settleScenarios(storedCatalog())] : [];
+    if (moved.some(Boolean)) savePack();
+    return !!moved[1];
+  }
   function tellCarried() {
-    let kept = bootKept, stars = bootStars;
+    let kept = bootKept, stars = 0;
     try {
       const v = JSON.parse(ssGet(CARRIED) || "null");
       ssDel(CARRIED);
@@ -22544,8 +22919,13 @@ What is typed here stays in this browser.`;
     const key = cardFieldKey("body", L), rec = (pack.unanswered || {})[m && m.id], o = (pack.overrides || {})[m && m.id];
     if (!key || !rec || !rec.was || !(key in rec.was) || !o || o[key] == null) return null;
     const base = baseCard(m.id);
-    if (!base || String(base[key] == null ? "" : base[key]) === String(o[key])) return null;
-    return { key, was: String(rec.was[key]), now: String(base[key] == null ? "" : base[key]), base, r: rec.r };
+    if (!base) return null;
+    const theirs = String(base[key] == null ? "" : base[key]), over = String(rec.was[key]);
+    if (theirs === String(o[key])) return null;
+    if (theirs === over) return null;
+    const rev = revOf(storedCatalog());
+    if (rev != null && rec.r != null && rec.r > rev) return null;
+    return { key, was: over, now: theirs, base, r: rec.r };
   }
   function hasChoice(id) {
     const m = findCard(id);
@@ -22570,7 +22950,10 @@ What is typed here stays in this browser.`;
     const title = cardTitle(findCard(id) || {}), marks = editionMarks(), held3 = marks ? JSON.stringify(marks) : null;
     const before = packSnapshot();
     if (take2) takeAsked(id, key, rec);
-    else delete rec.was[key];
+    else {
+      delete rec.was[key];
+      keptOver(id, key, (baseCard(id) || {})[key], revOf(storedCatalog()));
+    }
     const left = Object.keys(rec.was).length;
     if (!left) delete pack.unanswered[id];
     const back = packUndoFor(before);
@@ -22609,7 +22992,7 @@ What is typed here stays in this browser.`;
     kind = "";
   }
   var put = (s, o) => Object.keys(o).reduce((a, k) => a.split("{" + k + "}").join(String(o[k])), s);
-  var revOf = (r, e) => r != null ? String(r) : editionDay(e || "");
+  var revOf2 = (r, e) => r != null ? String(r) : editionDay(e || "");
   var notesNow = (news2) => {
     const due = leadNotesDue().map((x) => editionNoteText(x, uiLang())).filter(Boolean);
     if (due.length) return due;
@@ -22620,11 +23003,15 @@ What is typed here stays in this browser.`;
   var usedOf = (news2) => news2.items.filter((x) => x.used && x.kind !== "gone");
   var lostOf = (news2) => news2.items.filter((x) => x.used && x.kind === "gone");
   function titleOf(news2) {
-    const R = revOf(news2.r, news2.e), n = usedOf(news2).length, lost = lostOf(news2).length, all = news2.items.length;
+    const R = revOf2(news2.r, news2.e), n = usedOf(news2).length, lost = lostOf(news2).length, all = news2.items.length;
     const say = (k, one, many) => put(counted(k, one, many), { R });
     if (!all) return put(t("Rev {R} loaded"), { R });
     if (n) return say(n, "Rev {R} loaded: {N} reply you use has changed", "Rev {R} loaded: {N} replies you use have changed");
     if (lost) return say(lost, "Rev {R} loaded: {N} reply you use is withdrawn", "Rev {R} loaded: {N} replies you use are withdrawn");
+    const is = (...of) => news2.items.every((x) => of.indexOf(x.kind) > -1) && of.every((k) => news2.items.some((x) => x.kind === k));
+    if (is("new")) return say(all, "Rev {R} loaded: {N} reply added", "Rev {R} loaded: {N} replies added");
+    if (is("gone")) return say(all, "Rev {R} loaded: {N} reply is withdrawn", "Rev {R} loaded: {N} replies are withdrawn");
+    if (is("new", "changed")) return say(all, "Rev {R} loaded: {N} reply changed or added", "Rev {R} loaded: {N} replies changed or added");
     return say(all, "Rev {R} loaded: {N} reply has changed", "Rev {R} loaded: {N} replies have changed");
   }
   function fromOf(news2) {
@@ -22763,7 +23150,7 @@ What is typed here stays in this browser.`;
     const held3 = storedCatalog();
     if (!c || !held3) return;
     const news2 = newsFrom(held3, c, editionChanges(held3, c, pack), editionNameOf(c)), now2 = new Map((c.cards || []).map((m) => [String(m.id), m]));
-    const openN = Math.max(1, shell.openCount()), R = revOf(news2.r, news2.e), used = usedOf(news2).length, all = news2.items.length;
+    const openN = Math.max(1, shell.openCount()), R = revOf2(news2.r, news2.e), used = usedOf(news2).length, all = news2.items.length;
     const title = openN === 1 ? put(t("Rev {R} loads after this conversation"), { R }) : put(t("Rev {R} loads when no conversation is open: {N} are"), { R, N: openN });
     const says = !all ? t("It changes no reply.") : used ? put(counted(used, "It changes {N} reply you use", "It changes {N} replies you use"), {}) + (all > used ? put(t(", {M} in all."), { M: all }) : ".") : counted(all, "It changes {N} reply, none of them one you use.", "It changes {N} replies, none of them one you use.");
     const from = fromOf(news2), note = editionNoteText(c, uiLang());
@@ -22879,7 +23266,7 @@ What is typed here stays in this browser.`;
       el.onclick = el.onkeydown = null;
       return;
     }
-    const words = lead ? put(t("Rev {R} is waiting. Show what it changes"), { R: revOf(lead.rev, editionNameOf(lead).e) }) : offered2 ? put(t("Rev {R} is waiting to be loaded. Show it"), { R: revOf(offered2.rev, editionNameOf(offered2).e) }) : block ? t(block === blocks.newer ? "update needed" : "updates paused") : put(t("Show what changed in rev {R}"), { R: revOf(news2.r, news2.e) });
+    const words = lead ? put(t("Rev {R} is waiting. Show what it changes"), { R: revOf2(lead.rev, editionNameOf(lead).e) }) : offered2 ? put(t("Rev {R} is waiting to be loaded. Show it"), { R: revOf2(offered2.rev, editionNameOf(offered2).e) }) : block ? t(block === blocks.newer ? "update needed" : "updates paused") : put(t("Show what changed in rev {R}"), { R: revOf2(news2.r, news2.e) });
     el.setAttribute("role", "button");
     el.setAttribute("tabindex", "0");
     el.setAttribute("title", words);
@@ -22914,7 +23301,7 @@ What is typed here stays in this browser.`;
     keepNewsNow(news2);
     if (asked && !news2.owed) closeLeadNotes();
     if (asked || !news2.unread) {
-      const R = revOf(news2.r, news2.e);
+      const R = revOf2(news2.r, news2.e);
       statusEvent(put(t(asked ? "Rev {R} loaded" : news2.items.length ? "Rev {R} loaded. No reply you use has changed." : "Rev {R} loaded. No reply has changed."), { R }));
     }
     if (up() && (kind === "news" || kind.indexOf("wait") === 0)) {
@@ -22944,14 +23331,15 @@ What is typed here stays in this browser.`;
     const gone = news2.items.filter((x) => x.kind === "gone"), all = partIds("").length, own = partIds("own").length, used = partIds("used").length, fresh = partIds("new").length;
     const bold = (s) => esc(s).replace(/\d+/, "<b>$&</b>");
     const part = (of, words) => '<button type="button" class="e-rv-part" data-rv-only="' + of + '" aria-pressed="' + (only === of) + '">' + bold(words) + "</button>";
-    const parts2 = [part("", !fresh ? counted(all, "{N} reply changed", "{N} replies changed") : fresh === all ? counted(all, "{N} reply added", "{N} replies added") : counted(all, "{N} reply changed or added", "{N} replies changed or added"))];
+    const head = !fresh ? counted(all, "{N} reply changed", "{N} replies changed") : fresh === all ? counted(all, "{N} reply added", "{N} replies added") : counted(all, "{N} reply changed or added", "{N} replies changed or added");
+    const parts2 = [part("", head)];
     if (used && used < all) parts2.push(part("used", counted(used, "{N} you use", "{N} you use")));
     if (own && all > 1) parts2.push(part("own", counted(own, "{N} you have reworded", "{N} you have reworded")));
     if (fresh && fresh < all) parts2.push(part("new", counted(fresh, "{N} new", "{N} new")));
     if (gone.length) parts2.push('<button type="button" class="e-rv-part" data-rv-gone aria-expanded="' + goneOpen + '">' + bold(counted(gone.length, "{N} withdrawn", "{N} withdrawn")) + '<svg class="e-rv-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>');
-    if (parts2.length === 1) parts2[0] = "<span>" + bold(counted(all, "{N} reply changed", "{N} replies changed")) + "</span>";
+    if (parts2.length === 1) parts2[0] = "<span>" + bold(head) + "</span>";
     const goneLine = (x) => "<li><b>" + esc(goneTitle(x)) + "</b> <span>" + esc(clean(rowText(x.card))) + "</span>" + (x.mine ? "<small>" + esc(t(x.removed ? "Your own wording of it is now a reply of your own." : "It comes back with your star and your edits.")) + "</small>" : "") + "</li>";
-    return '<div class="e-rv-bar" id="eRevBar"><div class="e-rv-say"><span class="e-rv-rev">' + esc(put(t("Rev {R}, {DATE}"), { R: revOf(news2.r, news2.e), DATE: editionDay(news2.e) })) + "</span>" + parts2.join("") + "</div>" + notesNow(news2).map((n) => '<p class="e-rv-barnote">' + esc(n) + "</p>").join("") + (goneOpen && gone.length ? '<ul class="e-rv-gone">' + gone.map(goneLine).join("") + "</ul>" : "") + "</div>";
+    return '<div class="e-rv-bar" id="eRevBar"><div class="e-rv-say"><span class="e-rv-rev">' + esc(put(t("Rev {R}, {DATE}"), { R: revOf2(news2.r, news2.e), DATE: editionDay(news2.e) })) + "</span>" + parts2.join("") + "</div>" + notesNow(news2).map((n) => '<p class="e-rv-barnote">' + esc(n) + "</p>").join("") + (goneOpen && gone.length ? '<ul class="e-rv-gone">' + gone.map(goneLine).join("") + "</ul>" : "") + "</div>";
   }
   var rowText = (c) => c && (c[lang] != null ? c[lang] : c.en) || "";
   function refreshEditionBar() {
@@ -24312,9 +24700,9 @@ What is typed here stays in this browser.`;
   function setContentNow(v) {
     const next = normalizeContent(v);
     if (!next) return null;
-    const same = JSON.stringify(contentNow) === JSON.stringify(next);
+    const same2 = JSON.stringify(contentNow) === JSON.stringify(next);
     contentNow = next;
-    if (!same) contentChanged();
+    if (!same2) contentChanged();
     return contentNow;
   }
   function teamContentNow() {
@@ -24339,12 +24727,12 @@ What is typed here stays in this browser.`;
   var libraryToldAs = "";
   function tellLibrary(rows) {
     if (!eHasJoin() || !contentNow || !contentNow.team) return Promise.resolve(null);
-    const text = JSON.stringify(rows);
-    if (text === libraryToldAs) return Promise.resolve(null);
-    libraryToldAs = text;
+    const text2 = JSON.stringify(rows);
+    if (text2 === libraryToldAs) return Promise.resolve(null);
+    libraryToldAs = text2;
     let asked;
     try {
-      asked = Promise.resolve(eHost().teamJoin("library", text, ""));
+      asked = Promise.resolve(eHost().teamJoin("library", text2, ""));
     } catch (e) {
       asked = Promise.reject(e);
     }
@@ -24682,12 +25070,12 @@ What is typed here stays in this browser.`;
     return out;
   }
   function headNamed(list2, edition, published) {
-    const same = list2.filter((e) => e.edition === edition && e.published === published);
-    if (same.length < 2) return same[0] || null;
+    const same2 = list2.filter((e) => e.edition === edition && e.published === published);
+    if (same2.length < 2) return same2[0] || null;
     const c = typeof window !== "undefined" && window.E_CATALOG && typeof window.E_CATALOG === "object" ? String(window.E_CATALOG.id || "") : "";
-    let pick = same.filter((e) => e.catalog === c)[0] || null;
+    let pick = same2.filter((e) => e.catalog === c)[0] || null;
     if (!pick) {
-      for (const e of same) if (!pick || e.rev >= pick.rev) pick = e;
+      for (const e of same2) if (!pick || e.rev >= pick.rev) pick = e;
     }
     return pick;
   }
@@ -25420,6 +25808,11 @@ What is typed here stays in this browser.`;
     clearTimeout(eVocabT);
     eVocabT = setTimeout(vocabSlice, 400);
   }
+  function addScenarioWords(v) {
+    intentRows(false).forEach((r) => splitWords(intentRowText(r)).forEach((w) => {
+      if (w.length >= TYPO_MIN_LEN - 1 && !v.has(w)) v.set(w, 1);
+    }));
+  }
   function vocabAdd(n) {
     const p = eVocabPart || (eVocabPart = { v: /* @__PURE__ */ new Map(), i: 0 });
     const list2 = cards || [], end = Math.min(list2.length, p.i + n);
@@ -25432,6 +25825,7 @@ What is typed here stays in this browser.`;
       });
     }
     if (p.i >= list2.length) {
+      addScenarioWords(p.v);
       eVocab = p.v;
       eVocabPart = null;
     }
@@ -25462,9 +25856,9 @@ What is typed here stays in this browser.`;
     const v = catalogVocab();
     for (const w of v.keys()) {
       if (w.indexOf(term) !== -1) return true;
-      if (wordMatchesTerm(w, term)) return true;
+      if (wordMatchesTerm(w, term) || caseEndingMatch(w, term)) return true;
     }
-    return false;
+    return (cards || []).some((m) => m && cardSearchIndex(m).hay.indexOf(term) !== -1);
   }
   function correctTerm(term) {
     if (eTypoFix.has(term)) return eTypoFix.get(term);
@@ -25482,6 +25876,10 @@ What is typed here stays in this browser.`;
     eTypoFix.set(term, fix);
     return fix;
   }
+  var bareWord = (term) => term.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") || term;
+  function queryWord(term) {
+    return joinHyphens(bareWord(term));
+  }
   function cardSearchTerms(q) {
     const own = q == null;
     const t2 = foldDiacritics(String(own ? intentEl && intentEl.value || "" : q).trim().toLowerCase());
@@ -25489,12 +25887,12 @@ What is typed here stays in this browser.`;
     const raw = t2.split(/\s+/).filter(Boolean);
     const fixes = [];
     const out = raw.map((term) => {
-      const fix = correctTerm(term);
+      const word = queryWord(term), fix = correctTerm(word);
       if (fix) {
         fixes.push({ from: term, to: fix });
         return fix;
       }
-      return term;
+      return word;
     });
     if (own) eSpellFix = fixes;
     return out;
@@ -25779,10 +26177,8 @@ What is typed here stays in this browser.`;
       cardOrderTouched();
     }
     if (eOrderCards === cards && eOrderPos && eOrderPos.size === pack.cardOrder.length) return;
-    const alive = new Set((cards || []).map((m) => m && m.id).filter(Boolean));
-    retiredCards().forEach((m) => alive.add(m.id));
     const listed = new Set(pack.cardOrder);
-    const kept = pack.cardOrder.filter((id) => alive.has(id));
+    const kept = pack.cardOrder.slice();
     let changed = kept.length !== pack.cardOrder.length;
     (cards || []).forEach((m) => {
       if (m && m.id && !listed.has(m.id)) {
@@ -27219,27 +27615,27 @@ What is typed here stays in this browser.`;
     const px2 = COL_FLOOR * remPx();
     return Math.max(1, Math.floor((avail + COL_GAP) / (px2 + COL_GAP)));
   }
-  function colPlan(kinds, n) {
+  function colPlan(kinds2, n) {
     const out = { mode: "none", runs: [], lead: [], trail: [], seps: 0, cols: n, band: null };
-    if (!kinds || !kinds.length || !(n > 1)) return out;
+    if (!kinds2 || !kinds2.length || !(n > 1)) return out;
     let lastCard = -1, i;
-    for (i = 0; i < kinds.length; i++) if (kinds[i] === "card") lastCard = i;
+    for (i = 0; i < kinds2.length; i++) if (kinds2[i] === "card") lastCard = i;
     if (lastCard < 0) return out;
     let cur = null;
-    for (i = 0; i < kinds.length; i++) {
+    for (i = 0; i < kinds2.length; i++) {
       if (i > lastCard) {
         out.trail.push(i);
         continue;
       }
-      if (kinds[i] === "bandsep") {
+      if (kinds2[i] === "bandsep") {
         cur = { band: 1, items: [i] };
         out.band = cur;
-      } else if (kinds[i] === "sep") {
+      } else if (kinds2[i] === "sep") {
         cur = { sep: 1, items: [i] };
         out.runs.push(cur);
         out.seps++;
       } else if (cur) cur.items.push(i);
-      else if (kinds[i] === "card") {
+      else if (kinds2[i] === "card") {
         cur = { sep: 0, items: [i] };
         out.runs.push(cur);
       } else out.lead.push(i);
@@ -27252,10 +27648,10 @@ What is typed here stays in this browser.`;
       for (i = 0; i < out.runs.length; i++)
         for (let m = 0; m < out.runs[i].items.length; m++) {
           const k = out.runs[i].items[m];
-          if (kinds[k] === "card") {
+          if (kinds2[k] === "card") {
             cards2.push(k);
             (out.divider < 0 ? before : after).push(k);
-          } else if (kinds[k] === "sep" && out.divider < 0 && before.length) out.divider = k;
+          } else if (kinds2[k] === "sep" && out.divider < 0 && before.length) out.divider = k;
           else out.lead.push(k);
         }
       out.cards = cards2;
@@ -27290,14 +27686,14 @@ What is typed here stays in this browser.`;
     if (!kids.length) return;
     const _parent = list.parentNode, _next = list.nextSibling;
     if (_parent) _parent.removeChild(list);
-    const kinds = kids.map((el) => el.matches(".e-span") ? "bandsep" : el.matches(COL_SEP) ? "sep" : el.classList.contains("card") ? "card" : "other");
-    const plan = colPlan(kinds, n);
+    const kinds2 = kids.map((el) => el.matches(".e-span") ? "bandsep" : el.matches(COL_SEP) ? "sep" : el.classList.contains("card") ? "card" : "other");
+    const plan = colPlan(kinds2, n);
     if (plan.mode === "none" && !plan.band) {
       if (_parent) _parent.insertBefore(list, _next);
       return;
     }
     const _units = plan.mode === "groups" ? plan.runs.length : plan.divider >= 0 ? Math.max(plan.before.length, plan.after.length) : (plan.cards || []).length;
-    const _band = plan.band ? plan.band.items.filter((i) => kinds[i] === "card").length : 0;
+    const _band = plan.band ? plan.band.items.filter((i) => kinds2[i] === "card").length : 0;
     n = Math.max(1, Math.min(n, Math.max(_units, _band)));
     if (n < 2) {
       if (_parent) _parent.insertBefore(list, _next);
@@ -27461,8 +27857,8 @@ What is typed here stays in this browser.`;
   function deskSigState(doc, leads) {
     const sig2 = doc.sig;
     const kid = String(sig2 && sig2.keyId != null ? sig2.keyId : ""), id = String(doc.id == null ? "" : doc.id);
-    const byRing = () => eCatalogRing().then((text) => {
-      const ring = v2RingRead(text).ring;
+    const byRing = () => eCatalogRing().then((text2) => {
+      const ring = v2RingRead(text2).ring;
       return v2SigState(doc, ring).then((s) => ({ state: s, pub: s === V2_SIG_VALID ? String(ring[id][kid]) : "" }));
     });
     if (!leads.length) return byRing();
@@ -27839,8 +28235,8 @@ What is typed here stays in this browser.`;
     rowsOf(p).forEach((b) => {
       const key = b.getAttribute("data-sec"), miss = b.classList.contains("edp-miss"), s = says && says[key] || { text: "" };
       const line = b.querySelector(".edp-says"), dot = b.querySelector(".edp-dot");
-      const text = miss ? words.missing || "" : String(s.text || "");
-      if (line.textContent !== text) line.textContent = text;
+      const text2 = miss ? words.missing || "" : String(s.text || "");
+      if (line.textContent !== text2) line.textContent = text2;
       line.classList.toggle("edp-warn", miss || !!s.warn);
       dot.hidden = dirty.indexOf(key) < 0;
       dot.title = words.unsaved || "";
@@ -27976,14 +28372,14 @@ What is typed here stays in this browser.`;
     return foldAccents(s);
   }
   function scMatch(d, q) {
-    return !q || scFold(t(d.label) + " " + (d.hint ? t(d.hint) : "")).indexOf(q) >= 0;
+    return (!d.host || !!eHost()) && (!q || scFold(t(d.label) + " " + (d.hint ? t(d.hint) : "")).indexOf(q) >= 0);
   }
   function shortcutsShown(q) {
     return SC_DEFS.filter((d) => scMatch(d, q)).length;
   }
   var SC_GROUPS = [
     { head: "Every day", ids: ["copy", "copyOther", "navUp", "navDown", "nextCopy1", "nextCopy2", "nextCopy3", "nextCopy4", "langToggle", "selectSearch", "escape", "undo"] },
-    { head: "Tabs and the customer", ids: ["tabNext", "tabPrev", "tabNew", "focusPax", "focusRole"] },
+    { head: "Tabs and the customer", ids: ["tabNext", "tabPrev", "tabNew", "tabClose", "focusPax", "focusRole"] },
     { head: "Finding a reply", ids: ["navPillLeft", "navPillRight", "navPillFirst", "navPillLast", "allCats", "clearIntent", "markTop", "markBottom", "lanes", "expandPills", "toggleRail", "togglePills"] },
     { head: "Editing the catalog", ids: ["newCard", "rename", "edPrevEntry", "edNextEntry", "edPrevLang", "edNextLang", "edSwitch"] },
     { head: "Panels and size", ids: ["quickFacts", "openMenu", "maintenance", "zoomIn", "zoomOut", "zoomReset"] }
@@ -28224,10 +28620,10 @@ What is typed here stays in this browser.`;
       if (once.has(k)) twice.add(k);
       else once.set(k, j);
     });
-    const same = els.length === was.fields.length;
+    const same2 = els.length === was.fields.length;
     els.forEach((el, i) => {
       const k = edKeyOf(el);
-      const j = was.keys && k ? once.has(k) && !twice.has(k) ? once.get(k) : -1 : same ? i : -1;
+      const j = was.keys && k ? once.has(k) && !twice.has(k) ? once.get(k) : -1 : same2 ? i : -1;
       if (j < 0 || keep && !keep.f(j)) return;
       const v = was.fields[j];
       if (el.type === "checkbox" || el.type === "radio") {
@@ -28245,7 +28641,7 @@ What is typed here stays in this browser.`;
     return edBaseline !== null && edFormState() !== edBaseline;
   }
   function edPlaces(held3, of) {
-    const keys2 = held3.keys || [], once = /* @__PURE__ */ new Map(), twice = /* @__PURE__ */ new Set(), same = held3.fields.length === of.fields.length;
+    const keys2 = held3.keys || [], once = /* @__PURE__ */ new Map(), twice = /* @__PURE__ */ new Set(), same2 = held3.fields.length === of.fields.length;
     keys2.forEach((k, j) => {
       if (!k) return;
       if (once.has(k)) twice.add(k);
@@ -28254,7 +28650,7 @@ What is typed here stays in this browser.`;
     return of.fields.map((v, i) => {
       const k = (of.keys || [])[i];
       if (held3.keys && k) return once.has(k) && !twice.has(k) ? once.get(k) : -1;
-      return same ? i : -1;
+      return same2 ? i : -1;
     });
   }
   function edTouched(was, base) {
@@ -28430,8 +28826,8 @@ What is typed here stays in this browser.`;
     const pane = Array.prototype.slice.call(scope.querySelectorAll(".lang-pane[data-l]")).filter((p) => p.parentNode === scope && p.dataset.l === to)[0];
     if (!pane) return;
     const suffix = "_" + from, id = inPane && was.id && was.id.slice(-suffix.length) === suffix ? was.id.slice(0, -suffix.length) + "_" + to : "";
-    const same = id ? document.getElementById(id) : null;
-    const el = same && pane.contains(same) ? same : pane.querySelector("input,textarea,select,[contenteditable]");
+    const same2 = id ? document.getElementById(id) : null;
+    const el = same2 && pane.contains(same2) ? same2 : pane.querySelector("input,textarea,select,[contenteditable]");
     if (el) el.focus();
   }
   function modalHead(title, lead, nav, name, place2) {
@@ -29456,20 +29852,20 @@ What is typed here stays in this browser.`;
     });
     refreshDialogReset();
   }
-  function edNote(text) {
+  function edNote(text2) {
     const p = document.createElement("p");
     p.className = "modal-note";
     p.setAttribute("role", "status");
     p.innerHTML = '<span class="modal-note-dot" aria-hidden="true"></span><span class="modal-note-t"></span>';
-    p.querySelector(".modal-note-t").textContent = text;
+    p.querySelector(".modal-note-t").textContent = text2;
     return p;
   }
-  function edSayLine(text) {
+  function edSayLine(text2) {
     const old = modalCard.querySelector(":scope > .modal-note");
     if (old) old.remove();
     const h = modalCard.querySelector(":scope > h2");
     if (!h) return;
-    const p = edNote(text);
+    const p = edNote(text2);
     h.after(p);
     translateTree(p);
   }
@@ -30040,7 +30436,7 @@ What is typed here stays in this browser.`;
     setSemiKind(null);
     hooks.railDecorate(false);
   }
-  function copy(text, msg, stamped, took) {
+  function copy(text2, msg, stamped, took) {
     noteCopy();
     const tab = getActiveTabId();
     const done = () => {
@@ -30048,20 +30444,20 @@ What is typed here stays in this browser.`;
       toast(msg, 0, false, stamped);
     };
     const h = eHost();
-    if (h && typeof h.copyText === "function") h.copyText(text).then((ok) => {
+    if (h && typeof h.copyText === "function") h.copyText(text2).then((ok) => {
       if (ok) done();
       else if (ok !== null) refused();
     }, refused);
     else if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(done, () => fallback(text, done));
-    } else fallback(text, done);
+      navigator.clipboard.writeText(text2).then(done, () => fallback(text2, done));
+    } else fallback(text2, done);
   }
   function refused() {
     toast(eHost() ? t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.") : t("Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed."), TOAST_HAND_MS);
   }
-  function fallback(text, cb) {
+  function fallback(text2, cb) {
     const ta = document.createElement("textarea");
-    ta.value = text;
+    ta.value = text2;
     ta.style.cssText = "position:fixed;opacity:0";
     document.body.appendChild(ta);
     ta.select();
@@ -30157,7 +30553,7 @@ What is typed here stays in this browser.`;
     if (FACTS !== FACTS_BUILT_IN && !builtIn) return FACTS;
     let host = false;
     if (eHost()) host = true;
-    return t(host ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays on this computer." : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
+    return t(host ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use." : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use.\n\nWhat is typed here stays in this browser.");
   }
   function getFactsText() {
     if (pack && typeof pack.facts === "string") return pack.facts;
@@ -30308,10 +30704,14 @@ What is typed here stays in this browser.`;
   }
   var factsDrafts = /* @__PURE__ */ new Map();
   var factsTyped = null;
-  function keepFactsDraft(text) {
+  function keepFactsDraft(text2) {
     const at = factsTyped ? factsTyped.at : eLayer(), was = factsTyped ? factsTyped.was : getFactsText();
-    if (text != null && text !== was) factsDrafts.set(at, { text, was, base: factsTyped ? factsTyped.base : factsWords() });
+    if (text2 != null && text2 !== was) factsDrafts.set(at, { text: text2, was, base: factsTyped ? factsTyped.base : factsWords() });
     else factsDrafts.delete(at);
+  }
+  function factsDraftBack(at, d) {
+    const since = factsDrafts.get(at);
+    factsDrafts.set(at, since ? { text: mergeFacts(since.was, since.text, d.text).text, was: d.was, base: d.base } : d);
   }
   function factsUnsaved() {
     const at = new Set(factsDrafts.keys()), panel = $("#factsPanel"), ta = $("#factsEdit");
@@ -30377,19 +30777,20 @@ What is typed here stays in this browser.`;
         if (ok) toast(custom ? "Quick facts saved" : "Quick facts match built-in default");
       });
     } else if (discard) {
-      const at = eLayer(), text = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
+      const at = eLayer(), text2 = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
       const base = factsTyped ? factsTyped.base : factsWords();
       factsDrafts.delete(at);
-      if (text != null && text !== was) {
+      if (text2 != null && text2 !== was) {
         offerUndo("Changes not saved", () => {
           exitFactsEdit(false);
-          factsDrafts.set(at, { text, was, base });
+          factsDraftBack(at, { text: text2, was, base });
           if (eLayer() === at) openFactsPanel();
         }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
         const u = document.getElementById("eUndo");
         if (u) u.eRestart = () => {
           if (eLayer() === at) return true;
-          factsDrafts.set(at, { text, was, base });
+          leaveFactsEdit();
+          factsDraftBack(at, { text: text2, was, base });
           return false;
         };
       }
@@ -30462,20 +30863,36 @@ What is typed here stays in this browser.`;
       e.stopPropagation();
       const from = originOf(resetBtn, () => $("#factsEditBtn"));
       const was = pack.facts, over = pack.factsBase;
+      const at = eLayer(), typed2 = ta ? ta.value : null, began = factsTyped;
+      const typedBack = () => {
+        if (began && typed2 != null && typed2 !== began.was) factsDraftBack(at, { text: typed2, was: began.was, base: began.base });
+        return factsDrafts.has(at);
+      };
+      const plain = defaultFacts();
       pack.facts = null;
       delete pack.factsBase;
       savePack();
-      factsDrafts.delete(eLayer());
+      factsDrafts.delete(at);
+      factsTyped = null;
       if (ta) ta.value = defaultFacts();
       renderFacts();
       setFactsEditMode(false);
-      offerUndo("Built-in quick facts restored", () => {
-        pack.facts = was;
+      offerUndo("Quick facts restored", () => {
+        exitFactsEdit(false);
+        if (typeof pack.facts !== "string") pack.facts = was;
+        else if (typeof was === "string") pack.facts = mergeFacts(plain, pack.facts, was).text;
         if (typeof over === "string") pack.factsBase = over;
         savePack();
-        if (ta) ta.value = was != null ? was : defaultFacts();
         renderFacts();
+        if (typedBack() && eLayer() === at) openFactsPanel();
       }, null, from);
+      const u = document.getElementById("eUndo");
+      if (u) u.eRestart = () => {
+        if (eLayer() === at) return true;
+        leaveFactsEdit();
+        typedBack();
+        return false;
+      };
     };
     if (ta) {
       ta.addEventListener("keydown", (e) => {
@@ -30580,6 +30997,7 @@ What is typed here stays in this browser.`;
   // src/modules/on-open.js
   var on_open_exports = {};
   __export(on_open_exports, {
+    dayKey: () => dayKey,
     focusFirstEntryOnOpen: () => focusFirstEntryOnOpen,
     wireOnOpen: () => wireOnOpen
   });
@@ -31161,8 +31579,10 @@ What is typed here stays in this browser.`;
   __export(rail_list_exports, {
     captureRail: () => captureRail,
     cardFillKey: () => cardFillKey,
+    clockWords: () => clockWords,
     displayIntentRows: () => displayIntentRows,
     drawIntentRail: () => drawIntentRail,
+    endSearch: () => endSearch,
     flipRail: () => flipRail,
     railDecorate: () => railDecorate,
     railEchoRedraw: () => railEchoRedraw,
@@ -32334,8 +32754,8 @@ What is typed here stays in this browser.`;
     searchReorder: () => searchReorder,
     searchShortlist: () => searchShortlist
   });
-  function searchAlnumLen(text) {
-    const m = String(text == null ? "" : text).match(/\p{L}|\p{N}/gu);
+  function searchAlnumLen(text2) {
+    const m = String(text2 == null ? "" : text2).match(/\p{L}|\p{N}/gu);
     return m ? m.length : 0;
   }
   function hybridIds(wordIds, meaningIds) {
@@ -32626,7 +33046,7 @@ What is typed here stays in this browser.`;
     const tail = [];
     for (let i = hits.length; i < restIds.length; i++) {
       const row2 = byId.get(restIds[i]);
-      if (!row2 || seen.has(row2.id)) continue;
+      if (!row2 || seen.has(row2.id) || row2.hidden) continue;
       seen.add(row2.id);
       tail.push(row2);
     }
@@ -32759,7 +33179,7 @@ What is typed here stays in this browser.`;
     const count = intentCount();
     for (let i = 0; i < count; i++) {
       const words = [];
-      for (const lang2 of CONTENT_LANGS) for (const f of ["topic", "clause"]) words.push(...splitWords(intentFieldAt(i, f, lang2)));
+      for (const lang2 of CONTENT_LANGS) for (const f of ["topic", "clause"]) words.push(...splitWords(withJoined(String(intentFieldAt(i, f, lang2) || ""))));
       const n = reach(words);
       if (n) intents.push({ id: String(intentIdAt(i)), n, i });
     }
@@ -32871,7 +33291,7 @@ What is typed here stays in this browser.`;
     return 4;
   }
   function railScore(r, terms) {
-    const hay = foldDiacritics((String(r.t || "") + " " + String(r.clause || "") + " " + String(r.alt || "") + " " + String(r.also || "") + " " + String(r.more || "")).toLowerCase());
+    const hay = intentRowText(r);
     const words = splitWords(hay);
     let s = 0;
     for (const t2 of terms) {
@@ -32879,7 +33299,7 @@ What is typed here stays in this browser.`;
       if (words.indexOf(t2) > -1) q = 3;
       else if (hay.indexOf(t2) !== -1) q = 2;
       else if (words.some((w) => wordMatchesTerm(w, t2))) q = 2;
-      else if (r.kw && r.kw.has(t2)) q = 1;
+      else if (r.kw && r.kw.has(t2) || words.some((w) => caseEndingMatch(w, t2))) q = 1;
       if (!q) return 0;
       s += q;
     }
@@ -32888,7 +33308,7 @@ What is typed here stays in this browser.`;
   function displayIntentRows() {
     railRelRefresh();
     const rows = intentRows(true);
-    const terms = railQuery() ? splitWords(railQuery()) : [];
+    const terms = railQuery() ? cardSearchTerms().flatMap(splitWords) : [];
     const scored = rows.map((r, i) => ({
       r,
       i,
@@ -32914,13 +33334,32 @@ What is typed here stays in this browser.`;
     clearTimeout(railSortT);
     setRailSortT(setTimeout(railSettle, RAIL_SORT_MS));
   }
+  function filterMissesSearch() {
+    if (!cats.length && !editionView) return false;
+    const terms = cardSearchTerms();
+    if (!terms.length) return false;
+    const found = (cards || []).filter((m) => m && !m._hidden && cardMatchesSearch(m, terms));
+    return found.length > 0 && !found.some((m) => cardInActiveCats(m, terms));
+  }
+  function endSearch() {
+    if (searchEnded(pack)) saveStats();
+  }
+  function noteSettledSearch() {
+    if (!String(intentEl.value || "").trim()) {
+      endSearch();
+      return;
+    }
+    const terms = cardSearchTerms(), words = terms.flatMap(splitWords);
+    const found = (cards || []).some((m) => m && !m._hidden && cardMatchesSearch(m, terms)) || intentRows(false).some((r) => railScore(r, words) > 0);
+    searchSettled(getActiveTabId(), found);
+  }
   function railSettle() {
     clearTimeout(railSortT);
     setRailSortT(0);
     if (typeof dragState !== "undefined" && dragState) return;
     searchOnSettle();
     const cardsBefore = captureSettle();
-    if (catsDropArmed) {
+    if (catsDropArmed || filterMissesSearch()) {
       setCatsDropArmed(false);
       if (String(intentEl.value || "").trim()) {
         setCats([]);
@@ -32934,10 +33373,7 @@ What is typed here stays in this browser.`;
     }
     hooks.render();
     glideSettle(cardsBefore);
-    if (String(intentEl.value || "").trim() && !(shown && shown.length)) {
-      bumpMiss(pack);
-      saveStats();
-    }
+    noteSettledSearch();
     hooks.flushPillState();
     const markedIdx = railSel >= 0 && railSel < railOrder.length ? railOrder[railSel] : -1;
     const box = $("#intentRailList");
@@ -33057,16 +33493,42 @@ What is typed here stays in this browser.`;
       return n ? "{" + n + "}{" + n + ":" + Array.from({ length: k }, (_, i) => i).join("|") + "}" : "";
     }).join("");
   }
+  function clockWords() {
+    const c = catalogCanary();
+    return c ? CONTENT_LANGS.map((l) => {
+      try {
+        return fill(c, {}, 0, l);
+      } catch (e) {
+        return "";
+      }
+    }).join("\n") : "";
+  }
+  var fillKept = null;
+  function canaryFilled(m) {
+    const vars = catalogVariables();
+    if (!fillKept || fillKept.vars !== vars) {
+      fillKept = { vars, by: /* @__PURE__ */ new Map() };
+      queueMicrotask(() => {
+        fillKept = null;
+      });
+    }
+    const X = deskContext(), key = JSON.stringify([ePackEpoch, cardLang(m, X.langs, X.lang), X.pax, X.role, X.agent, X.gender, X.intentText, intentIdxs]);
+    let v, by = fillKept.by;
+    v = by.get(key);
+    if (v === void 0) by.set(key, v = fill(TOKEN_CANARY + catalogCanary(), m));
+    return v;
+  }
   function cardFillKey(m) {
     const raw = m ? cardFieldKeys("body").map((k) => String(m[k] || "")).join("") : "";
     if (!CARD_TOKEN_RE.test(raw)) return "";
     try {
-      return fill(TOKEN_CANARY + catalogCanary(), m);
+      return canaryFilled(m);
     } catch (e) {
       return "?" + ePackEpoch;
     }
   }
   function drawIntentRail() {
+    if (searchLeft(pack, getActiveTabId())) saveStats();
     drawIntentRailCore();
     syncRailCount();
     railDecorate(false);
@@ -33378,14 +33840,21 @@ What is typed here stays in this browser.`;
       });
       const railTitle = intentRailEl.querySelector(".rail-head b");
       if (railTitle) railTitle.ondblclick = () => {
+        const was = intentOrder.slice();
         animateRailReorder(() => {
           setIntentOrder([]);
           for (let i = 0; i < intentCount(); i++) intentOrder.push(i);
           setIntentOrderLoaded(true);
           hooks.syncIntentOrder();
+          saveIntentOrder();
         });
         drawIntentRail();
-        toast("Scenario order reset");
+        if (was.join() === intentOrder.join()) toast("Scenario order reset");
+        else offerUndo("Scenario order reset", () => animateRailReorder(() => {
+          setIntentOrder(was.slice());
+          hooks.syncIntentOrder();
+          saveIntentOrder();
+        }));
       };
     }
     addEventListener("pointermove", (e) => {
@@ -33497,6 +33966,7 @@ What is typed here stays in this browser.`;
   }
   function refreshAfterIntents() {
     rebuildIntents();
+    dropCatalogVocab();
     drawPills();
     hooks.render();
   }
@@ -33571,7 +34041,6 @@ What is typed here stays in this browser.`;
     intentOrder.forEach(place2);
     for (let i = 0; i < intentCount(); i++) place2(i);
     setIntentOrder(out);
-    saveIntentOrder();
   }
   function removeCard(id, from, also) {
     if (!id) return false;
@@ -33700,11 +34169,6 @@ What is typed here stays in this browser.`;
       pack.intentFavourites.push(id);
       pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);
     }
-    const alive = /* @__PURE__ */ new Set();
-    for (let j = 0; j < intentCount(); j++) {
-      if (!isIntentHiddenIdx(j)) alive.add(intentIdAt(j));
-    }
-    pack.intentFavourites = pack.intentFavourites.filter((x) => alive.has(x));
     savePack();
     drawIntentRail();
   }
@@ -33712,7 +34176,6 @@ What is typed here stays in this browser.`;
     const alive = new Set((cards || []).map((m) => m && m.id).filter(Boolean));
     retiredCards().forEach((m) => alive.add(m.id));
     const hasCatalog = (cards || []).some((m) => m && !m._custom);
-    if (hasCatalog) pack.favourites = (pack.favourites || []).filter((id) => alive.has(id));
     if (hasCatalog) ["useCounts", "useAt"].forEach((n) => {
       const o = pack[n];
       if (o && typeof o === "object") Object.keys(o).forEach((id) => {
@@ -33898,10 +34361,18 @@ What is typed here stays in this browser.`;
     };
     mk("", t("All"), pillCount(""), false);
     pills.firstChild.title = t("Show all categories; double-click to reset their order");
-    pills.firstChild.ondblclick = () => animateReorder(() => {
-      setCatOrder(Object.keys(CATS));
-      lyDel("CatOrder");
-    });
+    pills.firstChild.ondblclick = () => {
+      const was = catOrder.slice(), kept = lyGet("CatOrder"), reset = Object.keys(CATS);
+      animateReorder(() => {
+        setCatOrder(reset);
+        lyDel("CatOrder");
+      });
+      if (was.join() === reset.join()) return;
+      offerUndo("Category order reset", () => animateReorder(() => {
+        setCatOrder(was);
+        if (kept != null) lySet("CatOrder", kept);
+      }));
+    };
     const edN = editionMarkedCount();
     if (editionView && !edN) setEditionView(false);
     if (edN) pills.appendChild(editionPill(edN));
@@ -34146,6 +34617,7 @@ What is typed here stays in this browser.`;
     return !!notePaneEl;
   }
   function closeNotePane() {
+    noteKeyed = false;
     if (notePaneEl) {
       dismissNode(notePaneEl);
       notePaneEl = null;
@@ -34201,6 +34673,40 @@ What is typed here stays in this browser.`;
     noteHoverCard = null;
     if (notePaneEl && !notePaneBtn) closeNotePane();
   }
+  var noteKeyT = 0;
+  var noteKeyed = false;
+  var noteKeyGo = null;
+  function noteKeyBlock() {
+    if (entrySel) return { id: entrySel.id, vi: entrySel.vi };
+    const a = document.activeElement;
+    if (screenOn || !intentEl || !String(intentEl.value || "").trim() || a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) return null;
+    if (semiKind === "intent" && railMarkIdx >= 0 && !railMarkUsed) return null;
+    const el = listEntryEls()[0], card = el && el.closest(".card[data-id]");
+    return card ? { id: card.dataset.id, vi: +el.dataset.v } : null;
+  }
+  var noteKeyName = (b) => b ? b.id + " " + b.vi : "";
+  function noteKeyRest() {
+    clearTimeout(noteKeyT);
+    noteKeyT = setTimeout(() => {
+      noteKeyT = 0;
+      noteKeyGo();
+    }, 300);
+  }
+  function noteKey(e) {
+    if (/^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
+    if (notePaneEl && !notePaneBtn && (noteKeyed || e.key === "Escape")) closeNotePane();
+    const was = noteKeyName(noteKeyBlock());
+    noteKeyGo = () => {
+      const at = noteKeyBlock();
+      if (!at || noteKeyName(at) === was || !document.body.classList.contains("e-kbdnav")) return;
+      const card = document.querySelector('#list .card[data-id="' + cssEsc(at.id) + '"]');
+      if (card && card.querySelector('[data-act="note"]')) {
+        openNotePane(card, at.id, null);
+        noteKeyed = notePaneOpen();
+      }
+    };
+    noteKeyRest();
+  }
   function wireNotePane() {
     document.addEventListener("mouseover", (e) => {
       if (!noteHoverOn()) return;
@@ -34229,8 +34735,10 @@ What is typed here stays in this browser.`;
     document.addEventListener("click", (e) => {
       if (notePaneEl && !notePaneEl.contains(e.target) && !(notePaneBtn && notePaneBtn.contains(e.target))) closeNotePane();
     }, true);
+    addEventListener("keydown", noteKey, true);
     addEventListener("scroll", () => {
       if (notePaneEl) closeNotePane();
+      if (noteKeyT) noteKeyRest();
     }, true);
     addEventListener("resize", () => {
       if (notePaneEl) closeNotePane();
@@ -34548,8 +35056,8 @@ What is typed here stays in this browser.`;
     const own = (vars && Array.isArray(vars.list) ? vars.list : []).map((v) => v && v.name).filter(Boolean);
     return { bare: new Set(MARGIN_BARE.concat(MARGIN_KEPT, own)), args: new Set(MARGIN_ARGS.concat(MARGIN_KEPT, own)), own: new Set(own) };
   }
-  function marginTokens(text, known) {
-    const out = [], s = String(text == null ? "" : text);
+  function marginTokens(text2, known) {
+    const out = [], s = String(text2 == null ? "" : text2);
     s.replace(MARGIN_TOKEN, (raw, inner, at) => {
       if (s.charAt(at - 1) === "{" && s.charAt(at + raw.length) === "}") return raw;
       const m = MARGIN_NAME.exec(inner);
@@ -34583,13 +35091,13 @@ What is typed here stays in this browser.`;
   function marginNorm(s) {
     return String(s == null ? "" : s).replace(/\r\n?/g, "\n").trim();
   }
-  function marginCount(text, raw) {
-    return String(text == null ? "" : text).split(raw).length - 1;
+  function marginCount(text2, raw) {
+    return String(text2 == null ? "" : text2).split(raw).length - 1;
   }
-  function marginMarks(text) {
+  function marginMarks(text2) {
     const out = [];
     let at = 0;
-    String(text == null ? "" : text).split("\n").forEach((l) => {
+    String(text2 == null ? "" : text2).split("\n").forEach((l) => {
       const raw = v2PlainMarker(false, l);
       if (raw) out.push({ kind: "mark", at, end: at + l.length, raw, nth: out.length + 1 });
       at += l.length + 1;
@@ -34600,16 +35108,16 @@ What is typed here stays in this browser.`;
     return t("The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.").replace("{LINE}", () => line);
   }
   function marginFindings(o) {
-    const known = o.known, text = String(o.text == null ? "" : o.text), sil = o.silenced || {};
+    const known = o.known, text2 = String(o.text == null ? "" : o.text), sil = o.silenced || {};
     const theirs = new Set(marginTokens(o.base || "", known).map((x) => x.raw));
-    const out = o.plain ? marginMarks(text) : [], nth = {};
-    marginTokens(text, known).forEach((x) => {
+    const out = o.plain ? marginMarks(text2) : [], nth = {};
+    marginTokens(text2, known).forEach((x) => {
       if (x.known || theirs.has(x.raw)) return;
-      if (sil.fields && sil.fields[x.raw] === marginCount(text, x.raw)) return;
+      if (sil.fields && sil.fields[x.raw] === marginCount(text2, x.raw)) return;
       nth[x.raw] = (nth[x.raw] || 0) + 1;
       out.push({ kind: "field", at: x.at, end: x.end, raw: x.raw, nth: nth[x.raw], sug: marginNear(x.inner, known) });
     });
-    if (marginNorm(o.base) && marginNorm(o.whole != null ? o.whole : text) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
+    if (marginNorm(o.base) && marginNorm(o.whole != null ? o.whole : text2) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
       const now2 = marginNorm(x.text);
       if (!marginNorm(x.base) || now2 !== marginNorm(x.base)) return;
       if (sil.langs && Object.prototype.hasOwnProperty.call(sil.langs, x.l) && sil.langs[x.l] === now2) return;
@@ -34617,12 +35125,12 @@ What is typed here stays in this browser.`;
     });
     return out;
   }
-  function marginReplace(text, f, sug) {
-    const s = String(text == null ? "" : text);
+  function marginReplace(text2, f, sug) {
+    const s = String(text2 == null ? "" : text2);
     return s.slice(0, f.at) + sug + s.slice(f.end);
   }
-  function marginHtml(text, known, bad) {
-    const s = String(text == null ? "" : text);
+  function marginHtml(text2, known, bad) {
+    const s = String(text2 == null ? "" : text2);
     let out = "", i = 0;
     marginTokens(s, known).forEach((x) => {
       out += esc(s.slice(i, x.at));
@@ -35065,7 +35573,7 @@ What is typed here stays in this browser.`;
       boxes,
       own: (n) => known.own.has(n),
       what: (n) => marginWhat(n, known),
-      tokens: (text) => marginTokens(text, known).filter((x) => x.known),
+      tokens: (text2) => marginTokens(text2, known).filter((x) => x.known),
       keepsFocus: () => !!bub3 && bub3.contains(document.activeElement),
       onOpen: () => {
         tokUp = true;
@@ -35822,8 +36330,8 @@ What is typed here stays in this browser.`;
       setEntrySel(mid, vi);
       justPicked(txtEl);
       withAgentName(ps[vi], () => {
-        const text = readyText(m, ps[vi], cl2);
-        if (text != null) copy(text, manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
+        const text2 = readyText(m, ps[vi], cl2);
+        if (text2 != null) copy(text2, manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
           bumpUseCount(mid, cl2, vi, tab);
           setTimeout(() => {
             const now2 = txtEl.isConnected ? txtEl : list.querySelector('.card[data-id="' + cssEsc(mid) + '"] .txt[data-v="' + vi + '"]');
@@ -36443,7 +36951,7 @@ What is typed here stays in this browser.`;
     CSS.highlights.delete("e-hit-in");
   }
   function hitLen(word, term) {
-    if (!wordMatchesTerm(word, term)) return 0;
+    if (!wordMatchesTerm(word, term) && !caseEndingMatch(word, term)) return 0;
     if (word.indexOf(term) === 0) return term.length;
     if (term.indexOf(word) === 0) return word.length;
     return sharedPrefixLen(word, term);
@@ -37129,8 +37637,8 @@ What is typed here stays in this browser.`;
   function deskOwnerTake(by, salt, who) {
     const s = salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     const mark = (x) => x ? flagSha256(new TextEncoder().encode("etiuda-desk-owner\n" + s + "\n" + x)) : "";
-    const now2 = { salt: s, by, who: mark(who || ""), address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text = JSON.stringify(now2);
-    if (lsGet(DESK_OWNER_KEY) !== text) lsSet(DESK_OWNER_KEY, text);
+    const now2 = { salt: s, by, who: mark(who || ""), address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text2 = JSON.stringify(now2);
+    if (lsGet(DESK_OWNER_KEY) !== text2) lsSet(DESK_OWNER_KEY, text2);
     return now2;
   }
   function deskOwnerOther(was, now2, left) {
@@ -38006,8 +38514,8 @@ What is typed here stays in this browser.`;
     if (!v.offered || !v.offered.length) return "";
     return signinProvidersHtml(v.offered, false) + (signinCapHolds(v) ? '<p class="sgn-cap">' + esc(t("A work, school or personal account.")) + "</p>" : "") + (v.keeps === false ? '<p class="sgn-cap" data-door-keeps>' + esc(t("This computer cannot keep a sign-in, so Etiuda Desk asks for one at every start.")) + "</p>" : "");
   }
-  function doorNoteHtml(text) {
-    return '<p class="door-off">' + esc(text) + "</p>";
+  function doorNoteHtml(text2) {
+    return '<p class="door-off">' + esc(text2) + "</p>";
   }
   var signinTried = "";
   var DOOR_GENERAL = ["token", "signin", "signin-refused", "signin-token", "signin-unbound", "signin-state", "signin-none"];
@@ -38609,10 +39117,10 @@ What is typed here stays in this browser.`;
       return Promise.resolve(null);
     }
   }
-  function signinCopy(text) {
-    if (!text) return Promise.resolve(false);
+  function signinCopy(text2) {
+    if (!text2) return Promise.resolve(false);
     try {
-      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => false);
+      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text2).then(() => true, () => false);
     } catch (e) {
     }
     return Promise.resolve(false);
@@ -39228,7 +39736,7 @@ What is typed here stays in this browser.`;
       if (icon) b.insertBefore(icon, b.firstChild);
     });
   }
-  function menuLabel(btn, text) {
+  function menuLabel(btn, text2) {
     if (!btn) return;
     let n = null;
     for (let i = 0; i < btn.childNodes.length; i++) {
@@ -39240,8 +39748,8 @@ What is typed here stays in this browser.`;
     }
     if (n) {
       delete n.eI18nSrc;
-      n.nodeValue = text;
-    } else btn.appendChild(document.createTextNode(text));
+      n.nodeValue = text2;
+    } else btn.appendChild(document.createTextNode(text2));
   }
   function wireHeaderMenus() {
     paintMenuIcons();
@@ -39824,6 +40332,11 @@ What is typed here stays in this browser.`;
     });
     return h;
   }
+  function dayKey() {
+    let k = dayPart() + "|" + greeting();
+    k += "|" + clockWords();
+    return k;
+  }
   function wireOnOpen() {
     deskLaunch();
     let land = whenLaunchLanded;
@@ -39846,7 +40359,6 @@ What is typed here stays in this browser.`;
       firstSigninKeys();
       onFirstSigninClosed(focusEmptyLoadOnOpen);
     });
-    const dayKey = () => dayPart() + "|" + greeting();
     lastGreet = dayKey();
     setInterval(() => {
       const g = dayKey();
@@ -40244,7 +40756,7 @@ What is typed here stays in this browser.`;
       when: factsPanelOpen,
       pad: 4,
       title: "Quick facts",
-      body: () => (eHost() ? t("A click on a link copies it whole. The text can be edited and stays on this computer.") : t("A click on a link copies it whole. The text can be edited and stays in this browser.")) + " " + t("Close them when ready, with the same button or a click outside, and the tour carries on.")
+      body: () => (eHost() ? t("A click on a link copies it whole. The text can be edited.") : t("A click on a link copies it whole. The text can be edited and stays in this browser.")) + " " + t("Close them when ready, with the same button or a click outside, and the tour carries on.")
     },
     {
       id: "theme",
@@ -41760,35 +42272,37 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/catalog-scope.js
-  function carryCatalogState(c, same) {
+  function carryCatalogState(c, same2) {
     try {
       settleFlags(c, catalogDocOf(c), layerNsOf(c));
     } catch (e) {
     }
-    if (same) carryEdition(c);
+    if (same2) carryEdition(c);
     clearTimeout(tabSaveTimer);
-    if (!same) ssDel(TAB_KEY);
+    if (!same2) ssDel(TAB_KEY);
   }
   function carryEdition(c) {
     if (tabSaveTimer || tabs && tabs.length) {
       clearTimeout(tabSaveTimer);
       saveTabSession();
     }
+    const idAt = [];
+    for (let i = 0; i < intentCount(); i++) idAt.push(intentIdAt(i));
+    const had = new Set(BASE_M.map((m) => m.id));
     const alive = carryCardLayer(c);
+    const stays = (id) => alive.has(id) || !had.has(id);
     pack.baseCards = null;
-    pack.hidden = (pack.hidden || []).filter((id) => alive.has(id));
-    pack.favourites = (pack.favourites || []).filter((id) => alive.has(id));
-    pack.cardOrder = (pack.cardOrder || []).filter((id) => alive.has(id));
+    pack.hidden = (pack.hidden || []).filter(stays);
+    pack.favourites = (pack.favourites || []).filter(stays);
+    pack.cardOrder = (pack.cardOrder || []).filter(stays);
     cardOrderTouched();
     savePack();
     keepBasesFrom(c && c.cards || []);
     const mapIntent = (oldIdx) => {
-      const id = intentIdAt(oldIdx);
+      const id = idAt[oldIdx];
       if (!id) return -1;
-      if (id.startsWith("t:")) {
-        const tag = id.slice(2);
-        return c && Array.isArray(c.intentIds) ? c.intentIds.indexOf(tag) : -1;
-      }
+      const at = c && Array.isArray(c.intentIds) ? c.intentIds.indexOf(id.replace(/^t:/, "")) : -1;
+      if (at > -1 || id.startsWith("t:")) return at;
       const custom = pack.intentCustom || [];
       const ix = custom.findIndex((x) => x && (x.id === id || "ui:" + oldIdx === id));
       if (ix >= 0) {
@@ -41960,7 +42474,7 @@ What is typed here stays in this browser.`;
     const publishedMark = deskMarkOf(origin);
     if (publishedMark) out.evaluation = publishedMark;
     const wasIds = origin && Array.isArray(origin.intentIds) ? origin.intentIds : [];
-    const keptIds = keep.map((oldIdx) => oldIdx < wasIds.length ? String(wasIds[oldIdx] || "") : "");
+    const keptIds = keep.map((oldIdx) => String(wasIds[oldIdx] || ((pack.intentCustom || [])[oldIdx - BASE_N] || {}).id || ""));
     if (keptIds.some((x) => x)) out.intentIds = keptIds;
     const dates = {};
     Object.keys(cats2).concat(keptIds).forEach((k) => {
@@ -42007,20 +42521,20 @@ What is typed here stays in this browser.`;
       return r && r.ok ? { name: r.name, sealed: r.sealed, back: r.back } : null;
     });
   }
-  function exportHolds(c, text) {
+  function exportHolds(c, text2) {
     let back = null;
     try {
-      back = parseCatalogFile(String(text || ""));
+      back = parseCatalogFile(String(text2 || ""));
     } catch (e) {
       return false;
     }
     const words = (v) => String(v == null ? "" : v).replace(/^[ \t]*\[(?:step|alt)\][ \t]*$/gm, "").replace(/\s+/g, " ").trim();
-    const same = (was, now2) => !words(was) || words(was) === words(now2);
+    const same2 = (was, now2) => !words(was) || words(was) === words(now2);
     const by = new Map(back.cards.map((m) => [String(m.id), m])), keys2 = cardStorageKeys().concat("k");
     return c.cards.every((m) => {
       const b = by.get(String(m.id));
-      return !!b && keys2.every((k) => same(m[k], b[k]));
-    }) && Object.keys(c.intents || {}).every((k) => (c.intents[k] || []).every((v, i) => same(v, ((back.intents || {})[k] || [])[i]))) && same(c.facts, back.facts);
+      return !!b && keys2.every((k) => same2(m[k], b[k]));
+    }) && Object.keys(c.intents || {}).every((k) => (c.intents[k] || []).every((v, i) => same2(v, ((back.intents || {})[k] || [])[i]))) && same2(c.facts, back.facts);
   }
   function exportFellShort(file) {
     toastRefusal(t("{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.").split("{FILE}").join(file));
@@ -42059,9 +42573,9 @@ What is typed here stays in this browser.`;
       return saved.name;
     });
   }
-  function exportCatalogCopy(c, text, file) {
+  function exportCatalogCopy(c, text2, file) {
     const p = c ? pinned(c) : null, from = c && c.id && p && p.pin ? { id: String(c.id), sha: String(p.pin) } : null;
-    return saveCatalogFile(catalogFileStem(catalogNameOfFile(file)) + ".ec", () => String(text || ""), from).then((saved) => {
+    return saveCatalogFile(catalogFileStem(catalogNameOfFile(file)) + ".ec", () => String(text2 || ""), from).then((saved) => {
       if (!saved) return null;
       if (c && !exportHolds(c, saved.back)) {
         exportFellShort(saved.name);
@@ -42193,14 +42707,14 @@ What is typed here stays in this browser.`;
       eCatalogTaken(pin);
       return false;
     }
-    let text = "";
+    let text2 = "";
     try {
-      text = JSON.stringify(doc);
+      text2 = JSON.stringify(doc);
     } catch (e) {
       eCatalogTaken(pin);
       return false;
     }
-    eCatalogTaken(pin, text);
+    eCatalogTaken(pin, text2);
     return true;
   }
   function tellDeclined(c) {
@@ -42218,13 +42732,13 @@ What is typed here stays in this browser.`;
     if (eCatalogSignature(held3) !== eCatalogSignature(found)) return false;
     const doc = catalogDocOf(found);
     if (!doc) return false;
-    let text = "";
+    let text2 = "";
     try {
-      text = JSON.stringify(doc);
+      text2 = JSON.stringify(doc);
     } catch (e) {
       return false;
     }
-    eCatalogTaken(held3.pin, text);
+    eCatalogTaken(held3.pin, text2);
     return true;
   }
   function pinStoredFrom(found) {
@@ -42247,14 +42761,26 @@ What is typed here stays in this browser.`;
   function branchHex(origin) {
     return sha256Hex(new TextEncoder().encode(String(origin.id))).slice(0, 8);
   }
+  function onlyChosen(c, origin) {
+    [["icons", "catIcons"], ["colors", "catColors"]].forEach(([name, own]) => Object.keys(c[name]).forEach((k) => {
+      if ((pack[own] || {})[k] == null && (origin[name] || {})[k] == null) delete c[name][k];
+    }));
+    if (pack.facts == null) {
+      if (typeof origin.facts === "string") c.facts = origin.facts;
+      else delete c.facts;
+    }
+  }
   function branchCatalog(who, origin) {
     const c = currentCatalog({ asIs: true }), name = String(agentName() || "").trim();
     c.id = who.id + "-" + branchHex(origin);
     c.rev = 1;
+    onlyChosen(c, origin);
     c.version = todayEdition();
     if (!origin.loose) c.grew = { id: String(origin.id), rev: +origin.rev || 0, sha: String(origin.pin) };
     const og = !origin.loose && origin.grew && typeof origin.grew === "object" ? origin.grew : null;
     if (og && (og.root || og.id)) c.grew.root = String(og.root || og.id);
+    const over = c.grew ? editsOverSent() : null;
+    if (over) c.grew.over = over;
     c.desk = { id: who.id, key: who.key, box: who.box };
     if (name) c.desk.name = name;
     const flags = flagFileList();
@@ -42368,11 +42894,11 @@ What is typed here stays in this browser.`;
     return v === "evaluation" || v === "newer" ? v : "";
   }
   function activateCatalog(c, opts) {
-    const same = catalogLoaded() && layerNsOf(c) === eLayer();
+    const same2 = catalogLoaded() && layerNsOf(c) === eLayer();
     const loose = eLayer() === E_NS;
     const ownReplies = loose && (pack.custom || []).length > 0, ownScenarios = loose && (pack.intentCustom || []).length > 0;
     flushLayer();
-    if (!same && !keepOutgoing(!!(opts && opts.keep))) {
+    if (!same2 && !keepOutgoing(!!(opts && opts.keep))) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
       return false;
     }
@@ -42380,7 +42906,7 @@ What is typed here stays in this browser.`;
     if (!storeCatalog(kept)) return false;
     if (opts && opts.sig) lsSet(E_CATALOG_KEY, opts.sig);
     tellTaken(c);
-    carryCatalogState(c, same);
+    carryCatalogState(c, same2);
     nsDel("CatalogNo");
     try {
       if (c && c.sample) nsSet("Sample", "1");
@@ -42396,7 +42922,7 @@ What is typed here stays in this browser.`;
       recordCatalogTrust(c);
     } catch (e) {
     }
-    edCatalogTaken(same);
+    edCatalogTaken(same2);
     hooks.restartDesk();
     if (ownReplies && ownScenarios) sayAfterLoad("The replies and scenarios made without a catalog are kept. They come back when the catalog is ejected.");
     else if (ownReplies) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
@@ -42647,9 +43173,9 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function catalogFromFileText(text, fileName) {
+  function catalogFromFileText(text2, fileName) {
     try {
-      return parseCatalogFile(String(text || ""));
+      return parseCatalogFile(String(text2 || ""));
     } catch (e) {
       toastRefusal(eUnreadableLine(e, fileName));
       return null;
@@ -42661,13 +43187,13 @@ What is typed here stays in this browser.`;
     pendingImport = null;
     if (p) importCatalogText(p.text, p.fileName, p.offTeam);
   }
-  function importCatalogText(text, fileName, offTeam) {
+  function importCatalogText(text2, fileName, offTeam) {
     if (doorHolds()) {
-      pendingImport = { text: String(text || ""), fileName, offTeam: !!offTeam };
+      pendingImport = { text: String(text2 || ""), fileName, offTeam: !!offTeam };
       whenDoorLowers(replayPendingImport);
       return false;
     }
-    const c = catalogFromFileText(String(text || ""), fileName);
+    const c = catalogFromFileText(String(text2 || ""), fileName);
     if (!c) return false;
     hooks.offerPickedCatalog(c, fileName, () => activateCatalog(c, { from: fileName }), !!offTeam);
     return true;
@@ -42723,7 +43249,7 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (h && typeof h.offerDropped === "function" && /[.]ec$/i.test(f.name) && h.offerDropped(f)) return;
     f.text().then(
-      (text) => importCatalogText(text, f.name),
+      (text2) => importCatalogText(text2, f.name),
       () => toastRefusal(fileReadLine(f.name, ""))
     );
   }
@@ -43539,8 +44065,8 @@ What is typed here stays in this browser.`;
     const when = dateWords(l[4] || l[0], { time: true });
     const why = l[2] != null ? String(l[2]) : "";
     const exit = l[3] != null ? " (" + l[3] + ")" : "";
-    const text = [when, why].filter(Boolean).join(", ") + exit;
-    return { v: text || "-", warn: true };
+    const text2 = [when, why].filter(Boolean).join(", ") + exit;
+    return { v: text2 || "-", warn: true };
   }
   function mtHealthRead(id) {
     if (id === "catalog") return mtHealthCatalog();
@@ -44122,14 +44648,14 @@ What is typed here stays in this browser.`;
       return { label: label2, head: label2 ? b.split("\n")[0].trim() : "", text: v2PartText(b) };
     });
   }
-  var meClose = (text) => String(text || "").replace(/\n[ \t]*(?=\n)/g, "").trim();
+  var meClose = (text2) => String(text2 || "").replace(/\n[ \t]*(?=\n)/g, "").trim();
   function meJoin(blocks2, named2) {
     return blocks2.map((b) => {
-      const text = meClose(b.text);
+      const text2 = meClose(b.text);
       const label2 = named2 ? String(b.label || "").replace(/[\]\r\n]/g, "").trim() : "";
-      if (!label2) return text;
+      if (!label2) return text2;
       const head = b.head && v2AltLabel(b.head) === label2 ? b.head : "[alt: " + label2 + "]";
-      return text ? head + "\n" + text : head;
+      return text2 ? head + "\n" + text2 : head;
     }).filter(Boolean).join("\n\n");
   }
   function meRenamed(list2, was) {
@@ -44729,7 +45255,7 @@ What is typed here stays in this browser.`;
     });
     $("#meCancel").onclick = () => dismissModal();
     const panel = modalCard.querySelector(".edp");
-    let margin = null, text = null;
+    let margin = null, text2 = null;
     const silenced = {};
     const cardNow = () => Object.assign({}, m, { c: readCardCatPick(panel) || startCat, lockLang: readMeLockLang(panel) });
     if (panel) {
@@ -44742,7 +45268,7 @@ What is typed here stays in this browser.`;
           markCutText(panel);
         }
       });
-      text = wireMeText(panel, {
+      text2 = wireMeText(panel, {
         card: cardNow,
         changed: () => edPanelDraw(panel),
         show: () => edBringNode(panel),
@@ -44755,10 +45281,10 @@ What is typed here stays in this browser.`;
         const b = e.target.closest(".edp-radio");
         if (!b) return;
         const shape = b.getAttribute("data-shape");
-        if (shape) text.setShape(shape);
+        if (shape) text2.setShape(shape);
         else {
           b.parentNode.querySelectorAll(".edp-radio").forEach((x) => x.classList.toggle("on", x === b));
-          text.see();
+          text2.see();
         }
         meLayoutMarks(panel);
         edPanelDraw(panel);
@@ -44816,7 +45342,7 @@ What is typed here stays in this browser.`;
         catField.value = k;
         edPanelUnmiss(root, meCatBox);
         refreshMeIntentList(readMeIntentIds(root), false, root);
-        if (text) text.see();
+        if (text2) text2.see();
         edPanelDraw(root);
       };
       bindCatPick(meCatBox, true);
@@ -44843,17 +45369,17 @@ What is typed here stays in this browser.`;
     };
     $("#meSave").onclick = () => {
       if (!edCanSave()) return;
-      const text2 = {};
+      const text3 = {};
       CARD_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
         const el = $("#" + meFieldId(f, l)), key = cardFieldKey(f, l);
-        if (el && key) text2[key] = String(el.value || "").trim();
+        if (el && key) text3[key] = String(el.value || "").trim();
       }));
       CARD_SHARED_FIELDS.forEach((f) => {
         const el = $("#me_" + f);
-        if (el) text2[f] = String(el.value || "").replace(/\s*\n\s*/g, " ").trim();
+        if (el) text3[f] = String(el.value || "").replace(/\s*\n\s*/g, " ").trim();
       });
       const primary = CONTENT_LANGS[0];
-      const name = text2[cardFieldKey("t", primary)] || "", say = t;
+      const name = text3[cardFieldKey("t", primary)] || "", say = t;
       const c = readCardCatPick() || startCat;
       const intentIds = keepUndrawnLinks(isNew ? null : findCard(id), readMeIntentIds());
       const alt = $("#meAlt").checked ? 1 : 0;
@@ -44869,7 +45395,7 @@ What is typed here stays in this browser.`;
         message: say("Required"),
         land: () => meFocusField("t", primary)
       });
-      if (!text2[cardFieldKey("body", primary)]) {
+      if (!text3[cardFieldKey("body", primary)]) {
         const box = meBodyBox(primary);
         need.push({
           sec: "content",
@@ -44912,7 +45438,7 @@ What is typed here stays in this browser.`;
         edPanelMiss(modalCard, need);
         return;
       }
-      const marked2 = CONTENT_LANGS.map((l) => ({ l, line: v2PlainMarker(alt, text2[cardFieldKey("body", l)]) })).find((x) => x.line);
+      const marked2 = CONTENT_LANGS.map((l) => ({ l, line: v2PlainMarker(alt, text3[cardFieldKey("body", l)]) })).find((x) => x.line);
       if (marked2) {
         edPanelShow(modalCard, "content");
         meFocusField("body", marked2.l);
@@ -44923,7 +45449,7 @@ What is typed here stays in this browser.`;
       if (isNew || isCustom) {
         const entry = Object.assign(
           { id: isNew ? savedId = uid("u:") : id, c },
-          text2,
+          text3,
           { alt, seq, lockLang, commits, intents: intentsStored }
         );
         carryUnwritten(entry, isNew ? null : pack.custom.find((x) => x && x.id === id));
@@ -44946,7 +45472,7 @@ What is typed here stays in this browser.`;
           else pack.custom.push(entry);
         }
       } else {
-        const full = Object.assign({ c }, text2, {
+        const full = Object.assign({ c }, text3, {
           intents: intentsStored,
           alt: alt ? 1 : 0,
           seq: seq ? 1 : 0,
@@ -45555,14 +46081,14 @@ What is typed here stays in this browser.`;
       }
       if (isNew) {
         newId = uid("ui:");
-        pack.intentCustom.push(Object.assign({ id: newId }, next));
+        pack.intentCustom.push(Object.assign({ id: newId }, scenarioFields(next)));
       } else if (isCustom) {
         const ix = (pack.intentCustom || []).findIndex((x) => x.id === id);
         if (ix < 0) {
           toastRefusal(t("Scenario not found"));
           return;
         }
-        pack.intentCustom[ix] = Object.assign({ id }, next);
+        pack.intentCustom[ix] = Object.assign({ id }, scenarioFields(next, pack.intentCustom[ix]));
       } else {
         const at = intentIdxOfId(id), own = {};
         INTENT_TEXT_FIELDS.filter((f) => !INTENT_BLANK_CLEARS[f]).forEach((f) => CONTENT_LANGS.forEach((l) => {
@@ -45583,6 +46109,7 @@ What is typed here stays in this browser.`;
       const done = isNew ? null : edSaving();
       const stored = savePack();
       refreshAfterIntents();
+      if (isNew) saveIntentOrder();
       const said2 = (at) => (ok) => {
         if (!ok) return;
         toast(isNew ? "Scenario added" : "Scenario saved");
@@ -46596,7 +47123,7 @@ What is typed here stays in this browser.`;
   function noteForeignSigner(c, wrap, place2) {
     const doc = catalogDocOf(c), sig2 = doc && doc.sig, kid = sig2 && sig2.keyId ? String(sig2.keyId) : "";
     if (!kid) return;
-    Promise.all([catalogTrust(c), eCatalogRing().then((text) => v2RingRead(text).ring).catch(() => null), leadsNow()]).then(([state, ring, leads]) => {
+    Promise.all([catalogTrust(c), eCatalogRing().then((text2) => v2RingRead(text2).ring).catch(() => null), leadsNow()]).then(([state, ring, leads]) => {
       const prints = leads.map((x) => x && x.print).filter(Boolean);
       const forCat = ring && ring[String(c.id || "")];
       const pub = forCat && typeof forCat === "object" ? String(forCat[kid] || "") : "";
@@ -47523,8 +48050,8 @@ What is typed here stays in this browser.`;
     const files = all.filter((f) => !f.desk && !f.builtIn);
     const mine = nsGet("CatalogFile") || "";
     if (mine && held3.pin && !files.some((f) => f.name === mine)) {
-      const same = files.filter((f) => f.id === held3.id && f.sha === held3.pin);
-      if (same.length === 1 && followRenamedFile(mine, same[0].name, same[0].mtime)) {
+      const same2 = files.filter((f) => f.id === held3.id && f.sha === held3.pin);
+      if (same2.length === 1 && followRenamedFile(mine, same2[0].name, same2[0].mtime)) {
         paintCatNow();
         paintCatalogList();
       }
@@ -47603,11 +48130,11 @@ What is typed here stays in this browser.`;
       whenDoorLowers(replayPendingHostFile);
       return;
     }
-    const [text, name, where, asked, why, builtIn, notOnTeam, code] = args;
+    const [text2, name, where, asked, why, builtIn, notOnTeam, code] = args;
     paintCatalogList();
     let c = null;
     try {
-      if (!why) c = parseCatalogFile(text);
+      if (!why) c = parseCatalogFile(text2);
     } catch (e) {
       c = null;
     }
@@ -47683,8 +48210,8 @@ What is typed here stays in this browser.`;
     });
     eOnCatalogListing(onCatalogListing);
     if (typeof h.onPickStanding === "function") h.onPickStanding(setPickStanding);
-    h.onCatalogFile((text, name, where, asked, why, builtIn, notOnTeam, code) => {
-      takeHostCatalogFile([text, name, where, asked, why, builtIn, notOnTeam, code]);
+    h.onCatalogFile((text2, name, where, asked, why, builtIn, notOnTeam, code) => {
+      takeHostCatalogFile([text2, name, where, asked, why, builtIn, notOnTeam, code]);
     });
   }
 
@@ -48662,6 +49189,10 @@ What is typed here stays in this browser.`;
       mgDrag.y = e.clientY;
       mgDrag.moved = false;
       mgDrag.dropCat = null;
+      if (mgDrag.kind === "card") {
+        ensureCardOrder();
+        mgDrag.at = pack.cardOrder.indexOf(mgDrag.key);
+      }
       try {
         e.preventDefault();
       } catch (_) {
@@ -48748,7 +49279,7 @@ What is typed here stays in this browser.`;
   }
   function endMgDrag() {
     if (!mgDrag) return;
-    const { kind: kind2, moved, key, dropCat } = mgDrag;
+    const { kind: kind2, moved, key, dropCat, at } = mgDrag;
     document.documentElement.classList.remove("mgdrag");
     if (mgDrag.el) mgDrag.el.classList.remove("dragging");
     mgClearDropTarget();
@@ -48760,15 +49291,30 @@ What is typed here stays in this browser.`;
       return;
     }
     if (kind2 === "card" && dropCat) {
-      if (mgMoveCardToCategory(key, dropCat)) {
-        savePack();
+      const was = packSnapshot();
+      const redraw = () => {
         rebuildCards();
         recountMacros();
-        mgOpen.add("cat:" + dropCat);
         render();
         drawPills();
         paintLibrary();
-        toast(t("Moved to") + " " + (CATS[dropCat] || dropCat));
+      };
+      if (mgMoveCardToCategory(key, dropCat)) {
+        savePack();
+        mgOpen.add("cat:" + dropCat);
+        redraw();
+        const back = packUndoFor(was);
+        offerUndo(() => t("Moved to") + " " + (CATS[dropCat] || dropCat), () => {
+          back();
+          const i = pack.cardOrder.indexOf(key);
+          if (i > -1 && at > -1) {
+            pack.cardOrder.splice(i, 1);
+            pack.cardOrder.splice(at, 0, key);
+            cardOrderTouched();
+            savePack();
+          }
+          redraw();
+        });
       }
       return;
     }
@@ -48777,6 +49323,7 @@ What is typed here stays in this browser.`;
       drawPills();
     } else if (kind2 === "intent") {
       syncIntentOrder();
+      saveIntentOrder();
       drawIntentRail();
     } else savePack();
     render();
@@ -51667,7 +52214,7 @@ What is typed here stays in this browser.`;
     }, null, from);
   }
   function shellKept(want, before, rewordHeld2) {
-    const host = eHost(), missed = [];
+    const host = eHost(), missed2 = [];
     const read4 = (fn, pick) => {
       try {
         return host && typeof host[fn] === "function" ? pick(host[fn]()) : void 0;
@@ -51676,7 +52223,7 @@ What is typed here stays in this browser.`;
       }
     };
     const is = (held3, asked) => {
-      if (held3 !== void 0 && asked !== null && held3 !== asked) missed.push(true);
+      if (held3 !== void 0 && asked !== null && held3 !== asked) missed2.push(true);
     };
     if (!before || before.loginWas !== want.login) is(read4("loginItemState", (s) => !!(s && s.openAtLogin)), want.login);
     if (!before || before.notesWere !== want.notes) is(read4("trayNotesState", (s) => !(s && s.on === false)), want.notes);
@@ -51685,8 +52232,8 @@ What is typed here stays in this browser.`;
       const z = eSizeState();
       is(z ? z.percent : void 0, want.size);
     }
-    if (!rewordHeld2) missed.push(true);
-    if (missed.length) rowSaved("reset", false);
+    if (!rewordHeld2) missed2.push(true);
+    if (missed2.length) rowSaved("reset", false);
   }
   function repaintScreen() {
     const host = settingsHost();
@@ -51838,8 +52385,8 @@ What is typed here stays in this browser.`;
     }
     const id = entrySel.id;
     withAgentName(ps[vi], () => {
-      const text = readyText(m, ps[vi], l);
-      if (text != null) copy(text, manualToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
+      const text2 = readyText(m, ps[vi], l);
+      if (text2 != null) copy(text2, manualToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(id, l, vi, tab);
         eCopyFeedback(id, vi);
       });
@@ -51860,8 +52407,8 @@ What is typed here stays in this browser.`;
       return true;
     }
     withAgentName(ps[k], () => {
-      const text = readyText(m, ps[k], l);
-      if (text != null) copy(text, manualToastMsg(m, l, k, ps.length), cardCommits(m), (tab) => {
+      const text2 = readyText(m, ps[k], l);
+      if (text2 != null) copy(text2, manualToastMsg(m, l, k, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(m.id, l, k, tab);
         eNoteRecent(m.id, k);
       });
@@ -51889,6 +52436,7 @@ What is typed here stays in this browser.`;
     }
   }
   function clearSearchQuery() {
+    endSearch();
     if (intentEl) intentEl.value = "";
     setRailSel(-1);
     clearTimeout(railSortT);
@@ -51938,11 +52486,12 @@ What is typed here stays in this browser.`;
       scheduleTabSave();
     };
     intentEl.addEventListener("beforeinput", (e) => {
-      if (screenOn || !cats.length) return;
+      if (screenOn) return;
       if (e.inputType && e.inputType.indexOf("insert") !== 0) return;
       const q = String(intentEl.value || "");
       if (q.trim() && !(intentEl.selectionStart === 0 && intentEl.selectionEnd === q.length)) return;
-      setCatsDropArmed(true);
+      endSearch();
+      if (cats.length || editionView) setCatsDropArmed(true);
     });
     intentEl.addEventListener("keydown", (e) => {
       if (e.altKey || e.metaKey) return;
@@ -52351,7 +52900,7 @@ What is typed here stays in this browser.`;
     rows.push("-");
     rows.push({ label: t("New tab"), act: () => addTab() });
     rows.push("-");
-    rows.push({ label: t("Close this tab"), act: () => closeTabById(id) });
+    rows.push({ label: t("Close this tab"), act: () => closeTabById(id), key: eHost() ? "Ctrl+W" : "" });
     if (tabs.length > 1) rows.push({ label: t("Close the other tabs"), act: () => closeOtherTabs(id) });
     if (closedTabCount()) rows.push({ label: t("Reopen the last closed tab"), act: () => reopenClosedTab() });
     return rows;
@@ -52501,6 +53050,7 @@ What is typed here stays in this browser.`;
     dockNear: () => dockNear,
     dockNow: () => dockNow,
     foldNextDock: () => foldNextDock,
+    nearTwin: () => nearTwin,
     nextDockOpen: () => nextDockOpen,
     pathBeads: () => pathBeads,
     syncNextDock: () => syncNextDock,
@@ -52511,6 +53061,27 @@ What is typed here stays in this browser.`;
   var DOCK_MAX = NEXT_KEYS;
   var DOCK_LEARNT_MIN = 2;
   var DOCK_W = 640;
+  var NEAR_TWIN = 0.75;
+  function nearTwin(a, b) {
+    const pairs = (m) => {
+      const s = splitWords(cardText(m, "body", CONTENT_LANGS[0])).join(" "), out = /* @__PURE__ */ new Map();
+      for (let i = 0; i + 1 < s.length; i++) {
+        const k = s.slice(i, i + 2);
+        out.set(k, (out.get(k) || 0) + 1);
+      }
+      return out;
+    };
+    const x = pairs(a), y = pairs(b);
+    let shared = 0, all = 0;
+    x.forEach((n, k) => {
+      all += n;
+      shared += Math.min(n, y.get(k) || 0);
+    });
+    y.forEach((n) => {
+      all += n;
+    });
+    return all > 0 && 2 * shared / all >= NEAR_TWIN;
+  }
   var DOCK_HOVER_MS = 150;
   var DOCK_LEAVE_MS = 700;
   var DOCK_NEAR = 48;
@@ -52525,6 +53096,7 @@ What is typed here stays in this browser.`;
     (Array.isArray(learnt) ? learnt : []).forEach((o) => {
       const id = String(o && o.id != null ? o.id : ""), n = o ? o.n | 0 : 0;
       if (out.length >= DOCK_MAX || !id || taken.has(id) || !live.has(id) || n < DOCK_LEARNT_MIN || sent && sent.has(id)) return;
+      if (nearTwin(m, live.get(id))) return;
       taken.add(id);
       out.push({ id, learnt: true, n });
     });
@@ -52546,7 +53118,7 @@ What is typed here stays in this browser.`;
     const linked = (a, b) => {
       const m = live.get(a);
       if (m && nextLive(m.next, a, live).some((e) => e.to === b)) return true;
-      return statsLearntAfter(pack, a).some((o) => o && String(o.id) === b && (o.n | 0) >= DOCK_LEARNT_MIN);
+      return !(m && live.has(b) && nearTwin(m, live.get(b))) && statsLearntAfter(pack, a).some((o) => o && String(o.id) === b && (o.n | 0) >= DOCK_LEARNT_MIN);
     };
     const last = p[p.length - 1];
     return chainBeads(p, linked, dockList(last, live, statsLearntAfter(pack, last), new Set(p)).length > 0);
@@ -52597,7 +53169,7 @@ What is typed here stays in this browser.`;
     dockLive = now2.live;
     dockKey = key;
     const lanes = lanesShown();
-    fab.hidden = !n && !now2.path.length && !lanes;
+    fab.hidden = !n && !lanes;
     const badge = fab.querySelector(".fab-badge");
     if (badge) badge.textContent = n ? String(n) : "";
     fab.title = t(lanes ? "Back to the replies" : "Show the next replies");
@@ -54202,6 +54774,7 @@ What is typed here stays in this browser.`;
     const packed = mine("Pack"), counted2 = mine("Stats") || mine("Days"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
     const heldAgain = packed ? intentsHeldById() : null;
     if (packed || counted2) takePack(counted2);
+    if (packed && settleSynced()) setIntentOrderLoaded(false);
     if (heldAgain) heldAgain();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();
@@ -54260,6 +54833,16 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/clip-suggest.js
+  var SHARE_MIN_SCENARIOS = 9;
+  var LITTLE_STOP = new Set([
+    "a an the this that these those i me my mine we us our you your he him his she her it its they them their",
+    "am is are was were be been being do does did done have has had will would can could may might shall should must",
+    "to of in on at by for from with into about as and or but if so than then there here just also too very yes okay now not no never",
+    "a i o u w we z ze za na po do od ku przy przez dla bez nad pod",
+    "ja ty on ona ono my wy oni one mi mnie ciebie cię ci go mu jej ich im nas nam was wam pan pana pani panu panią się",
+    "to ta ten tej te tym tego tę tą że bo lub albo oraz ale by jest są być był była było będzie będę jestem mam ma masz mamy mają",
+    "czy już jeszcze też tylko tak no tu tam ze mną nie nigdy"
+  ].join(" ").split(" ").map((w) => foldDiacritics(w)));
   var BUILT_IN_WORD_LANGS = ["en", "pl"];
   function ownPhrases(map) {
     const out = [];
@@ -54337,6 +54920,20 @@ What is typed here stays in this browser.`;
     const n = tag.name || {};
     return String(Object.values(n).find(Boolean) || "");
   }
+  function fieldWords(req, f) {
+    const texts = req[f] && typeof req[f] === "object" ? Object.values(req[f]) : typeof req[f] === "string" ? [req[f]] : [];
+    return texts.flatMap((txt) => txt ? splitWords(txt) : []);
+  }
+  function sharedWords(tags) {
+    const out = /* @__PURE__ */ new Set();
+    if (tags.length < SHARE_MIN_SCENARIOS) return out;
+    const df = /* @__PURE__ */ new Map();
+    for (const req of tags) {
+      for (const w of new Set(["topic", "clause", "action"].flatMap((f) => fieldWords(req, f)))) df.set(w, (df.get(w) || 0) + 1);
+    }
+    for (const [w, n] of df) if (n * 3 > tags.length) out.add(w);
+    return out;
+  }
   function buildProfiles(catalog) {
     const cards2 = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
     const tags = (Array.isArray(catalog && catalog.tags) ? catalog.tags : []).filter((t2) => t2 && t2.kind === "request");
@@ -54369,6 +54966,7 @@ What is typed here stays in this browser.`;
         }
       }
     }
+    const shared = sharedWords(tags);
     const profiles = [];
     for (const req of tags) {
       const id = String(req.id || "");
@@ -54379,14 +54977,11 @@ What is typed here stays in this browser.`;
       const topicWords = [];
       const clauseWords = [];
       for (const f of ["topic", "clause", "action"]) {
-        const texts = req[f] && typeof req[f] === "object" ? Object.values(req[f]) : typeof req[f] === "string" ? [req[f]] : [];
-        for (const txt of texts) {
-          if (!txt) continue;
-          for (const w of splitWords(txt)) {
-            tier1.add(w);
-            if (f === "topic") topicWords.push(w);
-            else if (f === "clause") clauseWords.push(w);
-          }
+        for (const w of fieldWords(req, f)) {
+          if (shared.has(w)) continue;
+          tier1.add(w);
+          if (f === "topic") topicWords.push(w);
+          else if (f === "clause") clauseWords.push(w);
         }
       }
       const linked = cards2.filter((m) => m.requests !== true && (m.requests || []).map(String).indexOf(id) > -1);
@@ -54402,7 +54997,7 @@ What is typed here stays in this browser.`;
           if (!title) continue;
           for (const w of splitWords(title)) {
             const reach = titleIntents.get(w) ? titleIntents.get(w).size : 0;
-            if (reach <= 3 && !tier1.has(w)) tier2.add(w);
+            if (reach <= 3 && !tier1.has(w) && !shared.has(w)) tier2.add(w);
           }
         }
         if ((m.requests || []).length <= 2) {
@@ -54410,7 +55005,7 @@ What is typed here stays in this browser.`;
           for (const body of bodies) {
             if (!body) continue;
             for (const w of splitWords(body)) {
-              if (tier1.has(w) || tier2.has(w)) continue;
+              if (tier1.has(w) || tier2.has(w) || shared.has(w)) continue;
               tier3.set(w, Math.max(tier3.get(w) || 0, 1));
             }
           }
@@ -54440,8 +55035,8 @@ What is typed here stays in this browser.`;
       const clause = req.clause && typeof req.clause === "object" ? req.clause : { "": req.clause };
       const texts = [];
       for (const code of /* @__PURE__ */ new Set([...Object.keys(topic), ...Object.keys(clause)])) {
-        const text = [topic[code], clause[code]].map((x) => String(x || "").trim()).filter(Boolean).join(" - ");
-        if (text && texts.indexOf(text) < 0) texts.push(text);
+        const text2 = [topic[code], clause[code]].map((x) => String(x || "").trim()).filter(Boolean).join(" - ");
+        if (text2 && texts.indexOf(text2) < 0) texts.push(text2);
       }
       if (texts.length) out.push({ id, texts });
     }
@@ -54531,6 +55126,8 @@ What is typed here stays in this browser.`;
     const row2 = { id: String(m.id), vi, t: cardTitle(m), x: pickExcerpt(ps[vi], pickWordsOf(m, l, ps[vi])), tag, mark: pickMark(l, ps[vi]) };
     if (cardCommits(m)) row2.commits = 1;
     if (isFavourite(m.id)) row2.fav = 1;
+    const note = noteFor(m);
+    if (note) row2.note = note;
     return row2;
   }
   function pickByUse(hits) {
@@ -54782,7 +55379,7 @@ What is typed here stays in this browser.`;
     if (!ps.length) return { say: t("No {LANG} version for this reply").replace("{LANG}", l.toUpperCase()) };
     if (vi < 0) return null;
     if (wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m, vi, other, of);
-    let text = null, took = null, refused2 = "";
+    let text2 = null, took = null, refused2 = "";
     withAgentName(ps[vi], () => {
       const r = underSuggestion(of, () => fillForCopy(ps[vi], m, l));
       if (r == null) return;
@@ -54790,11 +55387,11 @@ What is typed here stays in this browser.`;
         refused2 = r.gap;
         return;
       }
-      text = r.text;
+      text2 = r.text;
       took = { id: m.id, l, vi, tab: getActiveTabId() };
     }, null);
-    if (refused2) return refused2 === "gender" ? pickAskFor(m, vi, other, of) : { say: notReadyMsg(m, refused2, l) };
-    return text == null ? null : { text, took };
+    if (refused2) return ["gender", "scenario", "scenarioWords"].indexOf(refused2) > -1 ? pickAskFor(m, vi, other, of) : { say: notReadyMsg(m, refused2, l) };
+    return text2 == null ? null : { text: text2, took };
   }
   function pickTook(a) {
     if (!findCard(String(a.id))) return null;
@@ -54810,9 +55407,9 @@ What is typed here stays in this browser.`;
     vi = vi | 0;
     if (vi < 0 || vi >= ps.length) return null;
     withAgentName(ps[vi], () => {
-      const text = underSuggestion(of, () => readyText(m, ps[vi], l));
-      if (text == null) return;
-      copy(text, copiedToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
+      const text2 = underSuggestion(of, () => readyText(m, ps[vi], l));
+      if (text2 == null) return;
+      copy(text2, copiedToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(m.id, l, vi, tab);
         eNoteRecent(m.id, vi);
       });
@@ -55250,6 +55847,7 @@ What is typed here stays in this browser.`;
       shedWordmarkW,
       cardFillKey,
       keepPoolAcross,
+      keepEditsOver,
       capturePills,
       drawPillsCore,
       captureRail,

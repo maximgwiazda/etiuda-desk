@@ -126,12 +126,16 @@ function pickPage() {
   const split = document.getElementById("sp");
   const who = document.getElementById("who"), count = document.getElementById("count"), keys = document.getElementById("keys"), langBtn = document.getElementById("lang");
   let rows = [], last = null, words = {}, chords = {}, at = 0, asked = 0, said = "", note = "", sent = null, closing = false;
+  let footNote = "", footKey = "", footRest = 0; /* the chosen reply's note, shown in the foot once the choice has rested */
   let suggest = [], sgAt = -1, picked = [];
-  /* THE WORDS SELECTED on the screen stand in the box as given, and the box counts as at rest while they do: the strip of
+  /* THE WORDS SELECTED on the screen stand in the box on one line, and the box counts as at rest while they do: the strip of
      what the shell suggests for them shows, and the rows are the resting list. Typing over them
      makes the box a query like any other. A suggestion is still taken only by the agent. */
   const selNote = document.getElementById("sel");
   let chosen = "";
+  /* An input drops line breaks, so the box holds a one-line form to compare by; `chosen` itself is what is sent. */
+  const oneLine = s => s.replace(/\s+/g, " ").trim(); /* plant:pick-one-line */
+  const stands = () => !!chosen && q.value === oneLine(chosen);
   /* WHAT WAS TYPED INTO THE BOX AND NOT PASTED, held in this window's memory alone for the next opening with nothing new selected.
      The typed words only: a paraphrase of them is asked for again. `inBox`: the box holds it now; `over` is what stood selected
      while it was typed. */
@@ -155,7 +159,7 @@ function pickPage() {
   const rwFoot = document.getElementById("rw"), rwOnly = document.getElementById("rwo"), rwRes = document.getElementById("rwr");
   let reword = null, rwMode = "", rwAt = 0, rwN = 0, rwOn = null, rwWords = "", rwOut = "", rwSaid = "", rwLang = "", rwTo = "", rwBub = "", rwFrom = null, rwBubN = 0, rwAsked = false;
   const rwBubP = document.getElementById("rwp"), rwBubL = document.getElementById("rwl");
-  const blank = () => !q.value.trim() || (!!chosen && q.value === chosen); /* plant:pick-selected-rest */
+  const blank = () => !q.value.trim() || stands(); /* plant:pick-selected-rest */
   /* THE KEYSTROKE FILTERS HERE, on the rows the open handed over. The order is the desk's
      search: the same terms, the same tiers, the same lift. An open without that index still
      asks the desk. */
@@ -212,6 +216,9 @@ function pickPage() {
     if (term.length < WORD_PREFIX_MIN) return false;
     return sharedPrefixLen(word, term) >= WORD_PREFIX_MIN;
   };
+  const CASE_ENDINGS = new Set(["a", "y", "i", "e", "o", "u", "om", "ami", "ach", "ow", "em"]);
+  const caseEndingMatch = (word, term) =>
+    CASE_ENDINGS.has(term.slice(4)) && CASE_ENDINGS.has(word.slice(4)) && word.slice(0, 4) === term.slice(0, 4);
   const editDistance1 = (a, b) => {
     if (a === b) return false;
     const la = a.length, lb = b.length;
@@ -228,9 +235,9 @@ function pickPage() {
     for (let i = 0; i < vocab.length; i++) {
       const w = vocab[i][0];
       if (w.indexOf(term) !== -1) return true;
-      if (wordMatchesTerm(w, term)) return true;
+      if (wordMatchesTerm(w, term) || caseEndingMatch(w, term)) return true;
     }
-    return false;
+    return !!bank && bank.some(c => (c.hay || "").indexOf(term) !== -1);
   };
   const correctTerm = term => {
     if (term.length < 5 || reaches(term)) return "";
@@ -242,25 +249,28 @@ function pickPage() {
     }
     return fix;
   };
+  const joinHyphens = s => s.replace(/[\p{L}\p{N}]+(?:[-\u2010\u2011][\p{L}\p{N}]+)+/gu,
+    w => /\p{L}/u.test(w) ? w.replace(/[-\u2010\u2011]/g, "") : w);
+  const queryWord = term => joinHyphens(term.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") || term);
   const termsOf = q => {
     const raw = String(q == null ? "" : q).slice(0, 200);
     const t = fold(raw.trim().toLowerCase());
     if (!t) return [];
-    return t.split(/\s+/).filter(Boolean).map(term => correctTerm(term) || term);
+    return t.split(/\s+/).filter(Boolean).map(term => { const word = queryWord(term); return correctTerm(word) || word; });
   };
   const cardMatches = (card, terms) => {
     if (!terms.length) return true;
     const hay = card.hay || "";
     if (terms.every(t => hay.indexOf(t) !== -1)) return true;
     const uniq = card.uniq || [];
-    return terms.every(t => hay.indexOf(t) !== -1 || uniq.some(w => wordMatchesTerm(w, t)));
+    return terms.every(t => hay.indexOf(t) !== -1 || uniq.some(w => wordMatchesTerm(w, t) || caseEndingMatch(w, t)));
   };
   const termWordQuality = (word, term) => {
     if (word === term) return Q_EXACT;
     if (word.indexOf(term) === 0) return Q_PREFIX;
     if (word.length >= WORD_STEM_MIN && term.indexOf(word) === 0) return Q_PREFIX;
     if (term.length >= WORD_PREFIX_MIN && sharedPrefixLen(word, term) >= WORD_PREFIX_MIN) return Q_PREFIX;
-    return wordMatchesTerm(word, term) ? Q_LOOSE : 0;
+    return wordMatchesTerm(word, term) || caseEndingMatch(word, term) ? Q_LOOSE : 0;
   };
   const termFieldQuality = (idx, field, term) => {
     const words = (idx.words && idx.words[field]) || [];
@@ -395,6 +405,8 @@ function pickPage() {
   const replyWords = x => esc(x).split("\u0003").join('<span class="miss">').split("\u0004").join("</span>");
   const ICON_AGAIN = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"'
     + ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5v3h-3"/></svg>';
+  const ICON_NOTE = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
+    + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="4.3" r="1.5"/><path d="M8 8.7h2.6v5.8M8.2 14.5h4.6"/></svg>';
   const ICON_STAMP = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
     + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 12.5l.6-4.2a2.6 2.6 0 1 1 3.4 0l.6 4.2"/>'
     + '<path d="M5 17v-2.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V17z" fill="currentColor"/><path d="M6 20.5h13"/></svg>';
@@ -441,6 +453,9 @@ function pickPage() {
   /* The replies of the first suggestion, shown as the rows while the selected words stand as given: asked of the desk, which
      answers them and takes nothing. rowsOf names the suggestion they belong to. */
   let rowsOf = "", rowsAsk = 0, took = false;
+  /* The person moved the mark over the rows as they stand: a late answer draws no other rows under it. A window
+     opening under a resting pointer sends a move of no length, which is not the person's. */
+  let moved = false;
   const list = () => (blank() && last && !rowsOf)
     ? [Object.assign({ again: true }, last)].concat(rows.filter(r => r.id !== last.id || r.vi !== last.vi)) : rows;
   /* THE MARK STAYS ON ITS REPLY when the list is drawn again under it: `held` is the row it was on. Where that reply has gone it is on none (-1),
@@ -451,12 +466,12 @@ function pickPage() {
   };
   /* `again`: the suggestion whose replies stand is asked once more, and they stand until its answer; with none, the resting list. */
   function lookRows(again) {
-    const first = !!chosen && q.value === chosen && suggest.length > 0 ? suggest[0].id : "";
+    const first = stands() && suggest.length > 0 ? suggest[0].id : "";
     if (took || !first || typeof P.rowsOf !== "function") { if (!took && !first) rowsOf = ""; return; }
-    if (first === rowsOf && !again) return;
+    if ((first === rowsOf || moved) && !again) return;
     const mine = ++rowsAsk; /* plant:pick-rows-take */
     Promise.resolve(P.rowsOf(first)).then(text => {
-      if (mine !== rowsAsk || !chosen || q.value !== chosen || !suggest.length || suggest[0].id !== first) return;
+      if (mine !== rowsAsk || (moved && !again) || !stands() || !suggest.length || suggest[0].id !== first) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
       const held = list()[at];
@@ -537,7 +552,7 @@ function pickPage() {
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
       if (!Array.isArray(o.rows)) return;
-      took = true; rowsOf = ""; rowsAsk++;
+      took = true; rowsOf = ""; rowsAsk++; moved = false;
       takeIndex(o, false);
       if (!Array.isArray(o.rest)) { restRows = o.rows.slice(); restSaid = o.count || ""; }
       if (mine === asked) { rows = o.rows; said = o.count || ""; }
@@ -580,8 +595,8 @@ function pickPage() {
     const tone = rwTones().filter(a => a[0] === act)[0];
     return tone ? tone[1] : "";
   };
-  /* The words an act sends: the selection where the reworder stands alone, else what the box holds at the press. */
-  const rwText = () => (rwMode === "only" ? chosen : String(q.value || ""));
+  /* The words an act sends: the selection as given while it stands, else what the box holds at the press. */
+  const rwText = () => (rwMode === "only" || stands() ? chosen : String(q.value || ""));
   function rwPress(i) {
     const a = rwMain()[i];
     if (!a || !reword || typeof P.reword !== "function" || !rwText().trim()) return;
@@ -861,11 +876,23 @@ function pickPage() {
     q.setAttribute("aria-activedescendant", sgAt >= 0 ? "s" + sgAt : (all.length && at >= 0 ? "r" + at : ""));
     paintStrip();
     cutMarks();
+    const held = sgAt < 0 ? all[at] : null;
+    const key = held && held.note ? held.id + "\n" + held.vi + "\n" + held.note : "";
+    if (key !== footKey) {
+      footKey = key; footNote = ""; clearTimeout(footRest);
+      if (key) footRest = setTimeout(() => { footNote = held.note; paint(true); }, 300); /* plant:pick-note-rest */
+    }
     /* The count gives way where the foot is short, fading at its right and gone under 40 px; the key hints always stand whole. */
     if (count) {
-      count.textContent = note || (all.length ? said : "");
-      if (keys && keys.style) keys.style.display = note ? "none" : ""; /* the sentence takes the foot whole */
-      const clipped = count.scrollWidth > count.clientWidth + 1;
+      const shownNote = note ? "" : footNote; /* a sentence about a copy goes before a note */
+      if (shownNote) count.innerHTML = ICON_NOTE + '<span>' + esc(shownNote).replace(/\{([A-Z_]+)\}/g, '<span class="miss">$1</span>') + '</span>';
+      else count.textContent = note || (all.length ? said : "");
+      if (keys && keys.style) keys.style.display = note || shownNote ? "none" : ""; /* the sentence takes the foot whole */
+      const foot = count.parentNode;
+      if (foot && foot.classList) foot.classList.toggle("fnote", !!shownNote);
+      const body = shownNote && count.lastElementChild;
+      if (body) body.classList.toggle("cutv", body.scrollHeight > body.clientHeight + 1);
+      const clipped = !shownNote && count.scrollWidth > count.clientWidth + 1;
       if (count.classList) count.classList.toggle("cut", clipped);
       if (count.style) count.style.visibility = clipped && count.clientWidth < 40 ? "hidden" : ""; /* plant:pick-count-gone */
     }
@@ -947,7 +974,7 @@ function pickPage() {
   };
   const paintSel = () => {
     if (!selNote) return;
-    const on = !!chosen && q.value === chosen;
+    const on = stands();
     selNote.hidden = !on;
     selNote.textContent = on ? (words.selected || "") : "";
   };
@@ -969,16 +996,16 @@ function pickPage() {
     }
     rows = Array.isArray(o.rows) ? o.rows : [];
     said = o.count || "";
-    note = "";
+    note = ""; footKey = ""; footNote = "";
     takeIndex(o, true);
     if (!Array.isArray(o.rest)) { restRows = rows.slice(); restSaid = said; }
     last = o.last || null;
     suggest = Array.isArray(o.suggest) ? o.suggest.filter(s => s && s.id) : [];
     picked = Array.isArray(o.picked) ? o.picked : [];
     sgAt = -1;
-    rowsOf = ""; rowsAsk++; took = false;
+    rowsOf = ""; rowsAsk++; took = false; moved = false;
     if (kept) { findAgain(); at = (blank() && last && list().length > 1) ? 1 : 0; }
-    else { q.value = chosen; inBox = false; at = (last && list().length > 1) ? 1 : 0; asked++; }
+    else { q.value = oneLine(chosen); inBox = false; at = (last && list().length > 1) ? 1 : 0; asked++; }
     box.scrollTop = 0;
     paint(false);
     paintSel();
@@ -1032,7 +1059,7 @@ function pickPage() {
     holdCtrl(false);
     words = o.words || {};
     chords = o.chords || {};
-    chosen = typeof o.selected === "string" ? o.selected : ""; /* plant:pick-selected-box */
+    chosen = typeof o.selected === "string" && o.selected.trim() ? o.selected : ""; /* plant:pick-selected-box */
     over = chosen;
     winAt = o.win ? String(o.win) : "";
     convAt = ""; custAt = "";
@@ -1060,10 +1087,11 @@ function pickPage() {
     findBox();
   }
   q.addEventListener("input", () => {
+    moved = false;
     note = "";
     rwShut();
     if (rwOn !== null || rwSaid) { rwN++; rwOn = null; rwOut = ""; rwSaid = ""; paintRw(); }
-    if (chosen && q.value !== chosen) { chosen = ""; paintSel(); }
+    if (chosen && !stands()) { chosen = ""; paintSel(); }
     holdDraft();
     findBox();
   });
@@ -1148,6 +1176,7 @@ function pickPage() {
       /* The arrows go round; a page stops at either end. */
       if (at < 0 && step === -1) at = 0;
       at = Math.abs(step) === 1 ? (at + step + all.length) % all.length : Math.min(Math.max(at + step, 0), all.length - 1);
+      moved = true;
       paint(true);
       return;
     }
@@ -1194,7 +1223,7 @@ function pickPage() {
   }
   box.addEventListener("mousemove", e => {
     const li = e.target.closest && e.target.closest("li[data-i]");
-    if (li && (+li.dataset.i !== at || sgAt >= 0)) { at = +li.dataset.i; sgAt = -1; paint(false); }
+    if (li && (+li.dataset.i !== at || sgAt >= 0)) { at = +li.dataset.i; sgAt = -1; if (e.movementX || e.movementY) moved = true; paint(false); }
   });
   box.addEventListener("mousedown", e => e.preventDefault());
   box.addEventListener("click", e => {
@@ -1397,6 +1426,12 @@ function pickerDoc() {
     + 'footer{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px 0;border-top:1px solid var(--line);'
     + 'color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden}\n'
     + '#count{margin-right:auto;flex:0 1 auto;min-width:0;overflow:hidden}\n#keys{display:flex;flex:0 0 auto;gap:9px}\n#keys kbd{margin-right:4px}\n#keys kbd.c{margin-right:0}\n'
+    /* A note takes the foot, on up to three lines; the foot grows over the list's last rows and the window keeps its size. */
+    + 'footer.fnote{white-space:normal;align-items:flex-start}\nfooter.fnote #count{display:flex;gap:6px;margin:0}\n'
+    + 'footer.fnote #count>svg{flex:0 0 auto;margin-top:1px}\nfooter.fnote #count>span{max-height:4.05em;line-height:1.35;overflow:hidden}\n'
+    + 'footer.fnote #count>span.cutv{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 1.35em),transparent);'
+    + 'mask-image:linear-gradient(to bottom,#000 calc(100% - 1.35em),transparent)}\n'
+    + '.fnote .miss{color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 3px}\n'
     + ':root{--bub:#2563eb;--bub-ink:#fff;--bub-dim:rgba(255,255,255,.92);--bub-shadow:rgba(37,99,235,.32);--sans-display:var(--sans)}\n'
     + '.bub{position:fixed;box-sizing:border-box;overflow:visible;padding:12px 14px;background:var(--bub);color:var(--bub-ink);'
     + 'border-radius:14px;filter:drop-shadow(0 10px 22px var(--bub-shadow))}\n'

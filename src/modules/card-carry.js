@@ -3,8 +3,10 @@ import { editionNameOf, storedCatalog } from "./catalog.js";
 import { dropRestoredMark } from "./edition-marks.js";
 import { dropNews } from "./revision-news.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
-import { CONTENT_LANGS, intentFieldKey } from "./content-model.js";
+import { CONTENT_LANGS, catalogLangs, intentFieldKey, INTENT_TEXT_FIELDS, INTENT_BLANK_CLEARS } from "./content-model.js";
+import { normalizeCardIntents } from "./card-intent.js";
 import { flagSha256 } from "./card-flag.js";
+import { behindEdit, cardValue, keptOver, revOf, teamTextHash, wroteOver } from "./edit-over.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
@@ -13,20 +15,21 @@ import { catPackKey } from "./cat-set.js";
 import { CARD_BOOL_FLAGS, cardFieldKey } from "./card-fields.js";
 import { baseCard, splitPartsRaw } from "./card-model.js";
 import { editionFieldKeys } from "./edition-changes.js";
-import { v2AltLabel, v2BracketLines, v2PlainMarker } from "./catalog-v2.js";
+import { v2AltLabel, v2BracketLines, v2CatKey, v2PlainMarker } from "./catalog-v2.js";
 
 /* WHAT A PERSON MADE OUTLIVES THE CATALOG UNDER IT. A card still there keeps its edit, star, hide
    and place; an edit whose card is gone becomes an own card, carrying all three; a star on a card
    that is gone has nothing left to mark, and the desk is told how many went. */
 const ID_LISTS=["favourites","hidden","cardOrder","removed"];
 const CARRIED="eCarriedNow";
-let bootStars=0, bootKept=0;
+let bootKept=0;
 
 function renameCard(from,to){
   const ov=pack.overrides||{};
   if(ov[from]!=null){ if(ov[to]==null) ov[to]=ov[from]; delete ov[from]; }
-  const q=pack.unanswered||{};
-  if(q[from]!=null){ if(q[to]==null) q[to]=q[from]; delete q[from]; }
+  [pack.unanswered||{}, pack.editOver||{}].forEach(q=>{
+    if(q[from]!=null){ if(q[to]==null) q[to]=q[from]; delete q[from]; }
+  });
   ID_LISTS.forEach(n=>{
     if(!Array.isArray(pack[n])) return;
     pack[n]=pack[n].map(x=>x===from?to:x).filter((x,i,a)=>a.indexOf(x)===i);
@@ -199,11 +202,12 @@ function rescuedId(id,edit,alive,removed){
 }
 /* The card an edit was written against: BASE_M while the catalog being put down is still in it,
    else the copy the desk's own save kept (pack.js keepEditBases). One with neither stays dormant. */
-function rescueEdits(alive,pin,lost){
+function rescueEdits(alive,pin,lost,rev){
   const ov=pack.overrides||{}, removed=new Set(pack.removed||[]), bases=pack.editBases||{};
   let kept=0;
   Object.keys(ov).forEach(id=>{
     if(alive.has(id) || removed.has(id)) return;
+    if(behindEdit(id,rev)) return; /* plant:behind-no-rescue */
     const base=BASE_M.find(m=>m.id===id) || bases[id];
     if(!base) return;
     const full=Object.assign({},base,ov[id]), own={};
@@ -223,6 +227,7 @@ function rescueEdits(alive,pin,lost){
     delete bases[id];
     // Their words are now a reply of their own, so no team text stands against them.
     delete (pack.unanswered||{})[id];
+    delete (pack.editOver||{})[id];
     renameCard(id,own.id);
     alive.add(own.id);
     kept++;
@@ -281,17 +286,30 @@ function keepShape(o,m,b,shape,bodies,left,took,all){
 }
 /* THE OPEN QUESTION a changed reply raises over their wording (choices.js): per body field still theirs and not what the team wrote, the
    text it was written over, kept from the first revision that moved it, so a later one asks about the newest text and loses none of it. */
+/* The team's text an edit's words were written over: the record's where it knows, else the copy kept beside the edit. That copy
+   can be an older computer's, newer than nothing, so it never outranks the record. null where neither tells. */
+function writtenOver(id,k,b){
+  const was=((pack.editOver||{})[id]||{}).was||{};
+  if(was[k]!=null) return was[k]; /* plant:due-by-record */
+  return b ? String(b[k]==null?"":b[k]) : null;
+}
 function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
   const q=pack.unanswered||(pack.unanswered={}), rec=q[id];
   if(answered){ delete q[id]; return false; }
-  const left=bodyKeys.filter(k=>o[k]!=null && !same(k,o[k],m[k]));
-  const moved=left.filter(k=>b && !same(k,b[k],m[k]));
+  // A text answered with Keep mine, on this computer or another, is not asked about again.
+  const seen=((pack.editOver||{})[id]||{}).seen||{};
+  let left=bodyKeys.filter(k=>o[k]!=null && !same(k,o[k],m[k]));
+  left=left.filter(k=>seen[k]!==teamTextHash(m[k])); /* plant:answered-not-asked */
+  const moved=left.filter(k=>writtenOver(id,k,b)!=null && !same(k,writtenOver(id,k,b),m[k]));
   if(!left.length){ delete q[id]; return false; }
   const was={};
   left.forEach(k=>{
     // A language back to the text their words were written over asks nothing more.
+    // Words written over the text that stands raise nothing, whatever an older copy says.
+    const over=writtenOver(id,k,b);
+    if(over!=null && same(k,over,m[k])) return;
     if(rec && k in rec.was){ if(!same(k,rec.was[k],m[k])) was[k]=rec.was[k]; }
-    else if(moved.indexOf(k)>-1) was[k]=String(b[k]==null?"":b[k]);
+    else if(moved.indexOf(k)>-1) was[k]=over;
   });
   if(!Object.keys(was).length){
     delete q[id];
@@ -299,7 +317,8 @@ function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
     if(rec && Object.keys(rec.was).every(k=>same(k,rec.was[k],m[k])) && dropRestoredMark(id,m)) dropNews(id);
     return false;
   }
-  const name=moved.length || !rec ? editionNameOf(c||storedCatalog()) : rec;
+  // The question is renamed to the revision in use only where the team's text moved with it.
+  const name=!rec || moved.some(k=>b && !same(k,b[k],m[k])) ? editionNameOf(c||storedCatalog()) : rec;
   const next={was:was, r:name.r, e:name.e||""};
   if(JSON.stringify(next)===JSON.stringify(rec)) return false;
   q[id]=next;
@@ -326,9 +345,24 @@ function takeAsked(id,key,rec){
    reply's words keeps the shape they were written in (keepShape). `was` is
    the edition being left, as far as it is known. Returns whether anything moved. */
 const UNSETTLED=["intents","next","nextWas","ext","changedAt"];
+/* The two of those an own card can still differ in, each as the text to compare: scenarios by their tag, next replies by their ids. */
+const LINKS={intents:l=>JSON.stringify(l.map(x=>String(x).replace(/^t:/,""))), next:l=>JSON.stringify(l.map(e=>String((e&&e.to)||"")))};
+/* A card's scenario links as ids, read against the catalog that holds it: the one arriving, or the one in use. */
+function theirLinks(c,m){
+  if(!c) return normalizeCardIntents(m);
+  return (m.intents||[]).map(x=>typeof x==="number" ? String((c.intentIds||[])[x]||"i:"+x) : String(x));
+}
+/* The own copy's differing fields over the edit standing under `id`. Whether they came before the team's words or after is not known. */
+function layOwn(all,name,id,mine,rev){
+  const edit=all[id]||{}, rec=(pack[name]||{})[id];
+  Object.keys(mine).forEach(k=>{ if(rec && JSON.stringify(edit[k])!==JSON.stringify(mine[k])) delete rec.was[k]; });
+  all[id]=Object.assign({},edit,mine);
+  wroteOver(name,id,Object.keys(mine),null,rev);
+}
 function settleEdits(c,list,was){
   const ov=pack.overrides||{}, bases=pack.editBases||{}, takes=takenFor.get(c);
   const now=new Map(list.map(m=>[catalogCardId(m),m])), old=new Map(was.map(m=>[m.id,m]));
+  const rev=revOf(c||storedCatalog());
   let moved=0;
   const flag=new Set(CARD_BOOL_FLAGS);
   const fields=editionFieldKeys(c,{langs:CONTENT_LANGS.map(code=>({code:code}))}), bodyKeys=fields.filter(k=>k.field==="body").map(k=>k.key);
@@ -339,13 +373,22 @@ function settleEdits(c,list,was){
     const m=now.get(id), o=ov[id];
     if(!m || !o || typeof o!=="object") return;
     const b=old.get(id)||bases[id]||null, took=!!takes && takes.has(id);
-    const bodies=bodyKeys.filter(k=>k in o), shape=bodies.length ? editShape(o,b,bodies) : null;
+    if(!took && behindEdit(id,rev)) return; /* plant:behind-no-settle */
+    // Words written over this revision are read in its card's shape: the copy kept beside them may be an older computer's.
+    const r=((pack.editOver||{})[id]||{}).r;
+    let over=b;
+    if(r!=null && rev!=null && r>=rev) over=m; /* plant:shape-by-record */
+    const bodies=bodyKeys.filter(k=>k in o), shape=bodies.length ? editShape(o,over,bodies) : null, had=Object.keys(o);
     Object.keys(o).forEach(k=>{
       if(!settled(k) || (shape && SHAPE.indexOf(k)>-1)) return;
       if(same(k,o[k],m[k]) || (took && text.has(k) && b && !same(k,b[k],m[k]))){ delete o[k]; moved++; }
     });
-    if(shape && keepShape(o,m,b,shape,bodies,bodies.filter(k=>k in o),took,bodyKeys)) moved++; /* plant:edit-keeps-shape */
-    if(noteChoice(c,id,o,b,m,bodyKeys,same,took || (!!keptFor.get(c) && keptFor.get(c).has(id)))) moved++; /* plant:choice-noted */
+    if(shape && keepShape(o,m,over,shape,bodies,bodies.filter(k=>k in o),took,bodyKeys)) moved++; /* plant:edit-keeps-shape */
+    // What the shape's keeping put in the edit is the team's text before this one, and is recorded as that.
+    wroteOver("editOver",id,Object.keys(o).filter(k=>had.indexOf(k)<0),over ? k=>cardValue(over,k) : null,rev);
+    const kept=!!keptFor.get(c) && keptFor.get(c).has(id);
+    if(kept) bodies.filter(k=>k in o && writtenOver(id,k,b)!=null && !same(k,writtenOver(id,k,b),m[k])).forEach(k=>keptOver(id,k,m[k],rev));
+    if(noteChoice(c,id,o,b,m,bodyKeys,same,took || kept)) moved++; /* plant:choice-noted */
     // The date stays with what is left of the edit, and alone is no edit.
     if(!Object.keys(o).some(k=>k!=="changedAt")){ delete ov[id]; moved++; }
   });
@@ -354,14 +397,76 @@ function settleEdits(c,list,was){
     if(!m || old.has(own.id)) return true;
     const o={};
     Object.keys(own).forEach(k=>{ if(k!=="id" && settled(k) && !same(k,own[k],m[k])) o[k]=own[k]; });
+    // Filed elsewhere or given a next reply since it was sent: the person's change as much as words are.
+    Object.keys(LINKS).forEach(k=>{ if((own[k]||[]).length && LINKS[k](own[k])!==LINKS[k](k==="intents" ? theirLinks(c,m) : m[k]||[])) o[k]=own[k]; }); /* plant:own-links-kept */
     const left=bodyKeys.filter(k=>k in o);
     if(left.length) keepShape(o,m,own,editShape(own,own,left),left,left,false,bodyKeys);
-    if(Object.keys(o).length){ if(own.changedAt) o.changedAt=own.changedAt; ov[own.id]=o; }
+    if(Object.keys(o).length){
+      layOwn(ov,"editOver",own.id,o,rev);
+      if(own.changedAt) ov[own.id].changedAt=own.changedAt;
+    }
     moved++;
     return false;
   });
   pack.overrides=ov;
   return moved>0;
+}
+/* A SCENARIO MADE HERE THAT THE EDITION NOW HOLDS becomes the edition's, under the id it has there: what the layer keeps of it
+   follows, and words of the person's that still differ stay as their edit of it. Returns whether one did. */
+const SCENARIO_LISTS=["intentHidden","intentFavourites","intentRemoved"];
+function renameScenario(from,to){
+  const follow=l=>l.map(x=>x===from ? to : x).filter((x,i,a)=>a.indexOf(x)===i);
+  SCENARIO_LISTS.forEach(n=>{ if(Array.isArray(pack[n])) pack[n]=follow(pack[n]); });
+  (pack.custom||[]).concat(Object.values(pack.overrides||{})).forEach(m=>{ if(m && Array.isArray(m.intents)) m.intents=follow(m.intents); });
+  const n=pack.intentCounts||{};
+  if(n[from]!=null){ n[to]=(n[to]|0)+(n[from]|0); delete n[from]; }
+  const d=pack.dayIds, at=Array.isArray(d)?d.indexOf(from):-1;
+  if(at>-1 && d.indexOf(to)<0) d[at]=to;
+  try{
+    const order=JSON.parse(lyGet("IntentOrder")||"null");
+    if(Array.isArray(order) && order.indexOf(from)>-1) lySet("IntentOrder",JSON.stringify(follow(order)));
+  }catch(e){}
+}
+const EMPTIES=new Set(INTENT_TEXT_FIELDS.filter(f=>INTENT_BLANK_CLEARS[f]).flatMap(f=>CONTENT_LANGS.map(l=>intentFieldKey(f,l))));
+function settleScenarios(c){
+  const ids=(c&&c.intentIds)||[], had=(pack.intentCustom||[]).length;
+  const theirs=(k,i)=>String((((c.intents||{})[k])||[])[i]||"").trim();
+  pack.intentCustom=(pack.intentCustom||[]).filter(own=>{
+    const i=own && own.id ? ids.indexOf(own.id) : -1;
+    if(i<0) return true;
+    const to="t:"+own.id, left={};
+    // A blank the own copy holds is a word the person emptied (scenarioFields).
+    Object.keys(own).forEach(k=>{ if(k!=="id" && typeof own[k]==="string" && own[k].trim()!==theirs(k,i) && (own[k] || EMPTIES.has(k))) left[k]=own[k]; }); /* plant:emptied-kept */
+    if(Object.keys(left).length) layOwn(pack.intentOverrides||(pack.intentOverrides={}),"intentOver",to,left,revOf(c)); /* plant:newer-words-over */
+    renameScenario(own.id,to);
+    return false;
+  });
+  return pack.intentCustom.length<had;
+}
+/* THE PERSON'S WORDS AND LOOKS OF THE TEAM'S SCENARIOS AND CATEGORIES, each let go once the edition says the same, so a later change of
+   the lead's reaches this desk, as a reply's are (settleEdits). A category made here that the edition now holds becomes the edition's. */
+function settleTags(c){
+  const ids=(c&&c.intentIds)||[], ov=pack.intentOverrides||{}, langs=catalogLangs(c);
+  const same=(a,b)=>String(a==null?"":a).trim()===String(b==null?"":b).trim();
+  Object.keys(ov).forEach(id=>{
+    const i=/^t:/.test(id) ? ids.indexOf(id.slice(2)) : -1, o=ov[id];
+    if(i<0 || !o) return;
+    Object.keys(o).forEach(k=>{ if(same(o[k],((c.intents||{})[k]||[])[i])) delete o[k]; });
+    if(!Object.keys(o).length) delete ov[id];
+  });
+  const bags=langs.map(l=>[catPackKey(l,langs[0]),c[v2CatKey(l,langs[0])]]).concat([["catIcons",c.icons],["catColors",c.colors]]);
+  Object.keys(c.categories||{}).forEach(k=>{
+    const left=bags.filter(([bag,theirs])=>{
+      const mine=(pack[bag]||{})[k];
+      if(mine==null) return false;
+      if(!same(mine,(theirs||{})[k])) return true;
+      delete pack[bag][k];
+      return false;
+    }).map(x=>x[0]);
+    if((pack.customCats||{})[k]==null) return;
+    delete pack.customCats[k];
+    wroteOver("catOver",k,left,null,revOf(c));
+  });
 }
 /** Before a catalog is put down: every personal layer re-read against the one arriving. Returns
  *  the ids that live on, for the prune that follows. The count rides the reload in the session. */
@@ -372,6 +477,8 @@ function carryCardLayer(c){
   rekeyOldCards(list,alive);
   rekeyOldShelves((c&&c.categories)||{});
   settleEdits(c,list,BASE_M);
+  settleScenarios(c); /* plant:own-scenario-settles */
+  if(c) settleTags(c); /* plant:tags-settle */
   const find=linkFinder(c), lost={};
   const pin=(id,l)=>{
     const gone=[], out=pinLinks(l,find,gone);
@@ -383,17 +490,17 @@ function carryCardLayer(c){
     const o=pack.overrides[id];
     if(o&&o.intents) o.intents=pin(id,o.intents);
   });
-  const kept=rescueEdits(alive,pin,lost);
+  const kept=rescueEdits(alive,pin,lost,revOf(c));
   setLinksAside(lost);
   carryIntentLayer(find);
   keepOwnShelves((c&&c.categories)||{});
-  const stars=(pack.favourites||[]).filter(id=>!alive.has(id)).length;
+  const had=new Set(BASE_M.map(m=>m.id));
+  const stars=(pack.favourites||[]).filter(id=>!alive.has(id) && had.has(id)).length;
   if(kept||stars){ try{ ssSet(CARRIED,JSON.stringify({kept,stars})); }catch(e){} }
   return alive;
 }
 /** The boot half, for a layer that arrives with no activation: a 1.16.7 desk's keys copied across,
- *  or a build carrying a new edition of its own catalog. Before the first rebuild, which is what
- *  drops a star whose card is not here. */
+ *  or a build carrying a new edition of its own catalog. Before the first rebuild. */
 function carryAtBoot(){
   rebuildBaseCards();
   if(BASE_M.length){
@@ -401,17 +508,22 @@ function carryAtBoot(){
     (pack.custom||[]).forEach(m=>{ if(m&&m.id) alive.add(m.id); });
     const moved=rekeyOldCards(BASE_M,alive)+rekeyOldShelves(BASE_CATS);
     // The edition this build replaced is not here to read, so no own card counts as one it already held.
-    const settled=settleEdits(null,BASE_M,[]);
+    const settled=[settleEdits(null,BASE_M,[]), settleScenarios(storedCatalog())].some(Boolean);
     // No catalog is put down here, so the links stay as written: the boot re-pins nothing.
-    bootKept=rescueEdits(alive,(id,l)=>l,{});
+    bootKept=rescueEdits(alive,(id,l)=>l,{},revOf(storedCatalog()));
     if(bootKept) keepOwnShelves(BASE_CATS);
     if(moved+bootKept || settled) savePack();
-    bootStars=(pack.favourites||[]).filter(id=>!alive.has(id)).length;
   }
   tellCarried();
 }
+/* A layer the sync brought is settled as the boot settles one, so an own copy changed on the other computer joins the edit standing here. */
+function settleSynced(){
+  const moved=BASE_M.length ? [settleEdits(null,BASE_M,[]), settleScenarios(storedCatalog())] : [];
+  if(moved.some(Boolean)) savePack();
+  return !!moved[1];   // a scenario of the person's own went: the order is read again
+}
 function tellCarried(){
-  let kept=bootKept, stars=bootStars;
+  let kept=bootKept, stars=0;
   try{
     const v=JSON.parse(ssGet(CARRIED)||"null");
     ssDel(CARRIED);
@@ -427,6 +539,7 @@ function tellCarried(){
 export {
   carryCardLayer,
   carryAtBoot,
+  settleSynced,
   takeAsked,
   takeTeamText,
   teamTextTaken

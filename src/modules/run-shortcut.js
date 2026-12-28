@@ -107,8 +107,7 @@ function runShortcut(id){
   if(id==="tabNext"){ stepTab(1); return true; }
   if(id==="tabPrev"){ stepTab(-1); return true; }
   if(id==="tabNew"){ addTab(); return true; }
-  /* No SC_DEFS row: keydown.js matches this one itself, for the reason written there. It is
-     dispatched here all the same, so every bound key still leaves the app through one door. */
+  /* keydown.js matches these two itself, and they leave the app through this one door all the same. */
   if(id==="tabClose"){ closeActiveTab(); return true; }
   if(id==="tabReopen"){ reopenClosedTab(); return true; }
   /* A held Escape climbs as a press does, but closes every conversation at the last rung without asking (tabs.js). */

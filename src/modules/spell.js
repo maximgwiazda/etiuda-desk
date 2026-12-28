@@ -1,5 +1,6 @@
 import { cardSearchIndex } from "./card-search.js";
-import { foldDiacritics, wordMatchesTerm } from "./words.js";
+import { foldDiacritics, joinHyphens, splitWords, wordMatchesTerm, caseEndingMatch } from "./words.js";
+import { intentRows, intentRowText } from "./intent-text.js";
 import { intentEl } from "./dom.js";
 import { cards } from "./app-state.js";
 
@@ -10,7 +11,7 @@ import { cards } from "./app-state.js";
    eSpellFix records the substitution for the UI to own up to. Length floor 5: under it,
    distance 1 means a different word, not a typo. */
 const TYPO_MIN_LEN=5;
-let eVocab=null;          // every distinct word in the catalog; cleared by recountMacros
+let eVocab=null;          // every distinct word of the replies and scenarios; cleared by recountMacros
 let eTypoFix=new Map();   // raw term -> corrected term or "" ; same lifetime
 let eSpellFix=[];         // [{from,to}] for the last cardSearchTerms() call - read by the UI
 /* A vocabulary under construction, {v, i}: built a slice at a time while the desk is idle, so the
@@ -22,6 +23,12 @@ function dropCatalogVocab(){
   eVocab=null; eTypoFix.clear(); eVocabPart=null;
   clearTimeout(eVocabT); eVocabT=setTimeout(vocabSlice, 400);
 }
+/* A scenario's word that no reply has counts once, so it never outbids a reply's word. */
+function addScenarioWords(v){
+  intentRows(false).forEach(r=>splitWords(intentRowText(r)).forEach(w=>{
+    if(w.length>=TYPO_MIN_LEN-1 && !v.has(w)) v.set(w,1);
+  }));
+}
 function vocabAdd(n){
   const p=eVocabPart||(eVocabPart={v:new Map(), i:0});   // word -> how many cards contain it
   const list=cards||[], end=Math.min(list.length, p.i+n);
@@ -31,7 +38,7 @@ function vocabAdd(n){
     const seen=new Set(cardSearchIndex(m).allWords);
     seen.forEach(w=>{ if(w.length>=TYPO_MIN_LEN-1) p.v.set(w,(p.v.get(w)||0)+1); });
   }
-  if(p.i>=list.length){ eVocab=p.v; eVocabPart=null; }
+  if(p.i>=list.length){ addScenarioWords(p.v); eVocab=p.v; eVocabPart=null; }
 }
 function vocabSlice(){
   eVocabT=0;
@@ -60,15 +67,15 @@ function editDistance1(a,b){
   // one longer: drop its extra character and require the rest to line up
   return la>lb ? a.slice(i+1)===b.slice(i) : b.slice(i+1)===a.slice(i);
 }
-/** Does this term reach anything at all, by any of the normal rules? Vocabulary-only, so it
- *  costs a scan of the distinct words rather than of every card and every field. */
+/** Does this term reach anything at all, by any of the normal rules? The distinct words first; a term
+ *  that reaches none of them is then looked for in the replies' own text, where signs inside it survive. */
 function termReachesSomething(term){
   const v=catalogVocab();
   for(const w of v.keys()){
     if(w.indexOf(term)!==-1) return true;       // covers the substring rule ("fund" in "refund")
-    if(wordMatchesTerm(w,term)) return true;
+    if(wordMatchesTerm(w,term) || caseEndingMatch(w,term)) return true;
   }
-  return false;
+  return (cards||[]).some(m=>m && cardSearchIndex(m).hay.indexOf(term)!==-1); /* plant:typed-held */
 }
 /** The correction for a term that reaches nothing, or "" when there is no confident one. */
 function correctTerm(term){
@@ -84,6 +91,10 @@ function correctTerm(term){
   eTypoFix.set(term,fix);
   return fix;
 }
+/* Signs round a word belong to the sentence around it; a sign typed alone is what was asked for. */
+const bareWord=term=>term.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,"")||term; /* plant:bare-word */
+/* A typed word as the search reads it: bare, and its hyphenated form joined as the replies' index joins it. */
+function queryWord(term){ return joinHyphens(bareWord(term)); }
 /* `q` is a query that is not the box's (the picker's); only the box's own fixes are recorded. */
 function cardSearchTerms(q){
   const own=q==null;
@@ -92,9 +103,9 @@ function cardSearchTerms(q){
   const raw=t.split(/\s+/).filter(Boolean);
   const fixes=[];
   const out=raw.map(term=>{
-    const fix=correctTerm(term);
+    const word=queryWord(term), fix=correctTerm(word);
     if(fix){ fixes.push({from:term,to:fix}); return fix; }
-    return term;
+    return word;
   });
   /* Recorded rather than returned, so every existing caller keeps its signature - and there are
      several (render, searchCounts, the pill row), all of which must agree on the same terms or

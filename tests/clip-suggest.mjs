@@ -4,6 +4,10 @@
  *
  * The strip is the intents whose score is at or above SUGGEST_SCORE_FLOOR, five at most. A selection is
  * scored whole: no length, word count or shape keeps it from the scorer. Nothing of it is kept after the score.
+ *   lw1 a word under three letters matches a whole word only, never the beginning of one
+ *   lw2 with nine scenarios or more, a word among the scenario words of more than a third of them weighs nothing
+ *   lw5 the little words of both languages score nothing, even where a scenario holds them whole
+ * ETIUDA_PLANTS=off skips the three plants.
  */
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -210,6 +214,49 @@ check(sowIds("seedbed", sowModel) === "t:sow" && sowIds("lantern", model) === "t
   "csw3 one seven-letter word is a word, not a code: " + sowIds("seedbed", sowModel) + ", " + sowIds("lantern", model));
 check(!("readsLikeMessage" in api) && !("MESSAGE_WORD_MIN" in api) && !("MESSAGE_LETTER_SHARE" in api) && !/clipboard/i.test(src),
   "csw4 the module has no message test and no word of a clipboard: " + Object.keys(api).join(","));
+
+/* LITTLE AND SHARED WORDS. Invented words throughout. `of` is the module to ask: the tree's own, or a planted copy. */
+const planted = async (mark, from, to) => {
+  const lines = src.split("\n"), hits = lines.filter(l => l.indexOf("plant:" + mark) >= 0).length;
+  const text = lines.map(l => (l.indexOf("plant:" + mark) >= 0 ? l.replace(from, to) : l)).join("\n");
+  const body = text.replace('"./words.js"', JSON.stringify(pathToFileURL(path.join(path.dirname(MOD), "words.js")).href));
+  return { ok: hits === 1 && text !== src, api: await import("data:text/javascript;charset=utf-8," + encodeURIComponent(body)) };
+};
+const idsOf = (of, cat, text) => of.scoreSuggestions(text, of.buildSuggestModel(cat, labels)).map(r => r.id).join(",");
+
+const little = { cards: [], tags: [
+  { kind: "request", id: "t:bill", topic: { en: "invoice" }, clause: { en: "invoice copy" } },
+  { kind: "request", id: "t:id", topic: { en: "ID" }, clause: { en: "proof of identity" } }
+] };
+const lw1 = of => [idsOf(of, little, "pr ok"), idsOf(of, little, "my id")];
+check(JSON.stringify(lw1(api)) === '["","t:id"]' && JSON.stringify(lw1(cjs)) === '["","t:id"]',
+  "lw1 a word of two letters begins no other word, and one held whole still offers its scenario, in the module and the shell's copy: " + JSON.stringify([lw1(api), lw1(cjs)]));
+
+const NOUNS = ["kettle", "whistle", "handle", "saucer", "ladle", "thimble", "bellows", "trivet", "funnel"];
+const spread = n => ({
+  cards: [{ title: { en: "Wobble note" }, body: { en: "A wobble." }, requests: ["t:kettle"] }],
+  tags: NOUNS.slice(0, n).map((w, i) => ({ kind: "request", id: "t:" + w, topic: { en: w }, clause: { en: (i < 4 ? "wobble " : i < 7 ? "fettle " : "") + w } }))
+});
+const lw2 = of => [idsOf(of, spread(9), "wobble"), idsOf(of, spread(9), "fettle").split(",").length, idsOf(of, spread(8), "wobble").split(",").length];
+check(JSON.stringify(lw2(api)) === '["",3,4]' && JSON.stringify(lw2(cjs)) === '["",3,4]',
+  "lw2 of nine scenarios a word in four weighs nothing, not even from a reply's title, a word in three still counts, and eight are too few to judge: " + JSON.stringify([lw2(api), lw2(cjs)]));
+
+const wordy = { cards: [], tags: [
+  { kind: "request", id: "t:abroad", topic: { en: "delivery to you", pl: "wysyłka za granicę" }, clause: { en: "it is not for you", pl: "to nie na to" } }
+] };
+const lw5 = of => [idsOf(of, wordy, "it is not for you"), idsOf(of, wordy, "za to nie na"), idsOf(of, wordy, "delivery")];
+check(JSON.stringify(lw5(api)) === '["","","t:abroad"]' && JSON.stringify(lw5(cjs)) === '["","","t:abroad"]',
+  "lw5 little words of either language offer no scenario that holds them, and its own word still does: " + JSON.stringify([lw5(api), lw5(cjs)]));
+
+if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  the three plants (ETIUDA_PLANTS=off)");
+else {
+  const a = await planted("clip-little-word", "term.length < 3 ? word === term : ", "");
+  check(a.ok && lw1(a.api)[0] !== "", "lw3 lifting plant:clip-little-word turns lw1 red: " + JSON.stringify(lw1(a.api)));
+  const b = await planted("clip-shared-word", "n * 3 > tags.length", "false");
+  check(b.ok && lw2(b.api)[0] !== "", "lw4 lifting plant:clip-shared-word turns lw2 red: " + JSON.stringify(lw2(b.api)));
+  const c = await planted("clip-stop-little", "if (LITTLE_STOP.has(folded)) return true; ", "");
+  check(c.ok && lw5(c.api)[0] !== "", "lw6 lifting plant:clip-stop-little turns lw5 red: " + JSON.stringify(lw5(c.api)));
+}
 
 console.log("\n#counts checks=" + checks + " failed=" + failed);
 process.exit(failed ? 1 : 0);

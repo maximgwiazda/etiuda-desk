@@ -13,7 +13,7 @@ import { greetTable } from "./greeting.js";
 import { cardInActiveCats } from "./card-counts.js";
 import { catHash } from "./cat-identity.js";
 import { cardHitsSelectedIntent, cardIntentLinks, relevanceRank } from "./card-intent.js";
-import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, parts } from "./card-model.js";
+import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, noteFor, parts } from "./card-model.js";
 import { deskContext, fill, fillForCopy, intentFieldAt, intentNavName } from "./intent-text.js";
 import { bumpUseCount, copiedToastMsg, missingBlockMsg, notReadyMsg, readyText } from "./list-pointer.js";
 import { eLastRecent, eNoteRecent } from "./recency.js";
@@ -82,6 +82,8 @@ function pickRow(m,l,ps,vi){
   const row={id:String(m.id), vi:vi, t:cardTitle(m), x:pickExcerpt(ps[vi],pickWordsOf(m,l,ps[vi])), tag:tag, mark:pickMark(l,ps[vi])};
   if(cardCommits(m)) row.commits=1;
   if(isFavourite(m.id)) row.fav=1;
+  const note=noteFor(m);
+  if(note) row.note=note;
   return row;
 }
 /* AT REST THE REPLIES THIS DESK COPIES LATELY COME FIRST, most copied first, the rest in the desk's
@@ -322,8 +324,8 @@ function pickCopy(id,vi,other,of,mark){
     text=r.text;
     took={id:m.id, l:l, vi:vi, tab:getActiveTabId()};
   },null);
-  /* The gender is set in the desk's window, as the role is, so the refusal is said there. */
-  if(refused) return refused==="gender" ? pickAskFor(m,vi,other,of) : {say:notReadyMsg(m,refused,l)};
+  /* A gender or a scenario can be chosen in the desk's window alone, as a role can, so the refusal is said there. */
+  if(refused) return ["gender","scenario","scenarioWords"].indexOf(refused)>-1 ? pickAskFor(m,vi,other,of) : {say:notReadyMsg(m,refused,l)};
   return text==null ? null : {text:text, took:took};
 }
 /* The copy the picker made, counted: its clipboard holds it. */

@@ -2126,8 +2126,8 @@
     "pl": "Zamówienie, brak w paczce"
    },
    "body": {
-    "en": "I'm sorry, {NAME_VOCATIVE}. Could you look through the paper in the box once more? We wrap every piece generously, and a small cup can hide in a sheet of it. If it isn't there, tell me, and the missing piece leaves the studio tomorrow with nothing to pay.",
-    "pl": "Przepraszam za kłopot, {NAME_VOCATIVE}. Czy można jeszcze raz przejrzeć papier w kartonie? Każdą rzecz owijamy hojnie i mała filiżanka potrafi się w nim schować. Gdyby brakującej rzeczy tam nie było, wystarczy dać znać, a wyjedzie z pracowni jutro, bez żadnych opłat."
+    "en": "I'm sorry, {NAME_VOCATIVE}. Could you look through the paper in the box once more? We wrap every piece generously, and a small cup can hide in a sheet of it. If it isn't there, tell me, and the missing piece leaves the studio within two working days, with nothing to pay.",
+    "pl": "Przepraszam za kłopot, {NAME_VOCATIVE}. Czy można jeszcze raz przejrzeć papier w kartonie? Każdą rzecz owijamy hojnie i mała filiżanka potrafi się w nim schować. Gdyby brakującej rzeczy tam nie było, wystarczy dać znać, a wyjedzie z pracowni w ciągu dwóch dni roboczych, bez żadnych opłat."
    },
    "k": "brak missing brakuje papier paper karton box niekompletne incomplete",
    "bodyShape": "plain",
@@ -2144,8 +2144,8 @@
     "pl": "Zamówienie, pomyłka w paczce"
    },
    "body": {
-    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry: that was our mistake at the packing table. The right piece leaves the studio tomorrow, and the courier will collect the stray one from your door on a working day you choose, bringing the label along. There's nothing to pay either way. Which day suits you best?\n\nKind regards,\n{AGENT}",
-    "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to nasza pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni jutro, a zabłąkaną kurier odbierze spod drzwi w wybrany dzień roboczy i przywiezie etykietę ze sobą. Za nic nie trzeba płacić. Który dzień będzie najwygodniejszy?\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry: that was our mistake at the packing table. The right piece leaves the studio within two working days, and the courier will collect the stray one from your door on a working day you choose, bringing the label along. There's nothing to pay either way. Which day suits you best?\n\nKind regards,\n{AGENT}",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to nasza pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych, a zabłąkaną kurier odbierze spod drzwi w wybrany dzień roboczy i przywiezie etykietę ze sobą. Za nic nie trzeba płacić. Który dzień będzie najwygodniejszy?\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "pomyłka mistake zły wrong inny different wymiana swap kurier courier",
    "bodyShape": "plain",
@@ -2162,8 +2162,8 @@
     "pl": "Zamówienie, opóźniona wysyłka"
    },
    "body": {
-    "en": "I'm sorry, {NAME_VOCATIVE}. Your order should have left us by now, and the delay is ours, not the courier's. It leaves the studio tomorrow, and I'll send you the tracking link myself as soon as it's on its way.",
-    "pl": "Przepraszam, {NAME_VOCATIVE}. Zamówienie powinno już być w drodze i to opóźnienie jest po naszej stronie, nie po stronie kuriera. Wyjedzie z pracowni jutro, a link do śledzenia prześlę osobiście, gdy tylko paczka ruszy."
+    "en": "I'm sorry, {NAME_VOCATIVE}. Your order should have left us by now, and the delay is ours, not the courier's. It leaves the studio within two working days, and I'll send you the tracking link myself as soon as it's on its way.",
+    "pl": "Przepraszam, {NAME_VOCATIVE}. Zamówienie powinno już być w drodze i to opóźnienie jest po naszej stronie, nie po stronie kuriera. Wyjedzie z pracowni w ciągu dwóch dni roboczych, a link do śledzenia prześlę osobiście, gdy tylko paczka ruszy."
    },
    "k": "opóźnienie delay późno late wysyłka dispatch przepraszam sorry",
    "bodyShape": "plain"
@@ -2848,8 +2848,8 @@
     "pl": "Uszkodzona przesyłka, nowa sztuka w drodze"
    },
    "body": {
-    "en": "Thank you for the photos, {NAME_VOCATIVE}. A replacement leaves the studio tomorrow, packed twice as carefully, and there's nothing to pay and nothing to send back. The tracking link will reach you by email as soon as it's on its way.\n\nKind regards,\n{AGENT}",
-    "pl": "Dziękuję za zdjęcia, {NAME_VOCATIVE}. Nowy egzemplarz wyjedzie z pracowni jutro, zapakowany jeszcze staranniej. Nie trzeba za nic dopłacać ani niczego odsyłać. Link do śledzenia przesyłki przyjdzie mailem, gdy tylko paczka ruszy.\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "Thank you for the photos, {NAME_VOCATIVE}. A replacement leaves the studio within two working days, packed twice as carefully, and there's nothing to pay and nothing to send back. The tracking link will reach you by email as soon as it's on its way.\n\nKind regards,\n{AGENT}",
+    "pl": "Dziękuję za zdjęcia, {NAME_VOCATIVE}. Nowy egzemplarz wyjedzie z pracowni w ciągu dwóch dni roboczych, zapakowany jeszcze staranniej. Nie trzeba za nic dopłacać ani niczego odsyłać. Link do śledzenia przesyłki przyjdzie mailem, gdy tylko paczka ruszy.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "nowa new wymiana replacement wysyłka dispatch śledzenie tracking",
    "bodyShape": "plain",
@@ -2923,8 +2923,8 @@
     "pl": "Szkoda w drodze, jedna sztuka z kompletu"
    },
    "body": {
-    "en": "I'm sorry one of the set didn't survive the journey, {NAME_VOCATIVE}. Every firing runs a little differently, so we'll choose the replacement by hand, holding it up beside your photo of the others, to find the one that sits most happily with them. It leaves the studio tomorrow.",
-    "pl": "Przykro mi, że jedna sztuka z kompletu nie przetrwała drogi, {NAME_VOCATIVE}. Każdy wypał wychodzi trochę inaczej, więc nową wybierzemy ręcznie, porównując ją ze zdjęciem pozostałych, tak żeby jak najlepiej do nich pasowała. Wyjedzie z pracowni jutro."
+    "en": "I'm sorry one of the set didn't survive the journey, {NAME_VOCATIVE}. Every firing runs a little differently, so we'll choose the replacement by hand, holding it up beside your photo of the others, to find the one that sits most happily with them. It leaves the studio within two working days.",
+    "pl": "Przykro mi, że jedna sztuka z kompletu nie przetrwała drogi, {NAME_VOCATIVE}. Każdy wypał wychodzi trochę inaczej, więc nową wybierzemy ręcznie, porównując ją ze zdjęciem pozostałych, tak żeby jak najlepiej do nich pasowała. Wyjedzie z pracowni w ciągu dwóch dni roboczych."
    },
    "k": "komplet set jedna one pasująca matching wypał firing szkliwo glaze",
    "bodyShape": "plain"
@@ -2999,8 +2999,8 @@
     "pl": "Szkoda w drodze, odpadło ucho"
    },
    "body": {
-    "en": "I'm sorry, {NAME_VOCATIVE}: a mug without its handle is a sad sight. If it arrived like that, two photos, of the mug and of the box, are all we need, and a new one leaves the studio tomorrow with nothing to send back. If it came off later, in use, tell me what happened and we'll look at it as a fault.",
-    "pl": "Przykro mi, {NAME_VOCATIVE}: kubek bez ucha to smutny widok. Jeśli przyszedł w takim stanie, wystarczą dwa zdjęcia, kubka i kartonu, a nowy wyjedzie z pracowni jutro, bez odsyłania czegokolwiek. Jeśli ucho odpadło później, w trakcie używania, wystarczy opisać, co się stało, a zajmiemy się tym jak reklamacją."
+    "en": "I'm sorry, {NAME_VOCATIVE}: a mug without its handle is a sad sight. If it arrived like that, two photos, of the mug and of the box, are all we need, and a new one leaves the studio within two working days with nothing to send back. If it came off later, in use, tell me what happened and we'll look at it as a fault.",
+    "pl": "Przykro mi, {NAME_VOCATIVE}: kubek bez ucha to smutny widok. Jeśli przyszedł w takim stanie, wystarczą dwa zdjęcia, kubka i kartonu, a nowy wyjedzie z pracowni w ciągu dwóch dni roboczych, bez odsyłania czegokolwiek. Jeśli ucho odpadło później, w trakcie używania, wystarczy opisać, co się stało, a zajmiemy się tym jak reklamacją."
    },
    "note": {
     "en": "If it came off in use rather than on the way, the complaint replies on the faults shelf take over.",

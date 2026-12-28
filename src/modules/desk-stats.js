@@ -109,6 +109,7 @@ function statsIdAt(pack, id){
   return at;
 }
 function bumpUse(pack, id, at){
+  missed=null;   // a reply copied: the search in the box found something after all
   if(!id) return;
   if(!pack.useCounts||typeof pack.useCounts!=="object") pack.useCounts={};
   pack.useCounts[id]=(pack.useCounts[id]|0)+1;
@@ -134,6 +135,15 @@ function bumpIntent(pack, id, at){
   const b=statsDay(pack, at), k=statsIdAt(pack, String(id));
   b.i[k]=(b.i[k]|0)+1;
 }
+/* A SEARCH THAT FOUND NOTHING IS COUNTED ONCE, WHEN IT ENDS: each settle only notes it, and a copy takes the note back. */
+let missed=null;   // {tab}: the chat whose search in the box has found nothing so far
+function searchSettled(tab, found){ missed=found ? null : {tab}; }
+function searchEnded(pack){
+  if(!missed) return false;
+  missed=null; bumpMiss(pack);
+  return true;
+}
+function searchLeft(pack, tab){ return !!missed && missed.tab!==tab && searchEnded(pack); }
 function bumpMiss(pack, at){
   pack.searchMisses=(pack.searchMisses|0)+1;
   const b=statsDay(pack, at);
@@ -380,6 +390,9 @@ export {
   statsLift,
   statsRecentUse,
   statsForgetCards,
+  searchSettled,
+  searchEnded,
+  searchLeft,
   statsOlderTouched,
   statsYmd
 };

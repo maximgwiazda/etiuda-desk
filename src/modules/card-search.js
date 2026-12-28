@@ -1,7 +1,7 @@
 import { cardFieldKey, cardFieldKeys, searchLangs, CARD_SHARED_FIELDS } from "./card-fields.js";
 import { CATS } from "./content-model.js";
 import { fill, expandSearchPlaceholders } from "./intent-text.js";
-import { foldDiacritics, splitWords, wordMatchesTerm } from "./words.js";
+import { foldDiacritics, splitWords, withJoined, wordMatchesTerm, caseEndingMatch } from "./words.js";
 import { hooks } from "./hooks.js";
 
 /* Search fields: title, keys, meta (the category label), body (every declared language's text, raw +
@@ -14,8 +14,9 @@ const SEARCH_FIELDS=["title","keys","meta","body"];
 function normHay(parts){
   // Folded here as well as in splitWords, because the substring paths test against the raw
   // field / hay text and would otherwise be matching a different alphabet from the words.
-  return foldDiacritics(parts.map(x=>String(x==null?"":x)).join(" ").toLowerCase())
+  const s=foldDiacritics(parts.map(x=>String(x==null?"":x)).join(" ").toLowerCase())
     .replace(/\s+/g," ").trim();
+  return withJoined(s); /* plant:joined-forms */
 }
 /* THE STATIC HALF OF A HAYSTACK, cached on OBJECT IDENTITY - rebuildCards hands out
    fresh card objects on every edit, so a changed card is a different key and no
@@ -123,7 +124,7 @@ function cardMatchesSearch(m, terms){
   if(!hit){
     // Each language appears about three times over in the haystack, so its words are scanned once each.
     const uniq=idx.uniq||(idx.uniq=[...new Set(idx.allWords)]);
-    hit=terms.every(t => hay.indexOf(t)!==-1 || uniq.some(w=>wordMatchesTerm(w,t)));
+    hit=terms.every(t => hay.indexOf(t)!==-1 || uniq.some(w=>wordMatchesTerm(w,t) || caseEndingMatch(w,t))); /* plant:case-ending */
   }
   idx.mTerms=terms.slice(); idx.match=hit;
   return hit;

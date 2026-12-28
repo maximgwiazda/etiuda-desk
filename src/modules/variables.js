@@ -86,13 +86,15 @@ function varDayPart(min,vars){
    settle reads nonbinary, which the agent corrects with the glyph beside the name. */
 const VAR_NAMES_M="kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia "
   +"mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce "
-  +"wayne kyle dave jake luke philippe";
+  +"wayne kyle dave jake luke philippe mykola mykyta illia";
 const VAR_NAMES_F="noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes "
   +"karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally "
   +"molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole "
   +"michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie "
   +"josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie "
-  +"valerie denise diane elaine doris iris gladys";
+  +"valerie denise diane elaine doris iris gladys tiffany brittany stacy tracy kimberly beverly dorothy "
+  +"shirley audrey hailey lindsay courtney penny jenny abby becky vicky cindy rosemary amelie marjorie "
+  +"jacqueline katherine leni mimi suzi keiko inés ines nel coco";
 const VAR_NAMES_N="kim alex aleks sasha sasza andrea nicola jean robin sam chris charlie "
   +"jordan taylor morgan ariel dominique claude camille maxime luca nikita dana eden noa kai yuki "
   +"michele leslie";
@@ -127,6 +129,9 @@ function condHolds(c,F){
   if(!kind || VAR_OPS[kind].indexOf(op)<0) return false;
   const list=Array.isArray(val)?val:[val];
   const among=(have,want)=>want.some(x=>varFold(x)===have);
+  // A comparison left blank is unfinished, so it holds for nobody, "is not" included.
+  const named=list.filter(x=>varText(x).trim()!=="");
+  if((op==="is" || op==="isnot" || op==="oneof") && !named.length) return false; /* plant:blank-never */
   switch(kind){
     case "time":{
       const at=varMinutes(val);
@@ -158,14 +163,26 @@ function condHolds(c,F){
       if(op==="set") return have!=="";
       if(op==="unset") return have==="";
       if(op==="isnot") return !among(have,[val]);
-      return among(have, op==="oneof" ? list : [val]);
+      return among(have, op==="oneof" ? named : [val]);
     }
   }
+}
+/* An "after" and a "before" of one clock fact, joined by and with the before the earlier, are one span past midnight or the year's
+   end: the two of them, or null. */
+function varSpan(cs,fact){
+  const two=cs.filter(c=>c && c.fact===fact && (c.op==="after" || c.op==="before"));
+  const a=two.find(c=>c.op==="after"), b=two.find(c=>c.op==="before");
+  if(two.length!==2 || !a || !b) return null;
+  const at=c=>fact==="time" ? varMinutes(c.value) : /^\d{2}-\d{2}$/.test(varText(c.value).trim()) ? varText(c.value).trim() : NaN;
+  return at(b)<at(a) ? two : null;
 }
 function ruleHolds(r,F){
   const cs=(r&&Array.isArray(r.when)) ? r.when : [];
   if(!cs.length) return true;
-  return r.join==="or" ? cs.some(c=>condHolds(c,F)) : cs.every(c=>condHolds(c,F));
+  if(r.join==="or") return cs.some(c=>condHolds(c,F));
+  let spans=[];
+  spans=["time","date"].map(f=>varSpan(cs,f)).filter(Boolean); /* plant:span-wraps */
+  return cs.every(c=>spans.some(s=>s.indexOf(c)>-1) || condHolds(c,F)) && spans.every(s=>s.some(c=>condHolds(c,F)));
 }
 /* The index of the rule that writes, or -1 where none holds (a definition without its Otherwise). */
 function varRuleAt(def,F){
@@ -340,8 +357,8 @@ const VAR_TOKEN_RE=/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g;
 export {
   VAR_NAME_RE, VAR_FACTS, VAR_FACT_GROUPS, VAR_OPS, VAR_DAYPARTS, VAR_GENDERS, VAR_WORD_FACT,
   VAR_GREETINGS, VAR_HOURS, VAR_BUILTIN_NAMES, VAR_BUILTIN_EDITABLE, VAR_INLINE_ONLY,
-  VAR_ADDRESS_PL, VAR_ADDRESS_EN, VAR_TOKEN_RE, VAR_WORD_RE,
+  VAR_ADDRESS_PL, VAR_ADDRESS_EN, VAR_TITLES, VAR_TOKEN_RE, VAR_WORD_RE,
   varMinutes, varClock, setCatalogVariables, catalogVariables, catalogVariable, varHours, varDayPart,
-  nameGender, condHolds, ruleHolds, varRuleAt, varWordsOf, varFillWords, varPutName, varResolve, varInlinePick,
+  varFirstKey, nameGender, condHolds, ruleHolds, varRuleAt, varWordsOf, varFillWords, varPutName, varResolve, varInlinePick,
   varBuiltin, varAddressRules, varAddressOf
 };

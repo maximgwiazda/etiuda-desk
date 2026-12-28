@@ -4,7 +4,7 @@ import { pack, savePack, packSnapshot, packUndoFor, ePackEpoch, retiredCards } f
 import { drawIntentRail } from "./rail-list.js";
 import { toast, offerUndo } from "./ui-lang.js";
 import { getActiveTabId, drawPills, saveTabSession, tabs } from "./tabs.js";
-import { intentIdAt, intentIdxFromId, intentIsCustom, intentOrder, isIntentHiddenIdx, saveIntentOrder, setIntentOrder } from "./intent-id.js";
+import { intentIdxFromId, intentIsCustom, intentOrder, saveIntentOrder, setIntentOrder } from "./intent-id.js";
 import { recountMacros } from "./card-counts.js";
 import { statsForgetCards } from "./desk-stats.js";
 import { rebuildCards, refreshAfterIntents, rebuildIntents } from "./rebuild.js";
@@ -54,7 +54,8 @@ function toggleFavourite(id){
  *  Hidden intents stay in this order (greyed in Manage) - filtered out only when drawing the rail/combo. */
 /* Normaliser only: every live intent exactly once, invalid entries dropped, order
    otherwise untouched. Favourites are a DISPLAY band (intentRows) - intentOrder is purely
-   the user's drag order, so unstarring is a true undo with nothing to remember. */
+   the user's drag order, so unstarring is a true undo with nothing to remember. A redraw runs it, so it
+   stores nothing: the act that moved the order does (saveIntentOrder). */
 function syncIntentOrder(){
   if(!Array.isArray(intentOrder)) setIntentOrder([]);
   const seen={}, out=[];
@@ -66,7 +67,6 @@ function syncIntentOrder(){
   intentOrder.forEach(place);
   for(let i=0;i<intentCount();i++) place(i);
   setIntentOrder(out);
-  saveIntentOrder();
 }
 /* Removal is the third state, below hidden: gone from the interface and from an export. A built-in
    is listed in the pack, so its Undo brings it back, and Clear local changes with every other edit;
@@ -209,17 +209,12 @@ function toggleIntentFavourite(id){
     // starring lifts a hide, so the two states can never both be true
     pack.intentHidden=(pack.intentHidden||[]).filter(x=>x!==id);
   }
-  // Drop ids that no longer exist
-  const alive=new Set();
-  for(let j=0;j<intentCount();j++){
-    if(!isIntentHiddenIdx(j)) alive.add(intentIdAt(j));
-  }
-  pack.intentFavourites=pack.intentFavourites.filter(x=>alive.has(x));
   savePack();
   drawIntentRail();
 }
 function syncFavouritesMeta(){
-  /* Departed ids take their stars and their tallies - but ONLY while a CATALOG is loaded.
+  /* A star stays: another computer may hold a revision with its reply, so only a revision arriving drops it (catalog-scope.js).
+     Departed ids take their tallies - but ONLY while a CATALOG is loaded.
      Pruning without one treats every card as deleted, so a single boot after an eject, a
      missing sibling or a failed import silently erases the lot. Custom cards do not count as
      a catalog: after an eject they are all that is left, and pruning against just them drops
@@ -228,7 +223,6 @@ function syncFavouritesMeta(){
   // A retired card is asleep, not departed: its star and tallies wait for it.
   retiredCards().forEach(m=>alive.add(m.id));
   const hasCatalog=(cards||[]).some(m=>m&&!m._custom);
-  if(hasCatalog) pack.favourites=(pack.favourites||[]).filter(id=>alive.has(id));
   if(hasCatalog) ["useCounts","useAt"].forEach(n=>{
     const o=pack[n];
     if(o && typeof o==="object") Object.keys(o).forEach(id=>{ if(!alive.has(id)) delete o[id]; });

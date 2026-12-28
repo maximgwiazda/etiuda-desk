@@ -172,9 +172,9 @@ function searchCacheKey(catalogHash, pin, style) {
   return crypto.createHash("sha256").update(String(catalogHash) + "\n" + pinText(pin) + "\n" + String(style == null ? SEARCH_STYLE : style)).digest("hex");
 }
 
-/* Every id by its best passage, highest first, equal scores by id. No rounding and no cut: the page keeps the
-   word matches and appends the rest of this order. `table` is [[id, unit vector]]. */
-function orderSurfaces(vec, table) {
+/* [id, score] of every id by its best passage, highest first, equal scores by id. No rounding. `table` is
+   [[id, unit vector]]. */
+function surfaceScores(vec, table) {
   const best = new Map();
   for (const row of Array.isArray(table) ? table : []) {
     if (!row) continue;
@@ -185,7 +185,17 @@ function orderSurfaces(vec, table) {
     const prev = best.get(id);
     if (prev === undefined || c > prev) best.set(id, c);
   }
-  return [...best.entries()].sort((a, b) => (b[1] - a[1]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(e => e[0]);
+  return [...best.entries()].sort((a, b) => (b[1] - a[1]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+
+/* The scenarios' order, with no cut: every one of them stays listed. */
+function orderSurfaces(vec, table) { return surfaceScores(vec, table).map(e => e[0]); }
+
+/* The replies listed by meaning are the nearest only: this many at the most, and none further than this under the best. */
+const SEARCH_NEAR_MOST = 12, SEARCH_NEAR_FALL = 0.07;
+function nearSurfaces(vec, table) {
+  const all = surfaceScores(vec, table);
+  return all.filter(e => e[1] >= all[0][1] - SEARCH_NEAR_FALL).slice(0, SEARCH_NEAR_MOST).map(e => e[0]); /* plant:search-near */
 }
 
 const SEARCH_CACHE_MAGIC = Buffer.from("ETSC");
@@ -290,5 +300,5 @@ function cacheKeep(entries, keep) {
 module.exports = {
   EMBED_PROMPT, EMBED_MAX_TOKENS, EMBED_LIMIT, MODEL_PIN, MODEL_FACTS, pinRead, pinProblem, pinPresent, passageRows, passagesKey, unit, nearest,
   SEARCH_QUERY_PROMPT, SEARCH_STYLE, SEARCH_MIN_ALNUM, SEARCH_CACHE_KEEP, searchAlnumLen, catalogHashOf, searchCacheKey,
-  orderSurfaces, packSearchCache, unpackSearchCache, searchCacheFits, searchVectorFits, SEARCH_DIM, cacheKeep
+  orderSurfaces, nearSurfaces, packSearchCache, unpackSearchCache, searchCacheFits, searchVectorFits, SEARCH_DIM, cacheKeep
 };

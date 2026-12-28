@@ -8,7 +8,7 @@ import { cardFieldKey, cardStorageKeys, searchLangs } from "./card-fields.js";
 import { expandSearchPlaceholders, intentFieldAt } from "./intent-text.js";
 import { cardSearchIndex } from "./card-search.js";
 import { cardSearchTerms } from "./spell.js";
-import { splitWords, wordMatchesTerm } from "./words.js";
+import { splitWords, withJoined, wordMatchesTerm } from "./words.js";
 import { CONTENT_LANGS, intentCount } from "./content-model.js";
 import { intentIdAt } from "./intent-id.js";
 import { intentEl } from "./dom.js";
@@ -306,7 +306,7 @@ function mixIntentRows(rows) {
   const tail = [];
   for (let i = hits.length; i < restIds.length; i++) {
     const row = byId.get(restIds[i]);
-    if (!row || seen.has(row.id)) continue;
+    if (!row || seen.has(row.id) || row.hidden) continue; /* plant:meant-hidden */
     seen.add(row.id);
     tail.push(row);
   }
@@ -431,7 +431,7 @@ function looseCandidates(q) {
   const count = intentCount();
   for (let i = 0; i < count; i++) {
     const words = [];
-    for (const lang of CONTENT_LANGS) for (const f of ["topic", "clause"]) words.push(...splitWords(intentFieldAt(i, f, lang)));
+    for (const lang of CONTENT_LANGS) for (const f of ["topic", "clause"]) words.push(...splitWords(withJoined(String(intentFieldAt(i, f, lang) || ""))));
     const n = reach(words);
     if (n) intents.push({ id: String(intentIdAt(i)), n, i });
   }

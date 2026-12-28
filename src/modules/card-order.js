@@ -38,12 +38,11 @@ let eOrderVer=0;           // moves with every drop, so a memo over the order ca
 function cardOrderTouched(){ eOrderPos=null; eOrderVer++; }
 function ensureCardOrder(){
   if(!Array.isArray(pack.cardOrder)){ pack.cardOrder=[]; cardOrderTouched(); }
-  // Only a rebuilt `cards` can change which ids are alive; hiding and starring mutate in place.
+  // Only a rebuilt `cards` can bring an id not yet listed; hiding and starring mutate in place.
   if(eOrderCards===cards && eOrderPos && eOrderPos.size===pack.cardOrder.length) return;
-  const alive=new Set((cards||[]).map(m=>m&&m.id).filter(Boolean));
-  retiredCards().forEach(m=>alive.add(m.id));   // asleep, so its place waits for it
+  // An id not here keeps its place: it is asleep, or another computer's from a later revision. A revision arriving drops it.
   const listed=new Set(pack.cardOrder);
-  const kept=pack.cardOrder.filter(id=>alive.has(id));
+  const kept=pack.cardOrder.slice(); /* plant:order-keeps-card */
   let changed=kept.length!==pack.cardOrder.length;
   (cards||[]).forEach(m=>{
     if(m&&m.id&&!listed.has(m.id)){ kept.push(m.id); listed.add(m.id); changed=true; }

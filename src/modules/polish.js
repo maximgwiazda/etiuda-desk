@@ -33,6 +33,7 @@ function zForm(phrase){
    Check the rules before adding. */
 const PL_NAME_FORMS = [
 // -nia is ambiguous (Ania -> Aniu, Melania -> Melanio), and -la carries no marker of a diminutive.
+"Becia:Beciu:Beci Agacia:Agaciu:Agaci",
 "Ania:Aniu:Ani Hania:Haniu:Hani Renia:Reniu:Reni Sonia:Soniu:Soni Tania:Taniu:Tani",
 "Mania:Maniu:Mani Frania:Franiu:Frani Bronia:Broniu:Broni Genia:Geniu:Geni Dunia:Duniu:Duni Monia:Moniu:Moni Zenia:Zeniu:Zeni",
 "Ola:Olu:Oli Ula:Ulu:Uli Ela:Elu:Eli Ala:Alu:Ali Jola:Jolu:Joli Pola:Polu:Poli Nela:Nelu:Neli",
@@ -56,6 +57,10 @@ const PL_NAME_FORMS = [
 "Henio:Heniu:Henia Józio:Józiu:Józia Kazio:Kaziu:Kazia Stasio:Stasiu:Stasia Zbysio:Zbysiu:Zbysia Rysio:Rysiu:Rysia",
 "Zdzisio:Zdzisiu:Zdzisia Edzio:Edziu:Edzia Franio:Franiu:Frania Władzio:Władziu:Władzia Tadzio:Tadziu:Tadzia",
 "Grzesio:Grzesiu:Grzesia Jasio:Jasiu:Jasia Lesio:Lesiu:Lesia Gucio:Guciu:Gucia",
+// -cia after a consonant in a full name, -ek names that keep their e, and -ca names whose c is said as k.
+"Marcia:Marcio:Marcii Vivek:Viveku:Viveka Abhishek:Abhisheku:Abhisheka Derek:Dereku:Dereka Tarek:Tareku:Tareka Malek:Maleku:Maleka",
+"Jessica:Jessico:Jessiki Monica:Monico:Moniki Veronica:Veronico:Veroniki Bianca:Bianco:Bianki Erica:Erico:Eriki",
+"Angelica:Angelico:Angeliki Francesca:Francesco:Franceski Rebecca:Rebecco:Rebekki",
 // Women's names ending in a consonant, and Coco: not declined, whatever the gender the desk holds.
 "Abigail:Abigail:Abigail Ingrid:Ingrid:Ingrid Carmen:Carmen:Carmen Miriam:Miriam:Miriam Ruth:Ruth:Ruth Rut:Rut:Rut",
 "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
@@ -85,6 +90,8 @@ const PL_WOMEN_FORMS = [
 "Jasmin:Jasmin:Jasmin Nour:Nour:Nour Nur:Nur:Nur Mariam:Mariam:Mariam Meryem:Meryem:Meryem Hannah:Hannah:Hannah",
 "Sarah:Sarah:Sarah Leah:Leah:Leah Deborah:Deborah:Deborah Elif:Elif:Elif Zeynep:Zeynep:Zeynep Aylin:Aylin:Aylin",
 "Gül:Gül:Gül Ayşegül:Ayşegül:Ayşegül Aysegul:Aysegul:Aysegul Dilek:Dilek:Dilek Pilar:Pilar:Pilar",
+"Jennifer:Jennifer:Jennifer Susan:Susan:Susan Heather:Heather:Heather Amber:Amber:Amber Vivian:Vivian:Vivian Joan:Joan:Joan Marion:Marion:Marion Lillian:Lillian:Lillian Meghan:Meghan:Meghan Kristen:Kristen:Kristen Kirstin:Kirstin:Kirstin Erin:Erin:Erin Robyn:Robyn:Robyn Carolyn:Carolyn:Carolyn Marilyn:Marilyn:Marilyn Rosalind:Rosalind:Rosalind",
+"Meg:Meg:Meg Liz:Liz:Liz Jen:Jen:Jen Kathrin:Kathrin:Kathrin Birgit:Birgit:Birgit Katrin:Katrin:Katrin Maren:Maren:Maren Imogen:Imogen:Imogen Elisabeth:Elisabeth:Elisabeth Jill:Jill:Jill Gail:Gail:Gail Pam:Pam:Pam Cheryl:Cheryl:Cheryl",
 "Belén:Belén:Belén Belen:Belen:Belen Raquel:Raquel:Raquel Maribel:Maribel:Maribel"
 ].join(" ");
 /* An entry without both forms is skipped here and refused by the harness. */
@@ -95,6 +102,13 @@ function plNameTable(forms){
 }
 const PL_NAMES=plNameTable(PL_NAME_FORMS);
 const PL_WOMEN=plNameTable(PL_WOMEN_FORMS);
+/* What the women's names tell the glyph: female, open where men carry the name too, "" for a name the table has not. */
+const PL_WOMEN_OPEN=new Set("carol joan nour nur".split(" "));
+function plWomanGender(first){
+  const k=String(first||"").toLowerCase();
+  if(!Object.prototype.hasOwnProperty.call(PL_WOMEN,k)) return "";
+  return PL_WOMEN_OPEN.has(k) ? "n" : "f"; /* plant:gd-women */
+}
 function plNameHit(n,gender){
   return PL_NAMES[n.toLowerCase()] || (gender!=="m" ? PL_WOMEN[n.toLowerCase()] : undefined); /* plant:pl-women-m */
 }
@@ -173,12 +187,12 @@ function plVocativeRule(n){
      not "Grzesiku". */
   if(/ek$/i.test(n) && n.length>3) return softEkStem(n)+"ku";
 
-  /* -sia/-zia/-cia are diminutive endings and take -u; -cja/-zja are FULL names and want
+  /* -sia, -zia and a -cia after a consonant are diminutive endings and take -u; -cja/-zja are FULL names and want
      -o (Patrycjo, Alicjo) - the i and the j are doing real work. -nia is deliberately
      absent: genuinely ambiguous (Ania -> Aniu, Melania -> Melanio) - those sit in the
      table, and the -o default is the safer error: too formal reads neutral, too familiar
      reads presumptuous. */
-  if(/(sia|zia|cia)$/i.test(n)) return n.slice(0,-1)+"u";
+  if(/(sia|zia|[^aąeęioóuy]cia)$/i.test(n)) return n.slice(0,-1)+"u";
 
   // Any name ending in -a, not only a female one: Kuba is masculine and Kubo is right.
   if(n.length>2 && /a$/i.test(n)) return n.slice(0,-1)+"o";
@@ -229,6 +243,7 @@ function plGenitive(name,gender){
 }
 function plGenitiveRule(n){
   if(/ek$/i.test(n) && n.length>3) return softEkStem(n)+"ka";
+  if(/iia$/i.test(n)) return n.slice(0,-1); /* plant:pl-iia */
 
   const ia=genitiveIa(n);
   if(ia) return ia;
@@ -263,5 +278,6 @@ export {
   zForm,
   plVocative,
   plGenitive,
-  plFirstName
+  plFirstName,
+  plWomanGender
 };

@@ -21,8 +21,9 @@ import { BASE_CATS, BASE_M, pack, whoOptions, flushStats, retiredCards } from ".
 import { catIconKey, catSlot } from "./cat-identity.js";
 import { catPackKey, catCatalogLabel } from "./cat-set.js";
 import { normalizeCardIntents } from "./card-intent.js";
-import { intentIdAt, intentIdxFromId, intentOrder } from "./intent-id.js";
+import { BASE_N, intentIdAt, intentIdxFromId, intentOrder } from "./intent-id.js";
 import { rebuildCards } from "./rebuild.js";
+import { editsOverSent } from "./edit-over.js";
 import { cards } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { flagFileList, flagHolds } from "./card-flag.js";
@@ -183,10 +184,10 @@ function currentCatalog(opts){
      clears that one. A licensed file has none, and none is written. */
   const publishedMark=deskMarkOf(origin);
   if(publishedMark) out.evaluation=publishedMark;
-  /* The file's request ids, re-indexed onto what survived the removals. The array is aligned
-     with the ORIGINAL order, so an intent added at this desk is past its end and has none. */
+  /* The file's request ids, re-indexed onto what survived the removals. A scenario made at this desk leaves under its own
+     id, never one read off its place in the list, which another desk's scenario would share. */
   const wasIds=(origin&&Array.isArray(origin.intentIds))?origin.intentIds:[];
-  const keptIds=keep.map(oldIdx=>(oldIdx<wasIds.length)?String(wasIds[oldIdx]||""):"");
+  const keptIds=keep.map(oldIdx=>String(wasIds[oldIdx]||((pack.intentCustom||[])[oldIdx-BASE_N]||{}).id||"")); /* plant:own-scenario-id */
   if(keptIds.some(x=>x)) out.intentIds=keptIds;
   // The catalog's dates for the shelves and requests that survived, under the ids they arrived with.
   const dates={};
@@ -398,6 +399,14 @@ function followRenamedFile(old,name,at){
 function branchFileId(who,origin){ return who.id+"-"+branchHex(origin); }
 /* Eight hex of the grown-from catalog's id: the end of the desk file's own id and of its file name. */
 function branchHex(origin){ return sha256Hex(new TextEncoder().encode(String(origin.id))).slice(0,8); }
+/* A look the desk guessed for a category, and the built-in Quick facts, are nobody's proposal: the leader's file holds only what the
+   person set or the catalog declares. An export keeps them, being whole by itself. */
+function onlyChosen(c,origin){
+  [["icons","catIcons"],["colors","catColors"]].forEach(([name,own])=>Object.keys(c[name]).forEach(k=>{
+    if((pack[own]||{})[k]==null && (origin[name]||{})[k]==null) delete c[name][k];
+  }));
+  if(pack.facts==null){ if(typeof origin.facts==="string") c.facts=origin.facts; else delete c.facts; }
+}
 /* The desk file's catalog: an export's content with the id this desk and this edition always give
    it, the edition's own pin in `grew` and the desk's public halves in `desk`. The edition number is
    the host's to raise, so it is 1 here. */
@@ -405,11 +414,15 @@ function branchCatalog(who,origin){
   const c=currentCatalog({asIs:true}), name=String(agentName()||"").trim();
   c.id=who.id+"-"+branchHex(origin);
   c.rev=1;
+  onlyChosen(c,origin); /* plant:branch-only-chosen */
   c.version=todayEdition();
   if(!origin.loose) c.grew={id:String(origin.id), rev:+origin.rev||0, sha:String(origin.pin)};
   /* A copy of a copy carries the first catalog of its chain, so the desk judges it by that one with no hop between stored. */
   const og=!origin.loose&&origin.grew&&typeof origin.grew==="object"?origin.grew:null;
   if(og&&(og.root||og.id)) c.grew.root=String(og.root||og.id);
+  /* What the edits were written over, inside `grew`, which every reader takes by the fields it knows. */
+  const over=c.grew ? editsOverSent() : null;
+  if(over) c.grew.over=over; /* plant:over-sent */
   c.desk={id:who.id, key:who.key, box:who.box};
   if(name) c.desk.name=name;
   const flags=flagFileList();

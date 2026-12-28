@@ -46,7 +46,7 @@ function formatPaxName(raw){
     ).join("");
   }).join(" ");
 }
-/* EVERYTHING AFTER THE FIRST NAME, less Jr and its like, an initial and a known second given name. Where this cannot
+/* EVERYTHING AFTER THE FIRST NAME, less a word with no letter, brackets, Jr, a degree and their like, an initial and a known second given name. Where this cannot
    tell, the word is kept: a given name too many still carries the surname, a surname word dropped names somebody else. */
 const SECOND_GIVEN=new Set(("maria marie mary anna ann anne jane elizabeth louise rose grace ewa zofia john paul peter james "
   +"michael lee jan piotr paweł andrzej józef jose josé juan luis jean pierre").split(" "));
@@ -59,8 +59,9 @@ function paxSurname(full){
     return said.slice(at).join(" ");
   }
   if(first.includes(" ") && PAX_PARTICLE.test(first.split(" ")[0])) return first;
-  const words=String(full||"").split(" ").slice(1).map(w=>w.replace(/,+$/,"")).filter(Boolean);
-  while(words.length && /^(jr|sr|jnr|snr|ii|iii|iv)\.?$/i.test(words[words.length-1])) words.pop();
+  /* A group in brackets says something about the person and goes whole. */
+  const words=String(full||"").replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}/g," ").trim().split(/\s+/).slice(1).map(w=>w.replace(/[()\[\]{}]/g,"").replace(/,+$/,"")).filter(w=>/\p{L}/u.test(w)); /* plant:pax-words */
+  while(words.length && /^(jr|sr|jnr|snr|ii|iii|iv|md|phd)\.?$/i.test(words[words.length-1])) words.pop();
   while(words.length>1 && (/^\p{L}\.?$/u.test(words[0]) || SECOND_GIVEN.has(words[0].toLowerCase()))) words.shift();
   return words.join(" ");
 }
@@ -91,10 +92,20 @@ function paxUntitled(name){
   const words=String(name||"").split(" ");
   return words.length>1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name||"");
 }
+/* The titles each of these languages writes, to tell one of another. */
+const PAX_OWN_TITLE={ en:/^(?:mr|mrs|ms|miss|mstr|sir|madam)\.?$/i, de:/^(?:herr|frau|hr)\.?$/i,
+  pl:/^(?:pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i };
+/* One gendered title of another language before one word, written as `titles` has it for `lang`; Dr, Prof. and the rest stand. */
+function paxRetitled(name,lang,titles){
+  const words=String(name||"").split(" "), own=PAX_OWN_TITLE[lang];
+  if(words.length!==2 || !own || !titles || own.test(words[0])) return String(name||"");
+  const g=PAX_FEMALE.test(words[0]) ? "f" : PAX_MALE.test(words[0]) ? "m" : "";
+  return g ? titles[g]+" "+words[1] : String(name||"");
+}
 /* The name without the Pan, Pani, Mr, Ms or "p." it was typed with, and whether it is a name of two, kept as it is. */
 function paxSaidOff(name){
   const words=String(name||"").split(" ");
   return words.length>1 && (words[0]==="p." || PAX_FEMALE.test(words[0]) || PAX_MALE.test(words[0])) ? words.slice(1).join(" ") : String(name||"");
 }
 function paxCouple(name){ return PAX_PAIR.test(String(name||"")); }
-export { formatPaxName, paxCouple, paxFirstName, paxSaidOff, paxSurname, paxTitleGender, paxUntitled };
+export { formatPaxName, paxCouple, paxFirstName, paxRetitled, paxSaidOff, paxSurname, paxTitleGender, paxUntitled };

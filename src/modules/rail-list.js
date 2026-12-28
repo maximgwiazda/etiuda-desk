@@ -1,14 +1,17 @@
 import { isAlwaysCat } from "./cat-roles.js";
-import { intentCount } from "./content-model.js";
+import { intentCount, CONTENT_LANGS } from "./content-model.js";
 import { markCut, scheduleCutScan } from "./cut-text.js";
 import { ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_EDIT, ICON_STAR_ON, ICON_STAR_OFF } from "./icons.js";
-import { intentPickedLine, intentRows, fill } from "./intent-text.js";
+import { intentPickedLine, intentRows, intentRowText, fill, deskContext } from "./intent-text.js";
 import { mgReduceMotion, E_EASE, M_MS } from "./motion.js";
-import { scheduleTabSave, activeHeard } from "./tabs.js";
-import { t, toast, toastUnsaved } from "./ui-lang.js";
-import { foldDiacritics, splitWords, wordMatchesTerm } from "./words.js";
+import { scheduleTabSave, activeHeard, getActiveTabId } from "./tabs.js";
+import { t, toast, toastUnsaved, offerUndo } from "./ui-lang.js";
+import { splitWords, wordMatchesTerm, caseEndingMatch } from "./words.js";
+import { cardSearchTerms } from "./spell.js";
+import { cardMatchesSearch } from "./card-search.js";
+import { cardInActiveCats } from "./card-counts.js";
 import { isIntentFavourite, ePackEpoch, pack, saveStats } from "./pack.js";
-import { bumpMiss } from "./desk-stats.js";
+import { searchSettled, searchEnded, searchLeft } from "./desk-stats.js";
 import { railLocked, applyRailPeek, updateModifierPeek, toggleRailLock } from "./rail-panel.js";
 import { catMarkHtml, catSlot } from "./cat-identity.js";
 import { intentCatSets } from "./cat-relevance.js";
@@ -18,11 +21,12 @@ import { esc } from "./esc.js";
 import { syncIntentClearBtns } from "./intent-clear.js";
 import { $, intentEl, pills } from "./dom.js";
 import { railQuery, markSurface, kbdNav, sayMark } from "./mark.js";
-import { dragState, cats, setRailOrder, setRailMatch, setRailMarkIdx, railMatch, railMarkIdx, railOrder, railSortT, setRailSortT, catsDropArmed, setCatsDropArmed, setCats, railSel, setRailSel, setRailSettled, setSemiKind, setRailMarkUsed, entrySel, putEntrySel, semiKind, intentIdxs, shown } from "./app-state.js";
+import { dragState, cats, setRailOrder, setRailMatch, setRailMarkIdx, railMatch, railMarkIdx, railOrder, railSortT, setRailSortT, catsDropArmed, setCatsDropArmed, setCats, railSel, setRailSel, setRailSettled, setSemiKind, setRailMarkUsed, entrySel, putEntrySel, semiKind, intentIdxs, cards, editionView } from "./app-state.js";
 import { captureSettle, glideSettle } from "./paint.js";
 import { hooks } from "./hooks.js";
 import { catalogVariables } from "./variables.js";
 import { cardFieldKeys } from "./card-fields.js";
+import { cardLang } from "./card-model.js";
 import { mixIntentRows, searchOnSettle } from "./search-meaning.js";
 
 // The rail's rows: the order they sit in, what each one says, how the list is painted and
@@ -128,8 +132,7 @@ function railBand(r){
    vocabulary: the display fields, every language's words among them, plus the rare-keyword
    lane. Every term must land somewhere or the row scores 0. */
 function railScore(r, terms){
-  const hay=foldDiacritics((String(r.t||"")+" "+String(r.clause||"")+" "
-    +String(r.alt||"")+" "+String(r.also||"")+" "+String(r.more||"")).toLowerCase());
+  const hay=intentRowText(r);
   const words=splitWords(hay);
   let s=0;
   for(const t of terms){
@@ -137,7 +140,7 @@ function railScore(r, terms){
     if(words.indexOf(t)>-1) q=3;
     else if(hay.indexOf(t)!==-1) q=2;
     else if(words.some(w=>wordMatchesTerm(w,t))) q=2;
-    else if(r.kw && r.kw.has(t)) q=1;
+    else if((r.kw && r.kw.has(t)) || words.some(w=>caseEndingMatch(w,t))) q=1;
     if(!q) return 0;
     s+=q;
   }
@@ -149,7 +152,7 @@ function displayIntentRows(){
   /* Match tier BEFORE band: a selected category must not push matches under its bracketed
      rows. Bands still pin picked and sink hidden, brackets still group - inside a tier.
      With no query the tier collapses and this is exactly the old order. */
-  const terms=railQuery()?splitWords(railQuery()):[];
+  const terms=railQuery()?cardSearchTerms().flatMap(splitWords):[]; /* plant:rail-corrected */
   const scored=rows
     // picked and favourite rows take no colour-group key: their bands are their whole story
     .map((r,i)=>({r, i, b:railBand(r), g:(r.picked||r.fav)?"":(railRelGroup[r.idx]||""),
@@ -181,6 +184,24 @@ function railScheduleSort(){
   clearTimeout(railSortT);
   setRailSortT(setTimeout(railSettle, RAIL_SORT_MS));
 }
+/* A category or the revision pill stays while it has a match; with none, and matches elsewhere, it gives way. */
+function filterMissesSearch(){
+  if(!cats.length && !editionView) return false;
+  const terms=cardSearchTerms();
+  if(!terms.length) return false;
+  const found=(cards||[]).filter(m=>m && !m._hidden && cardMatchesSearch(m,terms));
+  return found.length>0 && !found.some(m=>cardInActiveCats(m,terms));
+}
+/* The search in the box is over: emptied or typed over. */
+function endSearch(){ if(searchEnded(pack)) saveStats(); }
+/* A settle with words notes whether any reply or scenario holds them; the count waits for the search's end. */
+function noteSettledSearch(){
+  if(!String(intentEl.value||"").trim()){ endSearch(); return; }
+  const terms=cardSearchTerms(), words=terms.flatMap(splitWords);
+  const found=(cards||[]).some(m=>m && !m._hidden && cardMatchesSearch(m,terms))
+    || intentRows(false).some(r=>railScore(r,words)>0);
+  searchSettled(getActiveTabId(), found); /* plant:miss-once */
+}
 function railSettle(){
   clearTimeout(railSortT); setRailSortT(0);
   if(typeof dragState!=="undefined" && dragState) return;   // never mid-drag, as with pills
@@ -189,7 +210,7 @@ function railSettle(){
   /* The armed filter drops here, so the bar, the numbers and the cards state one thing at one
      moment. Nothing to drop if the box ended up empty again: a letter typed and erased is not
      a query, and the category it was armed against never asked to go. */
-  if(catsDropArmed){
+  if(catsDropArmed || filterMissesSearch()){ /* plant:drop-empty */
     setCatsDropArmed(false);
     if(String(intentEl.value||"").trim()){
       setCats([]);
@@ -207,10 +228,7 @@ function railSettle(){
      own count sync would otherwise re-arm the pill timer 400ms past this settle. */
   hooks.render();
   glideSettle(cardsBefore);
-  if(String(intentEl.value||"").trim() && !(shown&&shown.length)){
-    bumpMiss(pack);
-    saveStats();
-  }
+  noteSettledSearch();
   hooks.flushPillState();
   const markedIdx=(railSel>=0 && railSel<railOrder.length)?railOrder[railSel]:-1;
   /* A query's answer starts at the top - the matches rise there - so the list goes there before
@@ -361,13 +379,36 @@ function catalogCanary(){
     return n ? "{"+n+"}{"+n+":"+Array.from({length:k},(_,i)=>i).join("|")+"}" : "";
   }).join("");
 }
+/* What the catalog's variables write at this moment, in every language: a rule by the hour or the day moves it with nothing else changed. */
+function clockWords(){
+  const c=catalogCanary();
+  return c ? CONTENT_LANGS.map(l=>{ try{ return fill(c,{},0,l); }catch(e){ return ""; } }).join("\n") : "";
+}
+/* The test text is filled once for each language in a turn and reused, since a reply changes the answer only through its language.
+   The desk's own inputs are in the key; the clock and the catalog's variables hold for the turn. */
+let fillKept=null;
+function canaryFilled(m){
+  const vars=catalogVariables();
+  if(!fillKept || fillKept.vars!==vars){
+    fillKept={vars:vars, by:new Map()};
+    queueMicrotask(()=>{ fillKept=null; });
+  }
+  const X=deskContext(), key=JSON.stringify([ePackEpoch,cardLang(m,X.langs,X.lang),X.pax,X.role,X.agent,X.gender,X.intentText,intentIdxs]);
+  let v, by=fillKept.by;
+  v=by.get(key); /* plant:fill-once */
+  if(v===undefined) by.set(key, v=fill(TOKEN_CANARY+catalogCanary(),m));
+  return v;
+}
 /* Every declared language's body: a card written only in a third language names its tokens there. */
 function cardFillKey(m){
   const raw=m ? cardFieldKeys("body").map(k=>String(m[k]||"")).join("") : ""; /* plant:rl-every-lang */
   if(!CARD_TOKEN_RE.test(raw)) return "";
-  try{ return fill(TOKEN_CANARY+catalogCanary(),m); }catch(e){ return "?"+ePackEpoch; }
+  try{ return canaryFilled(m); }catch(e){ return "?"+ePackEpoch; }
 }
-function drawIntentRail(){ drawIntentRailCore(); syncRailCount(); railDecorate(false); scheduleCutScan(); }
+function drawIntentRail(){
+  if(searchLeft(pack, getActiveTabId())) saveStats();   // drawn for another chat: its search is over
+  drawIntentRailCore(); syncRailCount(); railDecorate(false); scheduleCutScan();
+}
 /* HOW MANY, AND HOW MANY PUT AWAY - the two questions a list of intents is asked. Counted over
    live intents rather than off pack.intentHidden, which keeps ids of intents that are gone.
    Composed through t() and skipped by the sweep, which cannot rebuild half a string. */
@@ -749,14 +790,17 @@ function wireRailPointer(){
     // double-click the title to restore original intent order (favs still pin on top)
     const railTitle=intentRailEl.querySelector(".rail-head b");
     if(railTitle) railTitle.ondblclick=()=>{
+      const was=intentOrder.slice();
       animateRailReorder(()=>{
         setIntentOrder([]);
         for(let i=0;i<intentCount();i++) intentOrder.push(i);
         setIntentOrderLoaded(true);
         hooks.syncIntentOrder();
+        saveIntentOrder();
       });
       drawIntentRail();
-      toast("Scenario order reset");
+      if(was.join()===intentOrder.join()) toast("Scenario order reset");
+      else offerUndo("Scenario order reset", ()=>animateRailReorder(()=>{ setIntentOrder(was.slice()); hooks.syncIntentOrder(); saveIntentOrder(); }));
     };
   }
   addEventListener("pointermove",e=>{
@@ -840,8 +884,10 @@ export {
   displayIntentRows,
   railScheduleSort,
   railSettle,
+  endSearch,
   railDecorate,
   cardFillKey,
+  clockWords,
   drawIntentRail,
   captureRail,
   flipRail,

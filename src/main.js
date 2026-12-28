@@ -125,6 +125,7 @@ import * as runShortcut from "./modules/run-shortcut.js";
 import * as appState from "./modules/app-state.js";
 import * as host from "./modules/host.js";
 import * as hookSlots from "./modules/hooks.js";
+import * as editOver from "./modules/edit-over.js";
 import * as restart from "./modules/restart.js";
 import * as pick from "./modules/pick.js";
 import * as nextDock from "./modules/next-dock.js";
@@ -239,6 +240,7 @@ function boot(){
     shedWordmarkW: shed.shedWordmarkW,
     cardFillKey: railList.cardFillKey,
     keepPoolAcross: pool.keepPoolAcross,
+    keepEditsOver: editOver.keepEditsOver,
     capturePills: pillsBar.capturePills,
     drawPillsCore: pillsBar.drawPillsCore,
     captureRail: railList.captureRail,

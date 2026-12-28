@@ -36,6 +36,11 @@ function foldAccents(s){
   return String(s||"").toLocaleLowerCase().replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
     .replace(/[łŁ]/g,"l"); /* plant:l-stroke-fold */
 }
+/* A hyphenated word is one word too, "wi-fi" as "wifi"; digits alone are a range and stay as they are. */
+const COMPOUND=/[\p{L}\p{N}]+(?:[-\u2010\u2011][\p{L}\p{N}]+)+/gu;
+function joinHyphens(s){ return s.replace(COMPOUND, w=>/\p{L}/u.test(w) ? w.replace(/[-\u2010\u2011]/g,"") : w); }
+/* The joined reading ahead of the text as written: both are found, and the joined one can still open the field. */
+function withJoined(s){ const j=joinHyphens(s); return j===s ? s : j+" "+s; }
 /** Words of a haystack, for both the combo filters and macro search. */
 function splitWords(s){
   return foldDiacritics(String(s==null?"":s).toLowerCase()).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -58,9 +63,19 @@ function wordMatchesTerm(word, term){
   return sharedPrefixLen(word,term)>=WORD_PREFIX_MIN;
 }
 
+/* A SHORT POLISH WORD WEARS ITS CASE IN ITS LAST LETTERS, so it shares only four with its other cases: the same four
+   and both rests among these endings. Lowest grade, so a word found as typed stands first. */
+const CASE_ENDINGS=new Set(["a","y","i","e","o","u","om","ami","ach","ow","em"]);
+function caseEndingMatch(word, term){
+  return CASE_ENDINGS.has(term.slice(4)) && CASE_ENDINGS.has(word.slice(4)) && word.slice(0,4)===term.slice(0,4);
+}
+
 export {
+  caseEndingMatch,
   foldDiacritics,
   foldAccents,
+  joinHyphens,
+  withJoined,
   splitWords,
   sharedPrefixLen,
   wordMatchesTerm,

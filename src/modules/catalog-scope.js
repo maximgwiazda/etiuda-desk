@@ -1,7 +1,7 @@
-import { intentFieldKey, CONTENT_LANGS } from "./content-model.js";
+import { intentCount, intentFieldKey, CONTENT_LANGS } from "./content-model.js";
 import { resetAppState } from "./app-state.js";
 import { resetIntentIds, intentIdAt } from "./intent-id.js";
-import { keepBasesFrom, pack, resetPack, savePack } from "./pack.js";
+import { BASE_M, keepBasesFrom, pack, resetPack, savePack } from "./pack.js";
 import { dropCardPool } from "./card-pool.js";
 import { forgetRowNaturals } from "./shed.js";
 import { eForgetRecency } from "./recency.js";
@@ -39,21 +39,25 @@ function carryEdition(c){
     clearTimeout(tabSaveTimer);
     saveTabSession();
   }
+  // Read before the carry, which may make a scenario of this desk's the catalog's own.
+  const idAt=[];
+  for(let i=0;i<intentCount();i++) idAt.push(intentIdAt(i));
+  // A mark goes only with a card the catalog being put down held: another may be a later revision's, from another computer.
+  const had=new Set(BASE_M.map(m=>m.id));
   const alive=carryCardLayer(c);
+  const stays=id=>alive.has(id) || !had.has(id); /* plant:unheld-stays */
   pack.baseCards=null;
-  pack.hidden=(pack.hidden||[]).filter(id=>alive.has(id));
-  pack.favourites=(pack.favourites||[]).filter(id=>alive.has(id));
-  pack.cardOrder=(pack.cardOrder||[]).filter(id=>alive.has(id));
+  pack.hidden=(pack.hidden||[]).filter(stays);
+  pack.favourites=(pack.favourites||[]).filter(stays);
+  pack.cardOrder=(pack.cardOrder||[]).filter(stays);
   cardOrderTouched();
   savePack();
   keepBasesFrom((c && c.cards)||[]);
   const mapIntent=oldIdx=>{
-    const id=intentIdAt(oldIdx);
+    const id=idAt[oldIdx];
     if(!id) return -1;
-    if(id.startsWith("t:")){
-      const tag=id.slice(2);
-      return (c && Array.isArray(c.intentIds)) ? c.intentIds.indexOf(tag) : -1;
-    }
+    const at=(c && Array.isArray(c.intentIds)) ? c.intentIds.indexOf(id.replace(/^t:/,"")) : -1;
+    if(at>-1 || id.startsWith("t:")) return at;
     const custom=pack.intentCustom||[];
     const ix=custom.findIndex(x=>x && (x.id===id || ("ui:"+oldIdx)===id));
     if(ix>=0){
