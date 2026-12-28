@@ -125,7 +125,7 @@ function unansweredBoxes(nsisDir) {
 /* 4. Exit codes a deployment tool can act on, listed for IT in README.md (Installing silently): 740, Windows' code for elevation required,
  *    where an all-users run could not get administrator rights (declined, failed, or the elevated copy was not an
  *    administrator); 1618, Windows' code for another installation in progress, where another copy of this installer is
- *    running. The app still open is 1618 too, set by the installer's own customCheckAppRunning. Each row is [template,
+ *    running. The app still open is 31, set by the installer's own customCheckAppRunning. Each row is [template,
  *    the line the lines follow, once in that file, the lines], indented as the line after the anchor. */
 const ELEVATION_CODE = ["${If} $0 <> 0", "  SetErrorLevel 740", "${ElseIf} $1 = 3", "  SetErrorLevel 740",
   "${ElseIf} $1 = 1", "${AndIf} $2 = 0x666666", "  SetErrorLevel 740", "${EndIf}"];
