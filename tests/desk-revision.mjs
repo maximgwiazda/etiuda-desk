@@ -22,7 +22,7 @@
  *   f1  a flagged reply the revision removes is named once in the bubble; one only retired is not said to be removed
  *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
  *   s1  a reply filed in a category this desk does not know reads No category, its stored key kept, and is back in it when it returns
- *   t1 to t8  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
+ *   t1 to t9  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
  *       Edits, stars and the order made over the later revision stand, and a second hand-over of the same content changes nothing.
  * Plants, each in a copy of the built page, turn their own t check red.
  */
@@ -44,7 +44,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 55;
+const EXPECTED = 57;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -445,7 +445,8 @@ const TWO = {
   t5: [orderBehind, "t5 an order of scenarios taken from the other computer is drawn and not written again, either way"],
   t6: [orderBehind, "t6 a scenario moved on the computer behind leaves the one it does not have in its place"],
   t7: [answeredBehind, "t7 Keep mine answered on one computer is not asked on the other once it takes the revision"],
-  t8: [askedBehind, "t8 nor does the other, still behind, ask after the answer or write anything"]
+  t8: [askedBehind, "t8 nor does the other, still behind, ask after the answer or write anything"],
+  t9: [askedBehind, "t9 while behind it offers no text, and leaves the other's question standing"]
 };
 /* Each check's mend taken out of a copy of the built page: [check, the built text, what stands in its place]. */
 const PLANTS = [
@@ -456,7 +457,8 @@ const PLANTS = [
   ["t5", "for (let i = 0; i < intentCount(); i++) place2(i);\n    setIntentOrder(out);", "for (let i = 0; i < intentCount(); i++) place2(i);\n    setIntentOrder(out); saveIntentOrder();"],
   ["t6", "if (intentIdxFromId(id) < 0) out.splice(at, 0, id);", "void 0;"],
   ["t7", "left = left.filter((k) => seen[k] !== teamTextHash(m[k]));", "void 0;"],
-  ["t8", "if (rev != null) next.kept = Math.max(rec.kept == null ? rev : rec.kept, rev);", "void 0;"]
+  ["t8", "if (rev != null) next.kept = Math.max(rec.kept == null ? rev : rec.kept, rev);", "void 0;"],
+  ["t9", "if (theirs === over) return null;", "void 0;"]
 ];
 async function twoRuns() {
   const seen = new Map();

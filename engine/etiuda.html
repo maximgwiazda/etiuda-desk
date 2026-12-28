@@ -22876,8 +22876,11 @@ What is typed here stays in this browser.`;
     const key = cardFieldKey("body", L), rec = (pack.unanswered || {})[m && m.id], o = (pack.overrides || {})[m && m.id];
     if (!key || !rec || !rec.was || !(key in rec.was) || !o || o[key] == null) return null;
     const base = baseCard(m.id);
-    if (!base || String(base[key] == null ? "" : base[key]) === String(o[key])) return null;
-    return { key, was: String(rec.was[key]), now: String(base[key] == null ? "" : base[key]), base, r: rec.r };
+    if (!base) return null;
+    const theirs = String(base[key] == null ? "" : base[key]), over = String(rec.was[key]);
+    if (theirs === String(o[key])) return null;
+    if (theirs === over) return null;
+    return { key, was: over, now: theirs, base, r: rec.r };
   }
   function hasChoice(id) {
     const m = findCard(id);
