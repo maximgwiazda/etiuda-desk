@@ -48760,6 +48760,10 @@ What is typed here stays in this browser.`;
       mgDrag.y = e.clientY;
       mgDrag.moved = false;
       mgDrag.dropCat = null;
+      if (mgDrag.kind === "card") {
+        ensureCardOrder();
+        mgDrag.at = pack.cardOrder.indexOf(mgDrag.key);
+      }
       try {
         e.preventDefault();
       } catch (_) {
@@ -48846,7 +48850,7 @@ What is typed here stays in this browser.`;
   }
   function endMgDrag() {
     if (!mgDrag) return;
-    const { kind: kind2, moved, key, dropCat } = mgDrag;
+    const { kind: kind2, moved, key, dropCat, at } = mgDrag;
     document.documentElement.classList.remove("mgdrag");
     if (mgDrag.el) mgDrag.el.classList.remove("dragging");
     mgClearDropTarget();
@@ -48858,15 +48862,30 @@ What is typed here stays in this browser.`;
       return;
     }
     if (kind2 === "card" && dropCat) {
-      if (mgMoveCardToCategory(key, dropCat)) {
-        savePack();
+      const was = packSnapshot();
+      const redraw = () => {
         rebuildCards();
         recountMacros();
-        mgOpen.add("cat:" + dropCat);
         render();
         drawPills();
         paintLibrary();
-        toast(t("Moved to") + " " + (CATS[dropCat] || dropCat));
+      };
+      if (mgMoveCardToCategory(key, dropCat)) {
+        savePack();
+        mgOpen.add("cat:" + dropCat);
+        redraw();
+        const back = packUndoFor(was);
+        offerUndo(() => t("Moved to") + " " + (CATS[dropCat] || dropCat), () => {
+          back();
+          const i = pack.cardOrder.indexOf(key);
+          if (i > -1 && at > -1) {
+            pack.cardOrder.splice(i, 1);
+            pack.cardOrder.splice(at, 0, key);
+            cardOrderTouched();
+            savePack();
+          }
+          redraw();
+        });
       }
       return;
     }
