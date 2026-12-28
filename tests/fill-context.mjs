@@ -137,7 +137,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 94;
+const EXPECTED = 96;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -267,6 +267,11 @@ eq("fc40", [byTitle("Mr Kowalski", "pl", "m"), byTitle("Mrs Smith", "pl", "f"), 
   say("{NAME_VOCATIVE}|{NAME_GENITIVE}", "pl", { pax: "Mr Kowalski", gender: "m", vars: teamFirst })],
   ["Panie Kowalski", "Pani Smith", "Ms Kowalska", "Mr Kowalski", "Mrs Smith", "Dr Nowak", "Panie Kowalski|Mr Kowalski"],
   "a title typed in the other language takes the reply's in the address, by Etiuda's own and a team's alike; one of the reply's own, one that tells no gender and the genitive stay");
+const bySurname = { list: [{ name: "NAME_VOCATIVE", rules: V.varAddressRules("titleSurname", "titleSurname") }] };
+const addressed = (pax, gender) => say("{NAME_VOCATIVE}", "en", { pax, gender, vars: bySurname });
+eq("fc41", [addressed("Anna \u{1F600}", "f"), addressed("Anna (Kowalska)", "f"), addressed("Anna Nowak 123", "f"), addressed("Marek Nowak, PhD", "m"),
+  addressed("Marek Nowak MD", "m")], ["Anna", "Ms Kowalska", "Ms Nowak", "Mr Nowak", "Mr Nowak"],
+  "an emoji, a number, a bracket and a degree are no surname, and with none left the first name is written");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 /* The words a picked file carries: import refuses each former spelling with what to write instead, in a body, a scenario form
    and a rule's words alike; the same file without it reads, and handed over at boot, as a desk's own, it still opens. */
@@ -648,6 +653,7 @@ const PLANTS = [
   ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return words(\"clause\",l) || words(\"topic\",comment);"],
   ["fc-z", "fc05", "src/modules/intent-text.js", "    if(it && L===\"pl\") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>prep+sp);"],
   ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
+  ["pax-words", "fc41", "src/modules/pax-name.js", "  const words=String(full||\"\").split(\" \").slice(1).filter(Boolean);"],
   ["fc-title-lang", "fc40", "src/modules/intent-text.js", "    const said=paxFirstName(n), first=said;"],
   ["fc-z-again", "fc39", "src/modules/intent-text.js", "    s=s.replace(/\\u0007/g,\"\");"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
