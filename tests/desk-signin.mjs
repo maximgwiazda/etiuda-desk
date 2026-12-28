@@ -7318,8 +7318,9 @@ const outside = outsideNames(MAIN);
    And the start reads the sign-in's file before anything acts on it, waiting while another program holds it (startReads); and a relay
    channel not made, its record held, lets go of the seat's mark as any channel that ends does (relayRun).
    And a quit finishes a sign-out already pressed, which decides nothing (before-quit; tests/desk-store-shell.mjs so2).
-   And while machine policy is not read a team kept goes on only where the desk works (pinGoesOn, pinnedLeadKeys): policy's gate, lifted by it. */
-const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow",
+   And while machine policy is not read a team kept goes on only where the desk works (pinGoesOn, pinnedLeadKeys): policy's gate, lifted by it.
+   And a desk that does not work counts what is typed as kept by the sealed tabs alone (typingOnDisk), since it writes no typing.json. */
+const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow",
   "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState", "signinState",
   "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo",
