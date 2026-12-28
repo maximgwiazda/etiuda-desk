@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 111;
+const EXPECTED = 113;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -195,6 +195,28 @@ try {
   check(V.varResolve(def, f2, "de", "en").text === "within the hour, Anna", "2c a language the rule does not write falls back to the primary's words");
   check(V.varRuleAt({ rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: {} }] }, facts) === -1,
     "2d a definition with no rule that holds writes nothing rather than guessing");
+
+  /* "After X and before Y", Y the earlier, runs past midnight or the year's end. */
+  const span = M => {
+    const two = (fact, a, b, ...more) => ({ when: [{ fact, op: "after", value: a }, { fact, op: "before", value: b }, ...more] });
+    const at = (r, f) => M.ruleHolds(r, f), h = m => ({ minutes: m, weekday: "5" }), d = x => ({ date: x });
+    const night = two("time", "22:00", "06:00"), year = two("date", "12-20", "01-07"), day = two("time", "09:00", "17:00");
+    const friday = two("time", "22:00", "06:00", { fact: "weekday", op: "is", value: "5" });
+    return [at(night, h(1380)), at(night, h(120)), at(night, h(720)), at(year, d("12-28")), at(year, d("01-03")), at(year, d("06-01")),
+      at(day, h(720)), at(day, h(1200)), at(friday, h(120)), at(friday, { minutes: 120, weekday: "6" })].map(Number).join("");
+  };
+  const mends = [["2e", "plant:span-wraps", span, "1101101010", "a pair of times or dates whose end comes first runs past midnight or the year's end, the weekday beside it the calendar day's"]];
+  for (const [n, mark, ask, want, words] of mends) {
+    check(ask(V) === want, n + " " + words + ": " + ask(V));
+    if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN " + mark + " turns " + n + " red (ETIUDA_PLANTS=off)"); continue; }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-vars-plant-")), file = path.join(dir, "variables.mjs");
+    const src = fs.readFileSync(path.join(ROOT, "src", "modules", "variables.js"), "utf8").split("\n");
+    const lines = src.filter(l => !l.includes(mark));
+    fs.writeFileSync(file, lines.join("\n"));
+    const got = lines.length === src.length - 1 ? ask(await import(pathToFileURL(file).href)) : "no line marked " + mark;
+    check(got !== want && got.length === want.length, "p " + n + " lifting " + mark + " turns " + n + " red: " + got);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 
   /* ---- 3. the inline form ------------------------------------------------------------------ */
   const gdef = V.varBuiltin("GENDER");
