@@ -90,7 +90,7 @@ const SET_OWN = ["custom", "intentCustom"]; /* plant:set-own */
 const MEMBER = "[]";
 /* A category's fields are one item, "cat/<key>", holding what the layer says of it (removedCats as true): a version of it is kept and
    chosen whole, its name, colour and icon never apart. */
-const CAT = "cat/", CAT_FIELD = /^(catLabels(Pl|:[^/#[]+)?|catIcons|catColors|catRoles|customCats)$/; /* plant:cat-fields */
+const CAT = "cat/", CAT_FIELD = /^(catLabels(Pl|:[^/#[]+)?|catIcons|catColors|catRoles|customCats|catOver)$/; /* plant:cat-fields */
 /* A set field's members {id: JSON text}, or null where the field is merged whole: not a set, or a list a member of which has no id of
    its own or shares one. */
 function membersOf(f, v) {
@@ -579,7 +579,7 @@ function createDeskBridge() {
    The relay's record of a file is the hash of the bytes it took. So each file written is noted beside its mirror with the items it
    held, the one the relay took kept among them, and what still waits is where the file's items differ from that one's. */
 const VERSIONS_KEPT = 6;
-const UNCOUNTED = /#(editBases|unanswered|baseCards|suggestTaken|suggestOpen)(\/|\[\]|$)/;
+const UNCOUNTED = /#(editBases|unanswered|editOver|intentOver|baseCards|suggestTaken|suggestOpen)(\/|\[\]|$)/;
 const NOTHING = new Set(["{}", "[]", "null", "\"\""].map(sha));
 /* The layer's fields a file for the team leader is built from. */
 const TEAM_FIELDS = /#(overrides|custom|removed|removedCats|intentCustom|intentOverrides|intentRemoved|catLabels|catLabelsPl|customCats|catRoles|catIcons|catColors|cardOrder|facts|who)(\/|\[\]|$)/;

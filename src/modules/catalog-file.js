@@ -23,6 +23,7 @@ import { catPackKey, catCatalogLabel } from "./cat-set.js";
 import { normalizeCardIntents } from "./card-intent.js";
 import { BASE_N, intentIdAt, intentIdxFromId, intentOrder } from "./intent-id.js";
 import { rebuildCards } from "./rebuild.js";
+import { editsOverSent } from "./edit-over.js";
 import { cards } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { flagFileList, flagHolds } from "./card-flag.js";
@@ -410,6 +411,9 @@ function branchCatalog(who,origin){
   /* A copy of a copy carries the first catalog of its chain, so the desk judges it by that one with no hop between stored. */
   const og=!origin.loose&&origin.grew&&typeof origin.grew==="object"?origin.grew:null;
   if(og&&(og.root||og.id)) c.grew.root=String(og.root||og.id);
+  /* What the edits were written over, inside `grew`, which every reader takes by the fields it knows. */
+  const over=c.grew ? editsOverSent() : null;
+  if(over) c.grew.over=over; /* plant:over-sent */
   c.desk={id:who.id, key:who.key, box:who.box};
   if(name) c.desk.name=name;
   const flags=flagFileList();

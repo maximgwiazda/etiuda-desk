@@ -905,7 +905,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     JSON.stringify(otherLang) === JSON.stringify([["Tak czy nie."], ["Tak.", "Nie."], ["Jeden tekst."]]), JSON.stringify(otherLang));
   /* WHAT AN AGENT'S CHANGE CARRIES TO ITS LEADER: the desk's own file as the page builds it, taken where the page hands it to its host,
      and what the edition that answers it leaves on the desk. */
-  const II = await import(MOD("intent-id.js")), CS = await import(MOD("catalog-scope.js"));
+  const II = await import(MOD("intent-id.js")), CS = await import(MOD("catalog-scope.js")), CB = await import(MOD("catalog-boot.js"));
   const WHO = { id: "k-" + "0a".repeat(8), key: "0b".repeat(32), box: "0c".repeat(32) };
   const twoReq = (rev, f) => { const d = next(x => { x.rev = rev; x.langs = [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }];
     x.tags = [{ id: "t-op", kind: "shelf", label: { en: "Openers" } }, { id: "t-rep", kind: "request", clause: { en: "lamp repair" } }]; });
@@ -914,7 +914,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     const cat = Object.assign(CT.parseCatalogFile(JSON.stringify(d)), { pin: "sha256:" + String(d.rev).repeat(64).slice(0, 64) });
     ST.lsSet(CT.E_CATALOG_STORE, JSON.stringify(cat), true);
     if (carry) carry(cat);
-    CT.eApplyCatalog(cat); II.resetIntentIds(); II.snapshotBaseIntents();
+    CB.applyBootCatalog(); II.resetIntentIds(); II.snapshotBaseIntents();
     PK.pack.baseCards = null; RB.rebuildCards();
   };
   const startsOn = d => { PK.resetPack(); takes(d); };
@@ -955,6 +955,54 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   if (!PLANTS_ON) console.log("  SKIP 55p lifting plant:own-scenario-settles turns 55 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("card-carry.js", "own-scenario-settles", "", M => adopting55("late delivery", c => M.carryCardLayer(c)));
     check("55p lifting plant:own-scenario-settles in a scratch copy leaves the scenario twice, so 55 goes red", JSON.parse(r)[0].join() === "lamp repair,late delivery,late delivery,one more", String(r)); }
+  /* WHAT AN EDIT WAS WRITTEN OVER goes with it: a price the agent only stood beside, corrected since, is named to the leader's Studio. */
+  const EO = await import(MOD("edit-over.js")), CH = await import(MOD("choices.js"));
+  HK.hooks.keepEditsOver = EO.keepEditsOver;
+  const priced = (rev, n) => twoReq(rev, d => { bodyIs(d, "c-a", "It costs " + n + "."); d.tags[0].label.en = "Orders " + n; d.tags[1].clause.en = "repair " + n;
+    if (rev > 1) d.cards.push({ id: "u:mine", shelf: "t-op", bodyShape: "plain", title: { en: "Mine" }, body: { en: "The leader's." } }); });
+  const overOf = async from => JSON.stringify(((await deskFile(from)) || { grew: {} }).grew.over || null);
+  const toTwo = () => takes(priced(2, 18), c => CS.carryCatalogState(c, true));
+  const editsOnOne = () => {
+    startsOn(priced(1, 14));
+    CMD.putOverride("c-a", { en: "It costs 14 net." });
+    Object.assign(PK.pack, { intentOverrides: { "t:t-rep": { en: "mending" } }, catLabels: { "t-op": "Mine" }, custom: [{ id: "u:mine", c: "t-op", t: "Mine", en: "Mine." }] });
+    PK.savePack(); RB.rebuildCards();
+  };
+  editsOnOne();
+  const over56 = [await overOf()];
+  toTwo(); over56.push(await overOf());
+  const asked56 = !!(PK.pack.unanswered["c-a"] || {}).was;
+  CH.answerChoice("c-a", "en", false); RB.rebuildCards(); over56.push(await overOf());
+  const kept56 = JSON.stringify(PK.pack.editOver["c-a"]), snap56 = PK.packSnapshot();
+  delete PK.pack.overrides["c-a"]; const back56 = PK.packUndoFor(snap56); PK.savePack();
+  const reset56 = "c-a" in PK.pack.editOver; back56();
+  const bad56 = await deskFile().then(f => { delete f.hash; return V2.v2Problems(f); });   // the shell writes the hash
+  const want56 = JSON.stringify({ cards: { "c-a": { r: 1, was: { "body.en": "It costs 14." } }, "u:mine": { r: 2, was: { "body.en": null } } },
+    tags: { "t-rep": { r: 1, was: { "clause.en": "repair 14" } }, "t-op": { r: 1, was: { "label.en": "Orders 14" } } } });
+  check("56 an edit names to the leader the text it was written over once the team's has moved, and still after Keep mine; none while it has not, null where it is not known; a reset takes the record and its Undo brings it back",
+    JSON.stringify(over56) === JSON.stringify(["null", want56, want56]) && asked56 && !PK.pack.unanswered["c-a"] && !reset56 && JSON.stringify(PK.pack.editOver["c-a"]) === kept56
+      && kept56 === JSON.stringify({ r: 1, was: { en: "It costs 14." }, seen: { en: EO.teamTextHash("It costs 18.") } }) && bad56.length === 0,
+    over56.join(" // ") + " | " + kept56 + " | " + JSON.stringify([asked56, reset56, bad56]));
+  if (!PLANTS_ON) console.log("  SKIP 56p lifting plant:over-sent turns 56 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("catalog-file.js", "over-sent", "", M => overOf(M));
+    check("56p lifting plant:over-sent in a scratch copy names nothing, so 56 goes red", r === "null", String(r)); }
+  /* The two computers of one person: the layer as the store's sync takes it apart and puts it together, a category's record in its category's one item. */
+  const SY = createRequire(import.meta.url)("../shell/sync/sync.cjs"), whole = JSON.parse(JSON.stringify(PK.pack));
+  const over57 = p => V2.v2Canonical([p.editOver, p.intentOver, p.catOver]);
+  const travels = lib => { const items = lib.localItems({ "e3f9a1~Pack": JSON.stringify(whole) }), again = JSON.parse(lib.layerText(items, "e3f9a1~Pack"));
+    return [over57(again) === over57(whole), Object.keys(whole.catOver).length === 1 && /"catOver"/.test(items["k:e3f9a1~Pack#cat/t-op"] || "")].join(); };
+  check("57 the record of an edit reaches the person's other computer whole, the category's inside that category's item",
+    travels(SY) === "true,true", travels(SY));
+  if (!PLANTS_ON) console.log("  SKIP 57p lifting plant:cat-fields turns 57 red (ETIUDA_PLANTS=off)");
+  else {
+    const fs = await import("node:fs"), os = await import("node:os"), dir = fs.mkdtempSync(join(os.tmpdir(), "etiuda-routes-plant-cat-fields-")), at = join(dir, "sync.cjs");
+    const text = fs.readFileSync(join(HERE, "..", "shell", "sync", "sync.cjs"), "utf8"), cut = text.replace("|catOver)$/; /* plant:cat-fields */", ")$/;");
+    fs.writeFileSync(at, cut);
+    const r = cut === text ? "no such line" : travels(createRequire(import.meta.url)(at));
+    fs.rmSync(dir, { recursive: true, force: true });
+    check("57p with the category's record left out of plant:cat-fields in a scratch copy it travels apart from its category, so 57 goes red", r === "true,false", r);
+  }
+  delete HK.hooks.keepEditsOver; ST.lsDel(CT.E_CATALOG_STORE); CB.applyBootCatalog(); PK.resetPack();
   /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
      text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq
      drives host.js with a `from` the test supplies. Here the real exportCatalog() reaches a host, from a catalog stored
@@ -985,7 +1033,6 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   const EM = await import(MOD("edition-marks.js"));
   const CN = await import(MOD("card-counts.js"));
   const LPM = await import(MOD("list-pointer.js"));
-  const CB = await import(MOD("catalog-boot.js"));
   const held53 = read(doc()), next53 = read(three);
   const marks53 = EM.editionMarksFrom(held53, ED.editionChanges(held53, next53, NONE), { r: 5 });
   const shape53 = marks53 ? Object.keys(marks53.cards).sort().map(id => id + ":" + marks53.cards[id].k

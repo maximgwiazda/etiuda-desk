@@ -6909,8 +6909,8 @@ What is typed here stays in this browser.`;
     });
     return out;
   }
-  function setCatalogFacts(text) {
-    FACTS = text;
+  function setCatalogFacts(text2) {
+    FACTS = text2;
   }
   function setCatalogWho(list2) {
     WHO_BASE = list2;
@@ -8005,12 +8005,12 @@ What is typed here stays in this browser.`;
     ];
   }
   function varAddressOf(def) {
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const rs = def && Array.isArray(def.rules) ? def.rules.map((r) => ({ key: r.key, when: r.when || [], write: r.write || {} })) : null;
     if (!rs) return { pl: "first", en: "first" };
     for (const pl of VAR_ADDRESS_PL) for (const en of VAR_ADDRESS_EN) {
       const want = varAddressRules(pl, en).map((r) => ({ key: r.key, when: r.when, write: r.write }));
-      if (same(rs, want)) return { pl, en };
+      if (same2(rs, want)) return { pl, en };
     }
     return null;
   }
@@ -8255,6 +8255,7 @@ What is typed here stays in this browser.`;
     "shedWordmarkW",
     "cardFillKey",
     "keepPoolAcross",
+    "keepEditsOver",
     "restartDesk",
     "takeSyncedDesk",
     "startForAnother",
@@ -8325,9 +8326,9 @@ What is typed here stays in this browser.`;
         map[k] = String(first[k]);
       });
       else {
-        const text = h.deskRead();
-        if (text) {
-          const o = JSON.parse(text);
+        const text2 = h.deskRead();
+        if (text2) {
+          const o = JSON.parse(text2);
           Object.keys(o).forEach((k) => {
             map[k] = String(o[k]);
           });
@@ -8512,11 +8513,11 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function eDeskTake(text, n) {
+  function eDeskTake(text2, n) {
     if (!E_DESK || eWiping) return [];
     let o = null;
     try {
-      o = JSON.parse(text);
+      o = JSON.parse(text2);
     } catch (e) {
       return [];
     }
@@ -9098,8 +9099,8 @@ What is typed here stays in this browser.`;
     const at = kind2 && el ? all().indexOf(el) : -1;
     return () => {
       if (seen(el)) return el;
-      const same = own ? focusFind(document.body, own) : null;
-      if (seen(same)) return same;
+      const same2 = own ? focusFind(document.body, own) : null;
+      if (seen(same2)) return same2;
       if (at >= 0) {
         const now = all();
         if (now.length) return now[Math.min(at, now.length - 1)];
@@ -12050,8 +12051,8 @@ What is typed here stays in this browser.`;
     if (isNaN(d.getTime())) return "";
     const f = DATE_FORMATS[key] || (DATE_FORMATS[key] = new Intl.DateTimeFormat(lang2 === "pl" ? "pl-PL" : "en-US", { day: "numeric", month: "short", timeZone: utc ? "UTC" : void 0 }));
     const parts2 = f.formatToParts(d), part = (n) => (parts2.find((x) => x.type === n) || {}).value || "";
-    const year = utc ? d.getUTCFullYear() : d.getFullYear(), same = year === (utc ? now.getUTCFullYear() : now.getFullYear());
-    let out = part("day") + " " + part("month") + (same ? "" : " " + year);
+    const year = utc ? d.getUTCFullYear() : d.getFullYear(), same2 = year === (utc ? now.getUTCFullYear() : now.getFullYear());
+    let out = part("day") + " " + part("month") + (same2 ? "" : " " + year);
     if (o.time) {
       const p = (v) => String(v).padStart(2, "0");
       out += ", " + (utc ? p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) : p(d.getHours()) + ":" + p(d.getMinutes()));
@@ -13051,7 +13052,10 @@ What is typed here stays in this browser.`;
       intentCustom: [],
       baseCards: null,
       editBases: {},
-      unanswered: {}
+      unanswered: {},
+      editOver: {},
+      intentOver: {},
+      catOver: {}
     };
   }
   var pack = emptyPack();
@@ -13259,6 +13263,13 @@ What is typed here stays in this browser.`;
       const v = pack.unanswered[k];
       if (!v || typeof v !== "object" || !v.was || typeof v.was !== "object") delete pack.unanswered[k];
     });
+    ["editOver", "intentOver", "catOver"].forEach((n) => {
+      const map = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+      if (!map(pack[n])) pack[n] = {};
+      else Object.keys(pack[n]).forEach((k) => {
+        if (!map(pack[n][k]) || !map(pack[n][k].was)) delete pack[n][k];
+      });
+    });
     if (!pack.editBases || typeof pack.editBases !== "object" || Array.isArray(pack.editBases)) pack.editBases = {};
     else Object.keys(pack.editBases).forEach((k) => {
       if (!pack.editBases[k] || typeof pack.editBases[k] !== "object" || Array.isArray(pack.editBases[k])) delete pack.editBases[k];
@@ -13304,10 +13315,14 @@ What is typed here stays in this browser.`;
     });
     writePack();
   }
+  function keepOver() {
+    if (typeof hooks.keepEditsOver === "function") hooks.keepEditsOver();
+  }
   function savePack(dirtyIds) {
     const was = ePackEpoch;
     ePackEpoch++;
     keepEditBases();
+    keepOver();
     if (eStatsT) {
       clearTimeout(eStatsT);
       eStatsT = 0;
@@ -13386,15 +13401,16 @@ What is typed here stays in this browser.`;
     return JSON.stringify(pack);
   }
   function packUndoFor(was) {
+    keepOver();
     const a = JSON.parse(was), b = JSON.parse(JSON.stringify(pack)), steps = [];
-    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const same2 = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     const key = (v) => v && typeof v === "object" ? v.id != null ? "#" + v.id : null : JSON.stringify(v);
     const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
     const undone = (now, x, y) => {
       if (![now, x, y].every((v) => v === void 0 || isMap(v))) return x;
       const out = Object.assign({}, now);
       Object.keys(Object.assign({}, x, y)).forEach((k) => {
-        if (same((x || {})[k], (y || {})[k]) || !same((now || {})[k], (y || {})[k])) return;
+        if (same2((x || {})[k], (y || {})[k]) || !same2((now || {})[k], (y || {})[k])) return;
         if (x && k in x) out[k] = x[k];
         else delete out[k];
       });
@@ -13402,13 +13418,13 @@ What is typed here stays in this browser.`;
     };
     Object.keys(Object.assign({}, a, b)).forEach((f) => {
       const x = a[f], y = b[f];
-      if (same(x, y)) return;
+      if (same2(x, y)) return;
       if (Array.isArray(x) && Array.isArray(y) && x.concat(y).every((v) => key(v) !== null)) {
         const inY = new Set(y.map(key)), inX = new Set(x.map(key));
         const lost = x.map((v, i) => ({ v, i })).filter((o) => !inY.has(key(o.v)));
         const added = new Set(y.filter((v) => !inX.has(key(v))).map(key));
         const before = new Map(x.map((v) => [key(v), v]));
-        const changed = new Map(y.filter((v) => before.has(key(v)) && !same(before.get(key(v)), v)).map((v) => [key(v), v]));
+        const changed = new Map(y.filter((v) => before.has(key(v)) && !same2(before.get(key(v)), v)).map((v) => [key(v), v]));
         steps.push(() => {
           const l = (Array.isArray(pack[f]) ? pack[f] : []).filter((v) => !added.has(key(v))).map((v) => changed.has(key(v)) ? undone(v, before.get(key(v)), changed.get(key(v))) || before.get(key(v)) : v);
           lost.forEach((o) => {
@@ -13417,7 +13433,7 @@ What is typed here stays in this browser.`;
           pack[f] = l;
         });
       } else if (isMap(x) && isMap(y)) {
-        const ks = Object.keys(Object.assign({}, x, y)).filter((k) => !same(x[k], y[k]));
+        const ks = Object.keys(Object.assign({}, x, y)).filter((k) => !same2(x[k], y[k]));
         steps.push(() => {
           if (!isMap(pack[f])) pack[f] = {};
           ks.forEach((k) => {
@@ -13584,14 +13600,14 @@ What is typed here stays in this browser.`;
     const l = c && Array.isArray(c.langs) && c.langs.length ? c.langs : DEFAULT_LANGS;
     return l.map((x) => v2Str(x && x.code)).filter(Boolean);
   }
-  function v2Unmark(text) {
+  function v2Unmark(text2) {
     const out = [];
     let cur = [], label2 = "", started = false;
     const close = () => {
       const body = cur.join("\n").trim();
       out.push(label2 ? body ? label2 + "\n" + body : label2 : body);
     };
-    v2Str(text).split("\n").forEach((line) => {
+    v2Str(text2).split("\n").forEach((line) => {
       const mark = V2_MARKER_RE.exec(line.trim());
       if (mark) {
         if (started) close();
@@ -13605,8 +13621,8 @@ What is typed here stays in this browser.`;
     if (started) close();
     return out.filter(Boolean).join("\n\n");
   }
-  function v2Mark(text, marker) {
-    const blocks2 = v2Str(text).split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  function v2Mark(text2, marker) {
+    const blocks2 = v2Str(text2).split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
     return blocks2.length ? blocks2.map((b) => {
       const first = (b.split("\n")[0] || "").trim();
       if (V2_MARKER_RE.test(first)) return b;
@@ -13860,11 +13876,11 @@ What is typed here stays in this browser.`;
   var V2_ID_RE = /^[a-z0-9][a-z0-9-]{2,63}$/;
   var V2_SHAPES = { plain: 1, steps: 1, alts: 1 };
   var V2_MARKER_RE = /^\[(step|alt)(:[^\x5d]*)?\]$/;
-  function v2BracketLines(text, marks) {
-    return v2Str(text).split("\n").map((s) => s.trim()).filter((s) => s.length > 2 && s.charAt(0) === "[" && s.charAt(s.length - 1) === "]" && V2_MARKER_RE.test(s) === !!marks);
+  function v2BracketLines(text2, marks) {
+    return v2Str(text2).split("\n").map((s) => s.trim()).filter((s) => s.length > 2 && s.charAt(0) === "[" && s.charAt(s.length - 1) === "]" && V2_MARKER_RE.test(s) === !!marks);
   }
-  function v2PlainMarker(alt, text) {
-    return alt ? "" : v2BracketLines(text, true)[0] || "";
+  function v2PlainMarker(alt, text2) {
+    return alt ? "" : v2BracketLines(text2, true)[0] || "";
   }
   function v2BodyProblems(c, id, primary, out) {
     const shape = v2Str(c && c.bodyShape);
@@ -17655,8 +17671,8 @@ What is typed here stays in this browser.`;
     const words = document.createRange();
     if (!words || typeof words.selectNodeContents !== "function") return 0;
     words.selectNodeContents(span);
-    const text = words.getBoundingClientRect().width;
-    return text ? Math.min(210, Math.ceil(front.getBoundingClientRect().width - span.clientWidth + text) + 1) : 0;
+    const text2 = words.getBoundingClientRect().width;
+    return text2 ? Math.min(210, Math.ceil(front.getBoundingClientRect().width - span.clientWidth + text2) + 1) : 0;
   }
   function frontShare(need, w, n, room, margin) {
     if (!(need > w)) return [w, w];
@@ -18789,7 +18805,7 @@ What is typed here stays in this browser.`;
   var GREETED_END = new RegExp("^\\s*(?:[,.!?…:;)]|" + MOOD + "|$)", "u");
   var CLOSING_END = new RegExp("^\\s*(?:[.!?…]|,\\s*$|" + MOOD + "|$)", "u");
   var AS_WRITTEN = /^(?:\p{Ll}[\p{Ll}\p{N}]*\p{Lu}|https?:|mailto:|www\.|[\p{L}\p{N}._+-]+@|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{Ll}{2,}(?![\p{L}\p{N}]))/u;
-  var raised = (all, lead, c, at, text) => AS_WRITTEN.test(text.slice(at + lead.length)) ? all : lead + c.toLocaleUpperCase();
+  var raised = (all, lead, c, at, text2) => AS_WRITTEN.test(text2.slice(at + lead.length)) ? all : lead + c.toLocaleUpperCase();
   var NO_GREET = "";
   var NO_ACTION = "";
   var LEAVES_BEFORE = /(?:(?:^|\n)[ \t]*(?:(?:[-*\u2013\u2022\u00B7\u25AA\u25E6\u2023]|\d{1,3}[.)])[ \t]+)?|[.!?…][ \t]+)[\u0001\u0002]*$/;
@@ -19016,9 +19032,9 @@ What is typed here stays in this browser.`;
     const was = GAPS, found = /* @__PURE__ */ new Set();
     GAPS = found;
     try {
-      const text = fill(s, m, 0, inL, X);
-      if (!text.trim() && String(s == null ? "" : s).trim()) found.add("empty");
-      return { text, gap: GAP_ORDER.find((k) => found.has(k)) || "" };
+      const text2 = fill(s, m, 0, inL, X);
+      if (!text2.trim() && String(s == null ? "" : s).trim()) found.add("empty");
+      return { text: text2, gap: GAP_ORDER.find((k) => found.has(k)) || "" };
     } finally {
       GAPS = was;
     }
@@ -19532,8 +19548,8 @@ What is typed here stays in this browser.`;
     }
     return true;
   }
-  function parseCatalogFile(text) {
-    const raw = String(text || "").replace(/^﻿/, "").trim();
+  function parseCatalogFile(text2) {
+    const raw = String(text2 || "").replace(/^﻿/, "").trim();
     if (!raw) throw new Error("file is empty");
     let data;
     try {
@@ -20151,11 +20167,11 @@ What is typed here stays in this browser.`;
       return Promise.resolve(null);
     }
   }
-  function eCatalogTaken(pin, text) {
+  function eCatalogTaken(pin, text2) {
     const h = eHost();
     if (!pin || !h || typeof h.catalogTaken !== "function") return;
     try {
-      h.catalogTaken(String(pin), text == null ? "" : String(text));
+      h.catalogTaken(String(pin), text2 == null ? "" : String(text2));
     } catch (e) {
     }
   }
@@ -20301,10 +20317,10 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (h && typeof h.onTeamSaid === "function") h.onTeamSaid(fn);
   }
-  function eWriteBranch(stem, text, marks) {
+  function eWriteBranch(stem, text2, marks) {
     if (!eHasBranch()) return Promise.resolve({ ok: false });
     try {
-      return Promise.resolve(eHost().writeBranch(String(stem || ""), String(text || ""), marks || null)).then((v) => ({ ok: !!(v && v.ok) })).catch(() => ({ ok: false }));
+      return Promise.resolve(eHost().writeBranch(String(stem || ""), String(text2 || ""), marks || null)).then((v) => ({ ok: !!(v && v.ok) })).catch(() => ({ ok: false }));
     } catch (e) {
       return Promise.resolve({ ok: false });
     }
@@ -20384,8 +20400,8 @@ What is typed here stays in this browser.`;
       return;
     }
     statsOwed = false;
-    const text = JSON.stringify(doc);
-    const sent = askId && !close ? fn(text, String(askId)) : fn(text);
+    const text2 = JSON.stringify(doc);
+    const sent = askId && !close ? fn(text2, String(askId)) : fn(text2);
     Promise.resolve(sent).then(statsHeard).catch(() => {
     });
   }
@@ -20494,8 +20510,8 @@ What is typed here stays in this browser.`;
     if (h.testService === true) testServiceBand(document);
     if (typeof h.onStatsAsk === "function") h.onStatsAsk(answerStats);
     noteDeskLayers();
-    if (typeof h.onDeskSynced === "function") h.onDeskSynced((text, n) => {
-      const keys = eDeskTake(text, n);
+    if (typeof h.onDeskSynced === "function") h.onDeskSynced((text2, n) => {
+      const keys = eDeskTake(text2, n);
       if (keys.length) {
         try {
           hooks.takeSyncedDesk(keys);
@@ -20887,18 +20903,18 @@ What is typed here stays in this browser.`;
     tell();
     return copyFlag(rec);
   }
-  function flagNote(cardId, text, undrawn) {
+  function flagNote(cardId, text2, undrawn) {
     const id = String(cardId == null ? "" : cardId);
     const list2 = readFlags();
     const rec = list2.filter((f) => f.card === id)[0];
     if (!rec) return null;
-    if (text == null || text === "") {
+    if (text2 == null || text2 === "") {
       delete rec.note;
       if (!writeFlags(list2)) return { refused: "not-written" };
       tell(undrawn);
       return copyFlag(rec);
     }
-    const s = String(text);
+    const s = String(text2);
     if (s.length > NOTE_CAP) return { refused: "too-long" };
     if (CONTROL.test(s)) return { refused: "control" };
     rec.note = s;
@@ -21558,11 +21574,11 @@ What is typed here stays in this browser.`;
       eb--;
     }
     const out = [];
-    const put2 = (op, text) => {
-      if (!text) return;
+    const put2 = (op, text2) => {
+      if (!text2) return;
       const l = out[out.length - 1];
-      if (l && l.op === op) l.text += text;
-      else out.push({ op, text });
+      if (l && l.op === op) l.text += text2;
+      else out.push({ op, text: text2 });
     };
     put2("same", A.slice(0, s).join(""));
     const a2 = A.slice(s, ea), b2 = B.slice(s, eb), n = a2.length, m = b2.length;
@@ -21957,13 +21973,13 @@ What is typed here stays in this browser.`;
   function editionDiffHtml(was, now, pairs, words) {
     const marker = new Map(pairs || []);
     const split = (s) => {
-      let text = "";
+      let text2 = "";
       const at = [];
       for (const ch of String(s == null ? "" : s)) {
-        if (marker.has(ch)) at.push([text.length, marker.get(ch)]);
-        else text += ch;
+        if (marker.has(ch)) at.push([text2.length, marker.get(ch)]);
+        else text2 += ch;
       }
-      return { text, at };
+      return { text: text2, at };
     };
     const a = split(was), b = split(now), INS = '<ins class="e-ins">';
     let pos = 0, k = 0, html = "", marked2 = false;
@@ -22028,6 +22044,124 @@ What is typed here stays in this browser.`;
     teamTextTaken: () => teamTextTaken
   });
 
+  // src/modules/edit-over.js
+  var text = (v) => String(v == null ? "" : v);
+  var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  var revOf = (c) => c && c.rev != null && Number.isFinite(+c.rev) ? +c.rev : null;
+  function teamTextHash(v) {
+    return flagSha256(new TextEncoder().encode(text(v)));
+  }
+  function cardPaths() {
+    const out = { c: "shelf", alt: "bodyShape", seq: "bodyShape", lockLang: "lockLang", intents: "requests", next: "next" }, name = { t: "title" };
+    CARD_SHARED_FIELDS.forEach((k) => {
+      out[k] = k;
+    });
+    CARD_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
+      out[cardFieldKey(f, l)] = (name[f] || f) + "." + l;
+    }));
+    return out;
+  }
+  function intentPaths() {
+    const out = {}, name = { cmt: "action" };
+    INTENT_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
+      out[intentFieldKey(f, l)] = (name[f] || f) + "." + l;
+    }));
+    return out;
+  }
+  function catPaths() {
+    const out = { catIcons: "icon", catColors: "hue" };
+    CONTENT_LANGS.forEach((l) => {
+      out[catPackKey(l)] = "label." + l;
+    });
+    return out;
+  }
+  function cardValue(m, k) {
+    return k === "intents" ? normalizeCardIntents(m) : k === "next" ? m.next || [] : k === "alt" || k === "seq" ? +m[k] ? 1 : 0 : text(m[k]);
+  }
+  function catValue(id, k) {
+    const l = CONTENT_LANGS.find((x) => catPackKey(x) === k);
+    return k === "catIcons" ? text(CAT_ICONS_CATALOG[id]) : k === "catColors" ? text(CAT_COLORS_CATALOG[id]) : text(l === CONTENT_LANGS[0] ? BASE_CATS[id] : catCatalogLabel(l, id));
+  }
+  function kinds() {
+    const byId = new Map(BASE_M.map((m) => [m.id, m])), cats2 = {}, cat = catPaths();
+    Object.keys(cat).forEach((bag) => Object.keys(pack[bag] || {}).forEach((k) => {
+      (cats2[k] || (cats2[k] = {}))[bag] = pack[bag][k];
+    }));
+    Object.keys(pack.customCats || {}).forEach((k) => {
+      delete cats2[k];
+    });
+    return [
+      { name: "editOver", paths: cardPaths(), edits: pack.overrides || {}, of: (id) => {
+        const m = byId.get(id);
+        return m ? (k) => cardValue(m, k) : null;
+      } },
+      {
+        name: "intentOver",
+        paths: intentPaths(),
+        edits: pack.intentOverrides || {},
+        of: (id) => {
+          const i = intentIdxFromId(id);
+          return i >= 0 && i < BASE_N ? (k) => text((BASE_STORE[k] || [])[i]) : null;
+        }
+      },
+      { name: "catOver", paths: cat, edits: cats2, of: (id) => BASE_CATS[id] != null ? (k) => catValue(id, k) : null }
+    ];
+  }
+  function withFields(rec, keys, of, r) {
+    const was = Object.assign({}, rec && rec.was), more = keys.filter((k) => !(k in was)), at = rec ? rec.r : null;
+    if (rec && !more.length) return rec;
+    more.forEach((k) => {
+      was[k] = of ? of(k) : null;
+    });
+    return Object.assign({}, rec, { r: at == null ? r : r == null ? at : Math.max(at, r), was });
+  }
+  function wroteOver(name, id, keys, of, r) {
+    if (keys.length) (pack[name] || (pack[name] = {}))[id] = withFields(pack[name][id], keys, of, r);
+  }
+  function keptOver(id, key, v) {
+    const all = pack.editOver || (pack.editOver = {}), rec = all[id] || { r: null, was: {} };
+    all[id] = Object.assign({}, rec, { seen: Object.assign({}, rec.seen, { [key]: teamTextHash(v) }) });
+  }
+  function keepEditsOver() {
+    let rev;
+    kinds().forEach((x) => {
+      const all = pack[x.name] || {}, keep = {};
+      Object.keys(x.edits).forEach((id) => {
+        const keys = Object.keys(x.edits[id] || {}).filter((k) => k in x.paths), of = x.of(id);
+        const only2 = (o) => Object.fromEntries(Object.keys(o || {}).filter((k) => keys.indexOf(k) > -1).map((k) => [k, o[k]]));
+        let rec = all[id];
+        if (!keys.length || !rec && !of) return;
+        if (rec) {
+          const seen = only2(rec.seen);
+          rec = Object.assign({ r: rec.r, was: only2(rec.was) }, Object.keys(seen).length ? { seen } : null);
+        }
+        if (of && !(rec && keys.every((k) => k in rec.was))) {
+          if (rev === void 0) rev = revOf(storedCatalog());
+          rec = withFields(rec, keys, of, rev);
+        }
+        keep[id] = rec;
+      });
+      pack[x.name] = keep;
+    });
+  }
+  function editsOverSent() {
+    const out = {};
+    kinds().forEach((x) => Object.keys(pack[x.name] || {}).forEach((id) => {
+      const rec = pack[x.name][id], of = x.of(id), was = {};
+      if (!of || !x.edits[id]) return;
+      const shape = rec.was.alt ? rec.was.seq ? "steps" : "alts" : "plain";
+      Object.keys(rec.was).forEach((k) => {
+        const v = rec.was[k], path = x.paths[k];
+        if (!path || !(k in x.edits[id]) || v !== null && same(v, of(k))) return;
+        was[path] = v === null ? null : path === "bodyShape" ? shape : /^body\./.test(path) && shape !== "plain" ? v2Mark(v, shape === "steps" ? "[step]" : "[alt]") : path === "requests" ? v.map((i) => i.replace(/^t:/, "")) : path === "hue" && v ? +v : typeof v === "string" ? v.trim() : v;
+      });
+      if (!Object.keys(was).length) return;
+      const at = x.name === "editOver" ? "cards" : "tags";
+      (out[at] || (out[at] = {}))[x.name === "intentOver" ? id.replace(/^t:/, "") : id] = { r: rec.r, was };
+    }));
+    return Object.keys(out).length ? out : null;
+  }
+
   // src/modules/ids.js
   var ids_exports = {};
   __export(ids_exports, {
@@ -22069,11 +22203,12 @@ What is typed here stays in this browser.`;
       if (ov[to] == null) ov[to] = ov[from];
       delete ov[from];
     }
-    const q = pack.unanswered || {};
-    if (q[from] != null) {
-      if (q[to] == null) q[to] = q[from];
-      delete q[from];
-    }
+    [pack.unanswered || {}, pack.editOver || {}].forEach((q) => {
+      if (q[from] != null) {
+        if (q[to] == null) q[to] = q[from];
+        delete q[from];
+      }
+    });
     ID_LISTS.forEach((n) => {
       if (!Array.isArray(pack[n])) return;
       pack[n] = pack[n].map((x) => x === from ? to : x).filter((x, i, a) => a.indexOf(x) === i);
@@ -22292,6 +22427,7 @@ What is typed here stays in this browser.`;
       delete ov[id];
       delete bases[id];
       delete (pack.unanswered || {})[id];
+      delete (pack.editOver || {})[id];
       renameCard(id, own.id);
       alive.add(own.id);
       kept++;
@@ -22353,14 +22489,14 @@ What is typed here stays in this browser.`;
     }
     return JSON.stringify(o) !== was;
   }
-  function noteChoice(c, id, o, b, m, bodyKeys, same, answered2) {
+  function noteChoice(c, id, o, b, m, bodyKeys, same2, answered2) {
     const q = pack.unanswered || (pack.unanswered = {}), rec = q[id];
     if (answered2) {
       delete q[id];
       return false;
     }
-    const left = bodyKeys.filter((k) => o[k] != null && !same(k, o[k], m[k]));
-    const moved = left.filter((k) => b && !same(k, b[k], m[k]));
+    const left = bodyKeys.filter((k) => o[k] != null && !same2(k, o[k], m[k]));
+    const moved = left.filter((k) => b && !same2(k, b[k], m[k]));
     if (!left.length) {
       delete q[id];
       return false;
@@ -22368,12 +22504,12 @@ What is typed here stays in this browser.`;
     const was = {};
     left.forEach((k) => {
       if (rec && k in rec.was) {
-        if (!same(k, rec.was[k], m[k])) was[k] = rec.was[k];
+        if (!same2(k, rec.was[k], m[k])) was[k] = rec.was[k];
       } else if (moved.indexOf(k) > -1) was[k] = String(b[k] == null ? "" : b[k]);
     });
     if (!Object.keys(was).length) {
       delete q[id];
-      if (rec && Object.keys(rec.was).every((k) => same(k, rec.was[k], m[k])) && dropRestoredMark(id, m)) dropNews(id);
+      if (rec && Object.keys(rec.was).every((k) => same2(k, rec.was[k], m[k])) && dropRestoredMark(id, m)) dropNews(id);
       return false;
     }
     const name = moved.length || !rec ? editionNameOf(c || storedCatalog()) : rec;
@@ -22400,26 +22536,30 @@ What is typed here stays in this browser.`;
   function settleEdits(c, list2, was) {
     const ov = pack.overrides || {}, bases = pack.editBases || {}, takes = takenFor.get(c);
     const now = new Map(list2.map((m) => [catalogCardId(m), m])), old = new Map(was.map((m) => [m.id, m]));
+    const rev = revOf(c || storedCatalog());
     let moved = 0;
     const flag = new Set(CARD_BOOL_FLAGS);
     const fields = editionFieldKeys(c, { langs: CONTENT_LANGS.map((code) => ({ code })) }), bodyKeys = fields.filter((k) => k.field === "body").map((k) => k.key);
-    const text = new Set(fields.map((k) => k.key));
-    const same = (k, a, b) => flag.has(k) ? !!(+a || 0) === !!(+b || 0) : String(a == null ? "" : a) === String(b == null ? "" : b);
+    const text2 = new Set(fields.map((k) => k.key));
+    const same2 = (k, a, b) => flag.has(k) ? !!(+a || 0) === !!(+b || 0) : String(a == null ? "" : a) === String(b == null ? "" : b);
     const settled = (k) => k.charAt(0) !== "_" && UNSETTLED.indexOf(k) < 0;
     Object.keys(ov).forEach((id) => {
       const m = now.get(id), o = ov[id];
       if (!m || !o || typeof o !== "object") return;
       const b = old.get(id) || bases[id] || null, took = !!takes && takes.has(id);
-      const bodies = bodyKeys.filter((k) => k in o), shape = bodies.length ? editShape(o, b, bodies) : null;
+      const bodies = bodyKeys.filter((k) => k in o), shape = bodies.length ? editShape(o, b, bodies) : null, had = Object.keys(o);
       Object.keys(o).forEach((k) => {
         if (!settled(k) || shape && SHAPE.indexOf(k) > -1) return;
-        if (same(k, o[k], m[k]) || took && text.has(k) && b && !same(k, b[k], m[k])) {
+        if (same2(k, o[k], m[k]) || took && text2.has(k) && b && !same2(k, b[k], m[k])) {
           delete o[k];
           moved++;
         }
       });
       if (shape && keepShape(o, m, b, shape, bodies, bodies.filter((k) => k in o), took, bodyKeys)) moved++;
-      if (noteChoice(c, id, o, b, m, bodyKeys, same, took || !!keptFor.get(c) && keptFor.get(c).has(id))) moved++;
+      wroteOver("editOver", id, Object.keys(o).filter((k) => had.indexOf(k) < 0), b ? (k) => cardValue(b, k) : null, rev);
+      const kept = !!keptFor.get(c) && keptFor.get(c).has(id);
+      if (kept) bodies.filter((k) => k in o && b && !same2(k, b[k], m[k])).forEach((k) => keptOver(id, k, m[k]));
+      if (noteChoice(c, id, o, b, m, bodyKeys, same2, took || kept)) moved++;
       if (!Object.keys(o).some((k) => k !== "changedAt")) {
         delete ov[id];
         moved++;
@@ -22430,10 +22570,11 @@ What is typed here stays in this browser.`;
       if (!m || old.has(own.id)) return true;
       const o = {};
       Object.keys(own).forEach((k) => {
-        if (k !== "id" && settled(k) && !same(k, own[k], m[k])) o[k] = own[k];
+        if (k !== "id" && settled(k) && !same2(k, own[k], m[k])) o[k] = own[k];
       });
       const left = bodyKeys.filter((k) => k in o);
       if (left.length) keepShape(o, m, own, editShape(own, own, left), left, left, false, bodyKeys);
+      wroteOver("editOver", own.id, Object.keys(o), null, rev);
       if (Object.keys(o).length) {
         if (own.changedAt) o.changedAt = own.changedAt;
         ov[own.id] = o;
@@ -22476,7 +22617,10 @@ What is typed here stays in this browser.`;
       Object.keys(own).forEach((k) => {
         if (k !== "id" && own[k] && String(own[k]).trim() !== theirs(k, i)) left[k] = own[k];
       });
-      if (Object.keys(left).length && !(pack.intentOverrides || {})[to]) (pack.intentOverrides || (pack.intentOverrides = {}))[to] = left;
+      if (Object.keys(left).length && !(pack.intentOverrides || {})[to]) {
+        (pack.intentOverrides || (pack.intentOverrides = {}))[to] = left;
+        wroteOver("intentOver", to, Object.keys(left), null, revOf(c));
+      }
       renameScenario(own.id, to);
       return false;
     });
@@ -22583,7 +22727,10 @@ What is typed here stays in this browser.`;
     const title = cardTitle(findCard(id) || {}), marks = editionMarks(), held2 = marks ? JSON.stringify(marks) : null;
     const before = packSnapshot();
     if (take) takeAsked(id, key, rec);
-    else delete rec.was[key];
+    else {
+      delete rec.was[key];
+      keptOver(id, key, (baseCard(id) || {})[key]);
+    }
     const left = Object.keys(rec.was).length;
     if (!left) delete pack.unanswered[id];
     const back = packUndoFor(before);
@@ -22622,7 +22769,7 @@ What is typed here stays in this browser.`;
     kind = "";
   }
   var put = (s, o) => Object.keys(o).reduce((a, k) => a.split("{" + k + "}").join(String(o[k])), s);
-  var revOf = (r, e) => r != null ? String(r) : editionDay(e || "");
+  var revOf2 = (r, e) => r != null ? String(r) : editionDay(e || "");
   var notesNow = (news2) => {
     const due = leadNotesDue().map((x) => editionNoteText(x, uiLang())).filter(Boolean);
     if (due.length) return due;
@@ -22633,7 +22780,7 @@ What is typed here stays in this browser.`;
   var usedOf = (news2) => news2.items.filter((x) => x.used && x.kind !== "gone");
   var lostOf = (news2) => news2.items.filter((x) => x.used && x.kind === "gone");
   function titleOf(news2) {
-    const R = revOf(news2.r, news2.e), n = usedOf(news2).length, lost = lostOf(news2).length, all = news2.items.length;
+    const R = revOf2(news2.r, news2.e), n = usedOf(news2).length, lost = lostOf(news2).length, all = news2.items.length;
     const say = (k, one, many) => put(counted(k, one, many), { R });
     if (!all) return put(t("Rev {R} loaded"), { R });
     if (n) return say(n, "Rev {R} loaded: {N} reply you use has changed", "Rev {R} loaded: {N} replies you use have changed");
@@ -22776,7 +22923,7 @@ What is typed here stays in this browser.`;
     const held2 = storedCatalog();
     if (!c || !held2) return;
     const news2 = newsFrom(held2, c, editionChanges(held2, c, pack), editionNameOf(c)), now = new Map((c.cards || []).map((m) => [String(m.id), m]));
-    const openN = Math.max(1, shell.openCount()), R = revOf(news2.r, news2.e), used = usedOf(news2).length, all = news2.items.length;
+    const openN = Math.max(1, shell.openCount()), R = revOf2(news2.r, news2.e), used = usedOf(news2).length, all = news2.items.length;
     const title = openN === 1 ? put(t("Rev {R} loads after this conversation"), { R }) : put(t("Rev {R} loads when no conversation is open: {N} are"), { R, N: openN });
     const says = !all ? t("It changes no reply.") : used ? put(counted(used, "It changes {N} reply you use", "It changes {N} replies you use"), {}) + (all > used ? put(t(", {M} in all."), { M: all }) : ".") : counted(all, "It changes {N} reply, none of them one you use.", "It changes {N} replies, none of them one you use.");
     const from = fromOf(news2), note = editionNoteText(c, uiLang());
@@ -22892,7 +23039,7 @@ What is typed here stays in this browser.`;
       el.onclick = el.onkeydown = null;
       return;
     }
-    const words = lead ? put(t("Rev {R} is waiting. Show what it changes"), { R: revOf(lead.rev, editionNameOf(lead).e) }) : offered2 ? put(t("Rev {R} is waiting to be loaded. Show it"), { R: revOf(offered2.rev, editionNameOf(offered2).e) }) : block ? t(block === blocks.newer ? "update needed" : "updates paused") : put(t("Show what changed in rev {R}"), { R: revOf(news2.r, news2.e) });
+    const words = lead ? put(t("Rev {R} is waiting. Show what it changes"), { R: revOf2(lead.rev, editionNameOf(lead).e) }) : offered2 ? put(t("Rev {R} is waiting to be loaded. Show it"), { R: revOf2(offered2.rev, editionNameOf(offered2).e) }) : block ? t(block === blocks.newer ? "update needed" : "updates paused") : put(t("Show what changed in rev {R}"), { R: revOf2(news2.r, news2.e) });
     el.setAttribute("role", "button");
     el.setAttribute("tabindex", "0");
     el.setAttribute("title", words);
@@ -22927,7 +23074,7 @@ What is typed here stays in this browser.`;
     keepNewsNow(news2);
     if (asked && !news2.owed) closeLeadNotes();
     if (asked || !news2.unread) {
-      const R = revOf(news2.r, news2.e);
+      const R = revOf2(news2.r, news2.e);
       statusEvent(put(t(asked ? "Rev {R} loaded" : news2.items.length ? "Rev {R} loaded. No reply you use has changed." : "Rev {R} loaded. No reply has changed."), { R }));
     }
     if (up() && (kind === "news" || kind.indexOf("wait") === 0)) {
@@ -22964,7 +23111,7 @@ What is typed here stays in this browser.`;
     if (gone.length) parts2.push('<button type="button" class="e-rv-part" data-rv-gone aria-expanded="' + goneOpen + '">' + bold(counted(gone.length, "{N} withdrawn", "{N} withdrawn")) + '<svg class="e-rv-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>');
     if (parts2.length === 1) parts2[0] = "<span>" + bold(counted(all, "{N} reply changed", "{N} replies changed")) + "</span>";
     const goneLine = (x) => "<li><b>" + esc(goneTitle(x)) + "</b> <span>" + esc(clean(rowText(x.card))) + "</span>" + (x.mine ? "<small>" + esc(t(x.removed ? "Your own wording of it is now a reply of your own." : "It comes back with your star and your edits.")) + "</small>" : "") + "</li>";
-    return '<div class="e-rv-bar" id="eRevBar"><div class="e-rv-say"><span class="e-rv-rev">' + esc(put(t("Rev {R}, {DATE}"), { R: revOf(news2.r, news2.e), DATE: editionDay(news2.e) })) + "</span>" + parts2.join("") + "</div>" + notesNow(news2).map((n) => '<p class="e-rv-barnote">' + esc(n) + "</p>").join("") + (goneOpen && gone.length ? '<ul class="e-rv-gone">' + gone.map(goneLine).join("") + "</ul>" : "") + "</div>";
+    return '<div class="e-rv-bar" id="eRevBar"><div class="e-rv-say"><span class="e-rv-rev">' + esc(put(t("Rev {R}, {DATE}"), { R: revOf2(news2.r, news2.e), DATE: editionDay(news2.e) })) + "</span>" + parts2.join("") + "</div>" + notesNow(news2).map((n) => '<p class="e-rv-barnote">' + esc(n) + "</p>").join("") + (goneOpen && gone.length ? '<ul class="e-rv-gone">' + gone.map(goneLine).join("") + "</ul>" : "") + "</div>";
   }
   var rowText = (c) => c && (c[lang] != null ? c[lang] : c.en) || "";
   function refreshEditionBar() {
@@ -23169,9 +23316,9 @@ What is typed here stays in this browser.`;
   function setContentNow(v) {
     const next = normalizeContent(v);
     if (!next) return null;
-    const same = JSON.stringify(contentNow) === JSON.stringify(next);
+    const same2 = JSON.stringify(contentNow) === JSON.stringify(next);
     contentNow = next;
-    if (!same) contentChanged();
+    if (!same2) contentChanged();
     return contentNow;
   }
   function teamContentNow() {
@@ -23196,12 +23343,12 @@ What is typed here stays in this browser.`;
   var libraryToldAs = "";
   function tellLibrary(rows) {
     if (!eHasJoin() || !contentNow || !contentNow.team) return Promise.resolve(null);
-    const text = JSON.stringify(rows);
-    if (text === libraryToldAs) return Promise.resolve(null);
-    libraryToldAs = text;
+    const text2 = JSON.stringify(rows);
+    if (text2 === libraryToldAs) return Promise.resolve(null);
+    libraryToldAs = text2;
     let asked;
     try {
-      asked = Promise.resolve(eHost().teamJoin("library", text, ""));
+      asked = Promise.resolve(eHost().teamJoin("library", text2, ""));
     } catch (e) {
       asked = Promise.reject(e);
     }
@@ -23539,12 +23686,12 @@ What is typed here stays in this browser.`;
     return out;
   }
   function headNamed(list2, edition, published) {
-    const same = list2.filter((e) => e.edition === edition && e.published === published);
-    if (same.length < 2) return same[0] || null;
+    const same2 = list2.filter((e) => e.edition === edition && e.published === published);
+    if (same2.length < 2) return same2[0] || null;
     const c = typeof window !== "undefined" && window.E_CATALOG && typeof window.E_CATALOG === "object" ? String(window.E_CATALOG.id || "") : "";
-    let pick = same.filter((e) => e.catalog === c)[0] || null;
+    let pick = same2.filter((e) => e.catalog === c)[0] || null;
     if (!pick) {
-      for (const e of same) if (!pick || e.rev >= pick.rev) pick = e;
+      for (const e of same2) if (!pick || e.rev >= pick.rev) pick = e;
     }
     return pick;
   }
@@ -26086,27 +26233,27 @@ What is typed here stays in this browser.`;
     const px2 = COL_FLOOR * remPx();
     return Math.max(1, Math.floor((avail + COL_GAP) / (px2 + COL_GAP)));
   }
-  function colPlan(kinds, n) {
+  function colPlan(kinds2, n) {
     const out = { mode: "none", runs: [], lead: [], trail: [], seps: 0, cols: n, band: null };
-    if (!kinds || !kinds.length || !(n > 1)) return out;
+    if (!kinds2 || !kinds2.length || !(n > 1)) return out;
     let lastCard = -1, i;
-    for (i = 0; i < kinds.length; i++) if (kinds[i] === "card") lastCard = i;
+    for (i = 0; i < kinds2.length; i++) if (kinds2[i] === "card") lastCard = i;
     if (lastCard < 0) return out;
     let cur = null;
-    for (i = 0; i < kinds.length; i++) {
+    for (i = 0; i < kinds2.length; i++) {
       if (i > lastCard) {
         out.trail.push(i);
         continue;
       }
-      if (kinds[i] === "bandsep") {
+      if (kinds2[i] === "bandsep") {
         cur = { band: 1, items: [i] };
         out.band = cur;
-      } else if (kinds[i] === "sep") {
+      } else if (kinds2[i] === "sep") {
         cur = { sep: 1, items: [i] };
         out.runs.push(cur);
         out.seps++;
       } else if (cur) cur.items.push(i);
-      else if (kinds[i] === "card") {
+      else if (kinds2[i] === "card") {
         cur = { sep: 0, items: [i] };
         out.runs.push(cur);
       } else out.lead.push(i);
@@ -26119,10 +26266,10 @@ What is typed here stays in this browser.`;
       for (i = 0; i < out.runs.length; i++)
         for (let m = 0; m < out.runs[i].items.length; m++) {
           const k = out.runs[i].items[m];
-          if (kinds[k] === "card") {
+          if (kinds2[k] === "card") {
             cards2.push(k);
             (out.divider < 0 ? before : after).push(k);
-          } else if (kinds[k] === "sep" && out.divider < 0 && before.length) out.divider = k;
+          } else if (kinds2[k] === "sep" && out.divider < 0 && before.length) out.divider = k;
           else out.lead.push(k);
         }
       out.cards = cards2;
@@ -26157,14 +26304,14 @@ What is typed here stays in this browser.`;
     if (!kids.length) return;
     const _parent = list.parentNode, _next = list.nextSibling;
     if (_parent) _parent.removeChild(list);
-    const kinds = kids.map((el) => el.matches(".e-span") ? "bandsep" : el.matches(COL_SEP) ? "sep" : el.classList.contains("card") ? "card" : "other");
-    const plan = colPlan(kinds, n);
+    const kinds2 = kids.map((el) => el.matches(".e-span") ? "bandsep" : el.matches(COL_SEP) ? "sep" : el.classList.contains("card") ? "card" : "other");
+    const plan = colPlan(kinds2, n);
     if (plan.mode === "none" && !plan.band) {
       if (_parent) _parent.insertBefore(list, _next);
       return;
     }
     const _units = plan.mode === "groups" ? plan.runs.length : plan.divider >= 0 ? Math.max(plan.before.length, plan.after.length) : (plan.cards || []).length;
-    const _band = plan.band ? plan.band.items.filter((i) => kinds[i] === "card").length : 0;
+    const _band = plan.band ? plan.band.items.filter((i) => kinds2[i] === "card").length : 0;
     n = Math.max(1, Math.min(n, Math.max(_units, _band)));
     if (n < 2) {
       if (_parent) _parent.insertBefore(list, _next);
@@ -26328,8 +26475,8 @@ What is typed here stays in this browser.`;
   function deskSigState(doc, leads) {
     const sig2 = doc.sig;
     const kid = String(sig2 && sig2.keyId != null ? sig2.keyId : ""), id = String(doc.id == null ? "" : doc.id);
-    const byRing = () => eCatalogRing().then((text) => {
-      const ring = v2RingRead(text).ring;
+    const byRing = () => eCatalogRing().then((text2) => {
+      const ring = v2RingRead(text2).ring;
       return v2SigState(doc, ring).then((s) => ({ state: s, pub: s === V2_SIG_VALID ? String(ring[id][kid]) : "" }));
     });
     if (!leads.length) return byRing();
@@ -26706,8 +26853,8 @@ What is typed here stays in this browser.`;
     rowsOf(p).forEach((b) => {
       const key = b.getAttribute("data-sec"), miss = b.classList.contains("edp-miss"), s = says && says[key] || { text: "" };
       const line = b.querySelector(".edp-says"), dot = b.querySelector(".edp-dot");
-      const text = miss ? words.missing || "" : String(s.text || "");
-      if (line.textContent !== text) line.textContent = text;
+      const text2 = miss ? words.missing || "" : String(s.text || "");
+      if (line.textContent !== text2) line.textContent = text2;
       line.classList.toggle("edp-warn", miss || !!s.warn);
       dot.hidden = dirty.indexOf(key) < 0;
       dot.title = words.unsaved || "";
@@ -27091,10 +27238,10 @@ What is typed here stays in this browser.`;
       if (once.has(k)) twice.add(k);
       else once.set(k, j);
     });
-    const same = els.length === was.fields.length;
+    const same2 = els.length === was.fields.length;
     els.forEach((el, i) => {
       const k = edKeyOf(el);
-      const j = was.keys && k ? once.has(k) && !twice.has(k) ? once.get(k) : -1 : same ? i : -1;
+      const j = was.keys && k ? once.has(k) && !twice.has(k) ? once.get(k) : -1 : same2 ? i : -1;
       if (j < 0 || keep && !keep.f(j)) return;
       const v = was.fields[j];
       if (el.type === "checkbox" || el.type === "radio") {
@@ -27112,7 +27259,7 @@ What is typed here stays in this browser.`;
     return edBaseline !== null && edFormState() !== edBaseline;
   }
   function edPlaces(held2, of) {
-    const keys = held2.keys || [], once = /* @__PURE__ */ new Map(), twice = /* @__PURE__ */ new Set(), same = held2.fields.length === of.fields.length;
+    const keys = held2.keys || [], once = /* @__PURE__ */ new Map(), twice = /* @__PURE__ */ new Set(), same2 = held2.fields.length === of.fields.length;
     keys.forEach((k, j) => {
       if (!k) return;
       if (once.has(k)) twice.add(k);
@@ -27121,7 +27268,7 @@ What is typed here stays in this browser.`;
     return of.fields.map((v, i) => {
       const k = (of.keys || [])[i];
       if (held2.keys && k) return once.has(k) && !twice.has(k) ? once.get(k) : -1;
-      return same ? i : -1;
+      return same2 ? i : -1;
     });
   }
   function edTouched(was, base) {
@@ -27297,8 +27444,8 @@ What is typed here stays in this browser.`;
     const pane = Array.prototype.slice.call(scope.querySelectorAll(".lang-pane[data-l]")).filter((p) => p.parentNode === scope && p.dataset.l === to)[0];
     if (!pane) return;
     const suffix = "_" + from, id = inPane && was.id && was.id.slice(-suffix.length) === suffix ? was.id.slice(0, -suffix.length) + "_" + to : "";
-    const same = id ? document.getElementById(id) : null;
-    const el = same && pane.contains(same) ? same : pane.querySelector("input,textarea,select,[contenteditable]");
+    const same2 = id ? document.getElementById(id) : null;
+    const el = same2 && pane.contains(same2) ? same2 : pane.querySelector("input,textarea,select,[contenteditable]");
     if (el) el.focus();
   }
   function modalHead(title, lead, nav, name, place2) {
@@ -28323,20 +28470,20 @@ What is typed here stays in this browser.`;
     });
     refreshDialogReset();
   }
-  function edNote(text) {
+  function edNote(text2) {
     const p = document.createElement("p");
     p.className = "modal-note";
     p.setAttribute("role", "status");
     p.innerHTML = '<span class="modal-note-dot" aria-hidden="true"></span><span class="modal-note-t"></span>';
-    p.querySelector(".modal-note-t").textContent = text;
+    p.querySelector(".modal-note-t").textContent = text2;
     return p;
   }
-  function edSayLine(text) {
+  function edSayLine(text2) {
     const old = modalCard.querySelector(":scope > .modal-note");
     if (old) old.remove();
     const h = modalCard.querySelector(":scope > h2");
     if (!h) return;
-    const p = edNote(text);
+    const p = edNote(text2);
     h.after(p);
     translateTree(p);
   }
@@ -28904,7 +29051,7 @@ What is typed here stays in this browser.`;
     setSemiKind(null);
     hooks.railDecorate(false);
   }
-  function copy(text, msg, stamped, took) {
+  function copy(text2, msg, stamped, took) {
     noteCopy();
     const tab = getActiveTabId();
     const done = () => {
@@ -28912,20 +29059,20 @@ What is typed here stays in this browser.`;
       toast(msg, 0, false, stamped);
     };
     const h = eHost();
-    if (h && typeof h.copyText === "function") h.copyText(text).then((ok) => {
+    if (h && typeof h.copyText === "function") h.copyText(text2).then((ok) => {
       if (ok) done();
       else if (ok !== null) refused();
     }, refused);
     else if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(done, () => fallback(text, done));
-    } else fallback(text, done);
+      navigator.clipboard.writeText(text2).then(done, () => fallback(text2, done));
+    } else fallback(text2, done);
   }
   function refused() {
     toast(eHost() ? t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.") : t("Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed."), TOAST_HAND_MS);
   }
-  function fallback(text, cb) {
+  function fallback(text2, cb) {
     const ta = document.createElement("textarea");
-    ta.value = text;
+    ta.value = text2;
     ta.style.cssText = "position:fixed;opacity:0";
     document.body.appendChild(ta);
     ta.select();
@@ -29172,9 +29319,9 @@ What is typed here stays in this browser.`;
   }
   var factsDrafts = /* @__PURE__ */ new Map();
   var factsTyped = null;
-  function keepFactsDraft(text) {
+  function keepFactsDraft(text2) {
     const at = factsTyped ? factsTyped.at : eLayer(), was = factsTyped ? factsTyped.was : getFactsText();
-    if (text != null && text !== was) factsDrafts.set(at, { text, was, base: factsTyped ? factsTyped.base : factsWords() });
+    if (text2 != null && text2 !== was) factsDrafts.set(at, { text: text2, was, base: factsTyped ? factsTyped.base : factsWords() });
     else factsDrafts.delete(at);
   }
   function factsUnsaved() {
@@ -29241,19 +29388,19 @@ What is typed here stays in this browser.`;
         if (ok) toast(custom ? "Quick facts saved" : "Quick facts match built-in default");
       });
     } else if (discard) {
-      const at = eLayer(), text = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
+      const at = eLayer(), text2 = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
       const base = factsTyped ? factsTyped.base : factsWords();
       factsDrafts.delete(at);
-      if (text != null && text !== was) {
+      if (text2 != null && text2 !== was) {
         offerUndo("Changes not saved", () => {
           exitFactsEdit(false);
-          factsDrafts.set(at, { text, was, base });
+          factsDrafts.set(at, { text: text2, was, base });
           if (eLayer() === at) openFactsPanel();
         }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
         const u = document.getElementById("eUndo");
         if (u) u.eRestart = () => {
           if (eLayer() === at) return true;
-          factsDrafts.set(at, { text, was, base });
+          factsDrafts.set(at, { text: text2, was, base });
           return false;
         };
       }
@@ -31199,8 +31346,8 @@ What is typed here stays in this browser.`;
     searchReorder: () => searchReorder,
     searchShortlist: () => searchShortlist
   });
-  function searchAlnumLen(text) {
-    const m = String(text == null ? "" : text).match(/\p{L}|\p{N}/gu);
+  function searchAlnumLen(text2) {
+    const m = String(text2 == null ? "" : text2).match(/\p{L}|\p{N}/gu);
     return m ? m.length : 0;
   }
   function hybridIds(wordIds, meaningIds) {
@@ -33444,8 +33591,8 @@ What is typed here stays in this browser.`;
     const own = (vars && Array.isArray(vars.list) ? vars.list : []).map((v) => v && v.name).filter(Boolean);
     return { bare: new Set(MARGIN_BARE.concat(MARGIN_KEPT, own)), args: new Set(MARGIN_ARGS.concat(MARGIN_KEPT, own)), own: new Set(own) };
   }
-  function marginTokens(text, known) {
-    const out = [], s = String(text == null ? "" : text);
+  function marginTokens(text2, known) {
+    const out = [], s = String(text2 == null ? "" : text2);
     s.replace(MARGIN_TOKEN, (raw, inner, at) => {
       if (s.charAt(at - 1) === "{" && s.charAt(at + raw.length) === "}") return raw;
       const m = MARGIN_NAME.exec(inner);
@@ -33479,13 +33626,13 @@ What is typed here stays in this browser.`;
   function marginNorm(s) {
     return String(s == null ? "" : s).replace(/\r\n?/g, "\n").trim();
   }
-  function marginCount(text, raw) {
-    return String(text == null ? "" : text).split(raw).length - 1;
+  function marginCount(text2, raw) {
+    return String(text2 == null ? "" : text2).split(raw).length - 1;
   }
-  function marginMarks(text) {
+  function marginMarks(text2) {
     const out = [];
     let at = 0;
-    String(text == null ? "" : text).split("\n").forEach((l) => {
+    String(text2 == null ? "" : text2).split("\n").forEach((l) => {
       const raw = v2PlainMarker(false, l);
       if (raw) out.push({ kind: "mark", at, end: at + l.length, raw, nth: out.length + 1 });
       at += l.length + 1;
@@ -33496,16 +33643,16 @@ What is typed here stays in this browser.`;
     return t("The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.").replace("{LINE}", () => line);
   }
   function marginFindings(o) {
-    const known = o.known, text = String(o.text == null ? "" : o.text), sil = o.silenced || {};
+    const known = o.known, text2 = String(o.text == null ? "" : o.text), sil = o.silenced || {};
     const theirs = new Set(marginTokens(o.base || "", known).map((x) => x.raw));
-    const out = o.plain ? marginMarks(text) : [], nth = {};
-    marginTokens(text, known).forEach((x) => {
+    const out = o.plain ? marginMarks(text2) : [], nth = {};
+    marginTokens(text2, known).forEach((x) => {
       if (x.known || theirs.has(x.raw)) return;
-      if (sil.fields && sil.fields[x.raw] === marginCount(text, x.raw)) return;
+      if (sil.fields && sil.fields[x.raw] === marginCount(text2, x.raw)) return;
       nth[x.raw] = (nth[x.raw] || 0) + 1;
       out.push({ kind: "field", at: x.at, end: x.end, raw: x.raw, nth: nth[x.raw], sug: marginNear(x.inner, known) });
     });
-    if (marginNorm(o.base) && marginNorm(o.whole != null ? o.whole : text) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
+    if (marginNorm(o.base) && marginNorm(o.whole != null ? o.whole : text2) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
       const now = marginNorm(x.text);
       if (!marginNorm(x.base) || now !== marginNorm(x.base)) return;
       if (sil.langs && Object.prototype.hasOwnProperty.call(sil.langs, x.l) && sil.langs[x.l] === now) return;
@@ -33513,12 +33660,12 @@ What is typed here stays in this browser.`;
     });
     return out;
   }
-  function marginReplace(text, f, sug) {
-    const s = String(text == null ? "" : text);
+  function marginReplace(text2, f, sug) {
+    const s = String(text2 == null ? "" : text2);
     return s.slice(0, f.at) + sug + s.slice(f.end);
   }
-  function marginHtml(text, known, bad) {
-    const s = String(text == null ? "" : text);
+  function marginHtml(text2, known, bad) {
+    const s = String(text2 == null ? "" : text2);
     let out = "", i = 0;
     marginTokens(s, known).forEach((x) => {
       out += esc(s.slice(i, x.at));
@@ -33961,7 +34108,7 @@ What is typed here stays in this browser.`;
       boxes,
       own: (n) => known.own.has(n),
       what: (n) => marginWhat(n, known),
-      tokens: (text) => marginTokens(text, known).filter((x) => x.known),
+      tokens: (text2) => marginTokens(text2, known).filter((x) => x.known),
       keepsFocus: () => !!bub2 && bub2.contains(document.activeElement),
       onOpen: () => {
         tokUp = true;
@@ -34718,8 +34865,8 @@ What is typed here stays in this browser.`;
       setEntrySel(mid, vi);
       justPicked(txtEl);
       withAgentName(ps[vi], () => {
-        const text = readyText(m, ps[vi], cl2);
-        if (text != null) copy(text, manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
+        const text2 = readyText(m, ps[vi], cl2);
+        if (text2 != null) copy(text2, manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
           bumpUseCount(mid, cl2, vi, tab);
           setTimeout(() => {
             const now = txtEl.isConnected ? txtEl : list.querySelector('.card[data-id="' + cssEsc(mid) + '"] .txt[data-v="' + vi + '"]');
@@ -36036,8 +36183,8 @@ What is typed here stays in this browser.`;
   function deskOwnerTake(by, salt, who) {
     const s = salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     const mark = (x) => x ? flagSha256(new TextEncoder().encode("etiuda-desk-owner\n" + s + "\n" + x)) : "";
-    const now = { salt: s, by, who: mark(who || ""), address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text = JSON.stringify(now);
-    if (lsGet(DESK_OWNER_KEY) !== text) lsSet(DESK_OWNER_KEY, text);
+    const now = { salt: s, by, who: mark(who || ""), address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text2 = JSON.stringify(now);
+    if (lsGet(DESK_OWNER_KEY) !== text2) lsSet(DESK_OWNER_KEY, text2);
     return now;
   }
   function deskOwnerOther(was, now, left) {
@@ -36913,8 +37060,8 @@ What is typed here stays in this browser.`;
     if (!v.offered || !v.offered.length) return "";
     return signinProvidersHtml(v.offered, false) + (signinCapHolds(v) ? '<p class="sgn-cap">' + esc(t("A work, school or personal account.")) + "</p>" : "") + (v.keeps === false ? '<p class="sgn-cap" data-door-keeps>' + esc(t("This computer cannot keep a sign-in, so Etiuda Desk asks for one at every start.")) + "</p>" : "");
   }
-  function doorNoteHtml(text) {
-    return '<p class="door-off">' + esc(text) + "</p>";
+  function doorNoteHtml(text2) {
+    return '<p class="door-off">' + esc(text2) + "</p>";
   }
   var signinTried = "";
   var DOOR_GENERAL = ["token", "signin", "signin-refused", "signin-token", "signin-unbound", "signin-state", "signin-none"];
@@ -37516,10 +37663,10 @@ What is typed here stays in this browser.`;
       return Promise.resolve(null);
     }
   }
-  function signinCopy(text) {
-    if (!text) return Promise.resolve(false);
+  function signinCopy(text2) {
+    if (!text2) return Promise.resolve(false);
     try {
-      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => false);
+      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text2).then(() => true, () => false);
     } catch (e) {
     }
     return Promise.resolve(false);
@@ -38135,7 +38282,7 @@ What is typed here stays in this browser.`;
       if (icon) b.insertBefore(icon, b.firstChild);
     });
   }
-  function menuLabel(btn, text) {
+  function menuLabel(btn, text2) {
     if (!btn) return;
     let n = null;
     for (let i = 0; i < btn.childNodes.length; i++) {
@@ -38147,8 +38294,8 @@ What is typed here stays in this browser.`;
     }
     if (n) {
       delete n.eI18nSrc;
-      n.nodeValue = text;
-    } else btn.appendChild(document.createTextNode(text));
+      n.nodeValue = text2;
+    } else btn.appendChild(document.createTextNode(text2));
   }
   function wireHeaderMenus() {
     paintMenuIcons();
@@ -41250,14 +41397,14 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/catalog-scope.js
-  function carryCatalogState(c, same) {
+  function carryCatalogState(c, same2) {
     try {
       settleFlags(c, catalogDocOf(c), layerNsOf(c));
     } catch (e) {
     }
-    if (same) carryEdition(c);
+    if (same2) carryEdition(c);
     clearTimeout(tabSaveTimer);
-    if (!same) ssDel(TAB_KEY);
+    if (!same2) ssDel(TAB_KEY);
   }
   function carryEdition(c) {
     if (tabSaveTimer || tabs && tabs.length) {
@@ -41497,20 +41644,20 @@ What is typed here stays in this browser.`;
       return r && r.ok ? { name: r.name, sealed: r.sealed, back: r.back } : null;
     });
   }
-  function exportHolds(c, text) {
+  function exportHolds(c, text2) {
     let back = null;
     try {
-      back = parseCatalogFile(String(text || ""));
+      back = parseCatalogFile(String(text2 || ""));
     } catch (e) {
       return false;
     }
     const words = (v) => String(v == null ? "" : v).replace(/^[ \t]*\[(?:step|alt)\][ \t]*$/gm, "").replace(/\s+/g, " ").trim();
-    const same = (was, now) => !words(was) || words(was) === words(now);
+    const same2 = (was, now) => !words(was) || words(was) === words(now);
     const by = new Map(back.cards.map((m) => [String(m.id), m])), keys = cardStorageKeys().concat("k");
     return c.cards.every((m) => {
       const b = by.get(String(m.id));
-      return !!b && keys.every((k) => same(m[k], b[k]));
-    }) && Object.keys(c.intents || {}).every((k) => (c.intents[k] || []).every((v, i) => same(v, ((back.intents || {})[k] || [])[i]))) && same(c.facts, back.facts);
+      return !!b && keys.every((k) => same2(m[k], b[k]));
+    }) && Object.keys(c.intents || {}).every((k) => (c.intents[k] || []).every((v, i) => same2(v, ((back.intents || {})[k] || [])[i]))) && same2(c.facts, back.facts);
   }
   function exportFellShort(file) {
     toastRefusal(t("{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.").split("{FILE}").join(file));
@@ -41549,9 +41696,9 @@ What is typed here stays in this browser.`;
       return saved.name;
     });
   }
-  function exportCatalogCopy(c, text, file) {
+  function exportCatalogCopy(c, text2, file) {
     const p = c ? pinned(c) : null, from = c && c.id && p && p.pin ? { id: String(c.id), sha: String(p.pin) } : null;
-    return saveCatalogFile(catalogFileStem(catalogNameOfFile(file)) + ".ec", () => String(text || ""), from).then((saved) => {
+    return saveCatalogFile(catalogFileStem(catalogNameOfFile(file)) + ".ec", () => String(text2 || ""), from).then((saved) => {
       if (!saved) return null;
       if (c && !exportHolds(c, saved.back)) {
         exportFellShort(saved.name);
@@ -41683,14 +41830,14 @@ What is typed here stays in this browser.`;
       eCatalogTaken(pin);
       return false;
     }
-    let text = "";
+    let text2 = "";
     try {
-      text = JSON.stringify(doc);
+      text2 = JSON.stringify(doc);
     } catch (e) {
       eCatalogTaken(pin);
       return false;
     }
-    eCatalogTaken(pin, text);
+    eCatalogTaken(pin, text2);
     return true;
   }
   function tellDeclined(c) {
@@ -41708,13 +41855,13 @@ What is typed here stays in this browser.`;
     if (eCatalogSignature(held2) !== eCatalogSignature(found)) return false;
     const doc = catalogDocOf(found);
     if (!doc) return false;
-    let text = "";
+    let text2 = "";
     try {
-      text = JSON.stringify(doc);
+      text2 = JSON.stringify(doc);
     } catch (e) {
       return false;
     }
-    eCatalogTaken(held2.pin, text);
+    eCatalogTaken(held2.pin, text2);
     return true;
   }
   function pinStoredFrom(found) {
@@ -41745,6 +41892,8 @@ What is typed here stays in this browser.`;
     if (!origin.loose) c.grew = { id: String(origin.id), rev: +origin.rev || 0, sha: String(origin.pin) };
     const og = !origin.loose && origin.grew && typeof origin.grew === "object" ? origin.grew : null;
     if (og && (og.root || og.id)) c.grew.root = String(og.root || og.id);
+    const over = c.grew ? editsOverSent() : null;
+    if (over) c.grew.over = over;
     c.desk = { id: who.id, key: who.key, box: who.box };
     if (name) c.desk.name = name;
     const flags = flagFileList();
@@ -41858,11 +42007,11 @@ What is typed here stays in this browser.`;
     return v === "evaluation" || v === "newer" ? v : "";
   }
   function activateCatalog(c, opts) {
-    const same = catalogLoaded() && layerNsOf(c) === eLayer();
+    const same2 = catalogLoaded() && layerNsOf(c) === eLayer();
     const loose = eLayer() === E_NS;
     const ownReplies = loose && (pack.custom || []).length > 0, ownScenarios = loose && (pack.intentCustom || []).length > 0;
     flushLayer();
-    if (!same && !keepOutgoing(!!(opts && opts.keep))) {
+    if (!same2 && !keepOutgoing(!!(opts && opts.keep))) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
       return false;
     }
@@ -41870,7 +42019,7 @@ What is typed here stays in this browser.`;
     if (!storeCatalog(kept)) return false;
     if (opts && opts.sig) lsSet(E_CATALOG_KEY, opts.sig);
     tellTaken(c);
-    carryCatalogState(c, same);
+    carryCatalogState(c, same2);
     nsDel("CatalogNo");
     try {
       if (c && c.sample) nsSet("Sample", "1");
@@ -41886,7 +42035,7 @@ What is typed here stays in this browser.`;
       recordCatalogTrust(c);
     } catch (e) {
     }
-    edCatalogTaken(same);
+    edCatalogTaken(same2);
     hooks.restartDesk();
     if (ownReplies && ownScenarios) sayAfterLoad("The replies and scenarios made without a catalog are kept. They come back when the catalog is ejected.");
     else if (ownReplies) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
@@ -42137,9 +42286,9 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function catalogFromFileText(text, fileName) {
+  function catalogFromFileText(text2, fileName) {
     try {
-      return parseCatalogFile(String(text || ""));
+      return parseCatalogFile(String(text2 || ""));
     } catch (e) {
       toastRefusal(eUnreadableLine(e, fileName));
       return null;
@@ -42151,13 +42300,13 @@ What is typed here stays in this browser.`;
     pendingImport = null;
     if (p) importCatalogText(p.text, p.fileName, p.offTeam);
   }
-  function importCatalogText(text, fileName, offTeam) {
+  function importCatalogText(text2, fileName, offTeam) {
     if (doorHolds()) {
-      pendingImport = { text: String(text || ""), fileName, offTeam: !!offTeam };
+      pendingImport = { text: String(text2 || ""), fileName, offTeam: !!offTeam };
       whenDoorLowers(replayPendingImport);
       return false;
     }
-    const c = catalogFromFileText(String(text || ""), fileName);
+    const c = catalogFromFileText(String(text2 || ""), fileName);
     if (!c) return false;
     hooks.offerPickedCatalog(c, fileName, () => activateCatalog(c, { from: fileName }), !!offTeam);
     return true;
@@ -42213,7 +42362,7 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (h && typeof h.offerDropped === "function" && /[.]ec$/i.test(f.name) && h.offerDropped(f)) return;
     f.text().then(
-      (text) => importCatalogText(text, f.name),
+      (text2) => importCatalogText(text2, f.name),
       () => toastRefusal(fileReadLine(f.name, ""))
     );
   }
@@ -43029,8 +43178,8 @@ What is typed here stays in this browser.`;
     const when = dateWords(l[4] || l[0], { time: true });
     const why = l[2] != null ? String(l[2]) : "";
     const exit = l[3] != null ? " (" + l[3] + ")" : "";
-    const text = [when, why].filter(Boolean).join(", ") + exit;
-    return { v: text || "-", warn: true };
+    const text2 = [when, why].filter(Boolean).join(", ") + exit;
+    return { v: text2 || "-", warn: true };
   }
   function mtHealthRead(id) {
     if (id === "catalog") return mtHealthCatalog();
@@ -43612,14 +43761,14 @@ What is typed here stays in this browser.`;
       return { label: label2, head: label2 ? b.split("\n")[0].trim() : "", text: v2PartText(b) };
     });
   }
-  var meClose = (text) => String(text || "").replace(/\n[ \t]*(?=\n)/g, "").trim();
+  var meClose = (text2) => String(text2 || "").replace(/\n[ \t]*(?=\n)/g, "").trim();
   function meJoin(blocks2, named2) {
     return blocks2.map((b) => {
-      const text = meClose(b.text);
+      const text2 = meClose(b.text);
       const label2 = named2 ? String(b.label || "").replace(/[\]\r\n]/g, "").trim() : "";
-      if (!label2) return text;
+      if (!label2) return text2;
       const head = b.head && v2AltLabel(b.head) === label2 ? b.head : "[alt: " + label2 + "]";
-      return text ? head + "\n" + text : head;
+      return text2 ? head + "\n" + text2 : head;
     }).filter(Boolean).join("\n\n");
   }
   function meRenamed(list2, was) {
@@ -44219,7 +44368,7 @@ What is typed here stays in this browser.`;
     });
     $("#meCancel").onclick = () => dismissModal();
     const panel = modalCard.querySelector(".edp");
-    let margin = null, text = null;
+    let margin = null, text2 = null;
     const silenced = {};
     const cardNow = () => Object.assign({}, m, { c: readCardCatPick(panel) || startCat, lockLang: readMeLockLang(panel) });
     if (panel) {
@@ -44232,7 +44381,7 @@ What is typed here stays in this browser.`;
           markCutText(panel);
         }
       });
-      text = wireMeText(panel, {
+      text2 = wireMeText(panel, {
         card: cardNow,
         changed: () => edPanelDraw(panel),
         show: () => edBringNode(panel),
@@ -44245,10 +44394,10 @@ What is typed here stays in this browser.`;
         const b = e.target.closest(".edp-radio");
         if (!b) return;
         const shape = b.getAttribute("data-shape");
-        if (shape) text.setShape(shape);
+        if (shape) text2.setShape(shape);
         else {
           b.parentNode.querySelectorAll(".edp-radio").forEach((x) => x.classList.toggle("on", x === b));
-          text.see();
+          text2.see();
         }
         meLayoutMarks(panel);
         edPanelDraw(panel);
@@ -44306,7 +44455,7 @@ What is typed here stays in this browser.`;
         catField.value = k;
         edPanelUnmiss(root, meCatBox);
         refreshMeIntentList(readMeIntentIds(root), false, root);
-        if (text) text.see();
+        if (text2) text2.see();
         edPanelDraw(root);
       };
       bindCatPick(meCatBox, true);
@@ -44333,17 +44482,17 @@ What is typed here stays in this browser.`;
     };
     $("#meSave").onclick = () => {
       if (!edCanSave()) return;
-      const text2 = {};
+      const text3 = {};
       CARD_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
         const el = $("#" + meFieldId(f, l)), key = cardFieldKey(f, l);
-        if (el && key) text2[key] = String(el.value || "").trim();
+        if (el && key) text3[key] = String(el.value || "").trim();
       }));
       CARD_SHARED_FIELDS.forEach((f) => {
         const el = $("#me_" + f);
-        if (el) text2[f] = String(el.value || "").replace(/\s*\n\s*/g, " ").trim();
+        if (el) text3[f] = String(el.value || "").replace(/\s*\n\s*/g, " ").trim();
       });
       const primary = CONTENT_LANGS[0];
-      const name = text2[cardFieldKey("t", primary)] || "", say = t;
+      const name = text3[cardFieldKey("t", primary)] || "", say = t;
       const c = readCardCatPick() || startCat;
       const intentIds = keepUndrawnLinks(isNew ? null : findCard(id), readMeIntentIds());
       const alt = $("#meAlt").checked ? 1 : 0;
@@ -44359,7 +44508,7 @@ What is typed here stays in this browser.`;
         message: say("Required"),
         land: () => meFocusField("t", primary)
       });
-      if (!text2[cardFieldKey("body", primary)]) {
+      if (!text3[cardFieldKey("body", primary)]) {
         const box = meBodyBox(primary);
         need.push({
           sec: "content",
@@ -44402,7 +44551,7 @@ What is typed here stays in this browser.`;
         edPanelMiss(modalCard, need);
         return;
       }
-      const marked2 = CONTENT_LANGS.map((l) => ({ l, line: v2PlainMarker(alt, text2[cardFieldKey("body", l)]) })).find((x) => x.line);
+      const marked2 = CONTENT_LANGS.map((l) => ({ l, line: v2PlainMarker(alt, text3[cardFieldKey("body", l)]) })).find((x) => x.line);
       if (marked2) {
         edPanelShow(modalCard, "content");
         meFocusField("body", marked2.l);
@@ -44413,7 +44562,7 @@ What is typed here stays in this browser.`;
       if (isNew || isCustom) {
         const entry = Object.assign(
           { id: isNew ? savedId = uid("u:") : id, c },
-          text2,
+          text3,
           { alt, seq, lockLang, commits, intents: intentsStored }
         );
         carryUnwritten(entry, isNew ? null : pack.custom.find((x) => x && x.id === id));
@@ -44436,7 +44585,7 @@ What is typed here stays in this browser.`;
           else pack.custom.push(entry);
         }
       } else {
-        const full = Object.assign({ c }, text2, {
+        const full = Object.assign({ c }, text3, {
           intents: intentsStored,
           alt: alt ? 1 : 0,
           seq: seq ? 1 : 0,
@@ -46086,7 +46235,7 @@ What is typed here stays in this browser.`;
   function noteForeignSigner(c, wrap, place2) {
     const doc = catalogDocOf(c), sig2 = doc && doc.sig, kid = sig2 && sig2.keyId ? String(sig2.keyId) : "";
     if (!kid) return;
-    Promise.all([catalogTrust(c), eCatalogRing().then((text) => v2RingRead(text).ring).catch(() => null), leadsNow()]).then(([state, ring, leads]) => {
+    Promise.all([catalogTrust(c), eCatalogRing().then((text2) => v2RingRead(text2).ring).catch(() => null), leadsNow()]).then(([state, ring, leads]) => {
       const prints = leads.map((x) => x && x.print).filter(Boolean);
       const forCat = ring && ring[String(c.id || "")];
       const pub = forCat && typeof forCat === "object" ? String(forCat[kid] || "") : "";
@@ -47013,8 +47162,8 @@ What is typed here stays in this browser.`;
     const files = all.filter((f) => !f.desk && !f.builtIn);
     const mine = nsGet("CatalogFile") || "";
     if (mine && held2.pin && !files.some((f) => f.name === mine)) {
-      const same = files.filter((f) => f.id === held2.id && f.sha === held2.pin);
-      if (same.length === 1 && followRenamedFile(mine, same[0].name, same[0].mtime)) {
+      const same2 = files.filter((f) => f.id === held2.id && f.sha === held2.pin);
+      if (same2.length === 1 && followRenamedFile(mine, same2[0].name, same2[0].mtime)) {
         paintCatNow();
         paintCatalogList();
       }
@@ -47093,11 +47242,11 @@ What is typed here stays in this browser.`;
       whenDoorLowers(replayPendingHostFile);
       return;
     }
-    const [text, name, where, asked, why, builtIn, notOnTeam, code] = args;
+    const [text2, name, where, asked, why, builtIn, notOnTeam, code] = args;
     paintCatalogList();
     let c = null;
     try {
-      if (!why) c = parseCatalogFile(text);
+      if (!why) c = parseCatalogFile(text2);
     } catch (e) {
       c = null;
     }
@@ -47171,8 +47320,8 @@ What is typed here stays in this browser.`;
     });
     eOnCatalogListing(onCatalogListing);
     if (typeof h.onPickStanding === "function") h.onPickStanding(setPickStanding);
-    h.onCatalogFile((text, name, where, asked, why, builtIn, notOnTeam, code) => {
-      takeHostCatalogFile([text, name, where, asked, why, builtIn, notOnTeam, code]);
+    h.onCatalogFile((text2, name, where, asked, why, builtIn, notOnTeam, code) => {
+      takeHostCatalogFile([text2, name, where, asked, why, builtIn, notOnTeam, code]);
     });
   }
 
@@ -49993,7 +50142,7 @@ What is typed here stays in this browser.`;
       const gone2 = mine.removedCats === true || v.removed && syncCategoryBase(ns, cat) === void 0, used = gone2 && syncCategoryUsed(ns, cat);
       return Object.assign(got("cat:" + cat, syncCategoryName(ns, cat, mine), gone2 && !used ? "category" : ""), { blocked: used });
     }
-    const m = /^(overrides\/|editBases\/|unanswered\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
+    const m = /^(overrides\/|editBases\/|unanswered\/|editOver\/|intentOver\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
     if (!m) return null;
     const id = m[2], scenario = m[1].startsWith("intent");
     const gone = /removed\[\]$/i.test(m[1]) ? !v.removed : /custom\[\]$/i.test(m[1]) && v.removed;
@@ -51327,8 +51476,8 @@ What is typed here stays in this browser.`;
     }
     const id = entrySel.id;
     withAgentName(ps[vi], () => {
-      const text = readyText(m, ps[vi], l);
-      if (text != null) copy(text, manualToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
+      const text2 = readyText(m, ps[vi], l);
+      if (text2 != null) copy(text2, manualToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(id, l, vi, tab);
         eCopyFeedback(id, vi);
       });
@@ -51349,8 +51498,8 @@ What is typed here stays in this browser.`;
       return true;
     }
     withAgentName(ps[k], () => {
-      const text = readyText(m, ps[k], l);
-      if (text != null) copy(text, manualToastMsg(m, l, k, ps.length), cardCommits(m), (tab) => {
+      const text2 = readyText(m, ps[k], l);
+      if (text2 != null) copy(text2, manualToastMsg(m, l, k, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(m.id, l, k, tab);
         eNoteRecent(m.id, k);
       });
@@ -53930,8 +54079,8 @@ What is typed here stays in this browser.`;
       const clause = req.clause && typeof req.clause === "object" ? req.clause : { "": req.clause };
       const texts = [];
       for (const code of /* @__PURE__ */ new Set([...Object.keys(topic), ...Object.keys(clause)])) {
-        const text = [topic[code], clause[code]].map((x) => String(x || "").trim()).filter(Boolean).join(" - ");
-        if (text && texts.indexOf(text) < 0) texts.push(text);
+        const text2 = [topic[code], clause[code]].map((x) => String(x || "").trim()).filter(Boolean).join(" - ");
+        if (text2 && texts.indexOf(text2) < 0) texts.push(text2);
       }
       if (texts.length) out.push({ id, texts });
     }
@@ -54272,7 +54421,7 @@ What is typed here stays in this browser.`;
     if (!ps.length) return { say: t("No {LANG} version for this reply").replace("{LANG}", l.toUpperCase()) };
     if (vi < 0) return null;
     if (wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m, vi, other, of);
-    let text = null, took = null, refused2 = "";
+    let text2 = null, took = null, refused2 = "";
     withAgentName(ps[vi], () => {
       const r = underSuggestion(of, () => fillForCopy(ps[vi], m, l));
       if (r == null) return;
@@ -54280,11 +54429,11 @@ What is typed here stays in this browser.`;
         refused2 = r.gap;
         return;
       }
-      text = r.text;
+      text2 = r.text;
       took = { id: m.id, l, vi, tab: getActiveTabId() };
     }, null);
     if (refused2) return refused2 === "gender" ? pickAskFor(m, vi, other, of) : { say: notReadyMsg(m, refused2, l) };
-    return text == null ? null : { text, took };
+    return text2 == null ? null : { text: text2, took };
   }
   function pickTook(a) {
     if (!findCard(String(a.id))) return null;
@@ -54300,9 +54449,9 @@ What is typed here stays in this browser.`;
     vi = vi | 0;
     if (vi < 0 || vi >= ps.length) return null;
     withAgentName(ps[vi], () => {
-      const text = underSuggestion(of, () => readyText(m, ps[vi], l));
-      if (text == null) return;
-      copy(text, copiedToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
+      const text2 = underSuggestion(of, () => readyText(m, ps[vi], l));
+      if (text2 == null) return;
+      copy(text2, copiedToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(m.id, l, vi, tab);
         eNoteRecent(m.id, vi);
       });
@@ -54740,6 +54889,7 @@ What is typed here stays in this browser.`;
       shedWordmarkW,
       cardFillKey,
       keepPoolAcross,
+      keepEditsOver,
       capturePills,
       drawPillsCore,
       captureRail,

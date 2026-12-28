@@ -66,6 +66,7 @@ const SLOTS = [
   "shedWordmarkW",
   "cardFillKey",
   "keepPoolAcross",
+  "keepEditsOver",
   "restartDesk",
   "takeSyncedDesk",
   "startForAnother",

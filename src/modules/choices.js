@@ -4,6 +4,7 @@
 import { pack, packSnapshot, packUndoFor, savePack } from "./pack.js";
 import { baseCard, cardTitle, findCard, splitPartsRaw } from "./card-model.js";
 import { takeAsked } from "./card-carry.js";
+import { keptOver } from "./edit-over.js";
 import { cardFieldKey } from "./card-fields.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { v2PartText } from "./catalog-v2.js";
@@ -54,7 +55,7 @@ function answerChoice(id,key,take){
   const title=cardTitle(findCard(id)||{}), marks=editionMarks(), held=marks ? JSON.stringify(marks) : null;
   const before=packSnapshot();
   if(take) takeAsked(id,key,rec);
-  else delete rec.was[key];
+  else { delete rec.was[key]; keptOver(id,key,(baseCard(id)||{})[key]); }
   const left=Object.keys(rec.was).length;
   if(!left) delete pack.unanswered[id];
   const back=packUndoFor(before);

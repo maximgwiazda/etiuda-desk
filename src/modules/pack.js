@@ -46,7 +46,7 @@ function emptyPack(){
     catRoles:{},catIcons:{},catColors:{},useCounts:{},useAt:{},intentCounts:{},searchMisses:0,langs:{en:0,pl:0},
     days:{},dayIds:[],daysSince:"",favourites:[],intentFavourites:[],cardOrder:[],facts:null,intentHidden:[],intentRemoved:[],
     intentOverrides:{},intentCustom:[],
-    baseCards:null,editBases:{},unanswered:{}};
+    baseCards:null,editBases:{},unanswered:{},editOver:{},intentOver:{},catOver:{}};
 }
 let pack=emptyPack();
 // Nothing of the layer put down stays in memory before the next is read.
@@ -233,6 +233,12 @@ function loadPack(){
   if(Array.isArray(pack.baseCards)&&!pack.baseCards.length) pack.baseCards=null;
   if(!pack.unanswered||typeof pack.unanswered!=="object"||Array.isArray(pack.unanswered)) pack.unanswered={};
   else Object.keys(pack.unanswered).forEach(k=>{ const v=pack.unanswered[k]; if(!v||typeof v!=="object"||!v.was||typeof v.was!=="object") delete pack.unanswered[k]; });
+  // What each edit was written over (edit-over.js).
+  ["editOver","intentOver","catOver"].forEach(n=>{
+    const map=v=>!!v && typeof v==="object" && !Array.isArray(v);
+    if(!map(pack[n])) pack[n]={};
+    else Object.keys(pack[n]).forEach(k=>{ if(!map(pack[n][k]) || !map(pack[n][k].was)) delete pack[n][k]; });
+  });
   if(!pack.editBases||typeof pack.editBases!=="object"||Array.isArray(pack.editBases)) pack.editBases={};
   else Object.keys(pack.editBases).forEach(k=>{ if(!pack.editBases[k]||typeof pack.editBases[k]!=="object"||Array.isArray(pack.editBases[k])) delete pack.editBases[k]; });
 }
@@ -281,10 +287,12 @@ function keepBasesFrom(list){
   });
   writePack();
 }
+function keepOver(){ if(typeof hooks.keepEditsOver==="function") hooks.keepEditsOver(); }
 function savePack(dirtyIds){
   const was=ePackEpoch;
   ePackEpoch++;
   keepEditBases();
+  keepOver();
   if(eStatsT){ clearTimeout(eStatsT); eStatsT=0; }
   const ok=writePack();
   /* Every pack mutation lands here, so this is the one hook that cannot be forgotten. Wiring
@@ -354,6 +362,7 @@ function writePack(countsOnly){
    between survives it. */
 function packSnapshot(){ return JSON.stringify(pack); }
 function packUndoFor(was){
+  keepOver();   // a record that went with its edit comes back with it
   const a=JSON.parse(was), b=JSON.parse(JSON.stringify(pack)), steps=[];
   const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
   const key=v=>(v && typeof v==="object") ? (v.id!=null ? "#"+v.id : null) : JSON.stringify(v);
