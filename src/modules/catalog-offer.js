@@ -13,7 +13,7 @@ import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eOnTeamSaid, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile, eCatalogFileAct } from "./host.js";
 import { settleSaid } from "./card-flag.js";
 import { ejectCatalog, putCatalogDown } from "./local-memory.js";
-import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
+import { lsGet, lsSet, lsDel, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
 import { doorHolds, whenDoorLowers, signinOpenNow } from "./signin.js";
 import { placeBubble, hangBubble } from "./bubble.js";
@@ -29,7 +29,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onTeamComes, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onTeamComes, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamMember, noteTeamCatalogs, teamCatalogIds, keepsOwnCatalog, CATALOGS_OWED, teamFill } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./edition-panel.js";
@@ -44,7 +44,7 @@ import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./de
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
 import { tabs, snapshotActiveTab, tabHasWork, paraphrasesAwaited } from "./tabs.js";
-import { wireUpdateGap } from "./update-offer.js";
+import { wireUpdateGap, aboutFront } from "./update-offer.js";
 import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldFromLead, signedAsHeld, signedByLead, heldChangedHands, signedByWriter, leadsAsked, AUTHOR_PRINT, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
@@ -799,7 +799,9 @@ function offerEditionHtml(name){
    Returns whether anything was actually put on screen, which is how an explicit check
    knows to say the file matched. */
 let offerStanding=null, offerShown=null;
-const listingNotified = new Set();
+/* The team's catalogs already told of, {team: [ids]}, kept with the desk so a start says none twice. */
+const TOLD_KEY="eCatalogTold";
+let heardRows=null;
 /* A BUBBLE HANGING FROM THE TOP BAR'S CATALOG NAME, never a window: the desk stays usable under it,
    and a click anywhere else leaves it standing until it is answered. */
 function eOfferCatalogDialog(c,src){
@@ -1117,6 +1119,65 @@ function waitingNow(){
   return gapNext ? gapNext.c : null;
 }
 const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
+/* A TEAM OF SEVERAL CATALOGS opens none by itself. An empty desk lands on the Library, once a run. A desk with a catalog of its
+   own in use is told at admission by one bubble at the catalog's name, between conversations, which takes its turn with the
+   revision's, the sign-in's and the update's and never stands while About is in front. */
+const libraryOpenedFor=new Set();
+let manyTimer=0, manyWatch=null;
+const manyBubble=()=>{ const b=document.getElementById("eTeamCatalogs"); return up(b) ? b : null; };
+const otherUp=mine=>Array.prototype.some.call(document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil"), x=>x!==mine && x.getClientRects().length>0);
+const manyMayStand=()=>atGap() && !revisionDue() && !signinOpenNow() && !aboutFront(); /* plant:several-turn */
+function manyDown(){
+  if(manyWatch){ manyWatch.disconnect(); manyWatch=null; }
+  closeTeamBubble("eTeamCatalogs");
+}
+function manyLater(){
+  manyTimer=setTimeout(teamManySync,GAP_EVERY_MS);
+  if(manyTimer && manyTimer.unref) manyTimer.unref();
+}
+function teamManySync(){
+  if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
+  clearTimeout(manyTimer); manyTimer=0;
+  const l=teamMember(), ids=teamCatalogIds(), held=storedCatalog(), owed=lsGet(CATALOGS_OWED)||"";
+  const theirs=!!held && ids.indexOf(String(held.id||""))>=0;
+  if(!l || ids.length<2 || theirs){
+    /* A team whose whole list is here and is one catalog owes nothing: that one is opened or offered. */
+    if(owed && (theirs || (l && l.team===owed && ids.length===1 && !l.awaitsEdition))) lsDel(CATALOGS_OWED);
+    manyDown();
+    return;
+  }
+  if(!keepsOwnCatalog()){
+    manyDown();
+    if(libraryOpenedFor.has(l.team)) return;
+    if(!atGap() || document.querySelector(".e-launch-veil")){ manyLater(); return; }
+    libraryOpenedFor.add(l.team);
+    lsDel(CATALOGS_OWED);
+    hooks.openManage(); /* plant:several-open-library */
+    return;
+  }
+  if(owed!==l.team){ manyDown(); return; }
+  const mine=manyBubble();
+  if(mine){ if(!manyMayStand()) manyDown(); }
+  else if(manyMayStand() && !otherUp(null)) openManyBubble(l);
+  manyLater();
+}
+function openManyBubble(l){
+  const answered=()=>{ lsDel(CATALOGS_OWED); clearTimeout(manyTimer); manyTimer=0; manyDown(); };
+  const title=teamFill(t("This desk is on {TEAM}"),teamNameOf(l),l.lead) || t("This desk is on a team");
+  const b=openTeamBubble({id:"eTeamCatalogs", labelId:"etcTitle", cls:"e-several-bub", role:"status", hang:true, origin:()=>document.getElementById("catNow"),
+    html:'<h3 id="etcTitle">'+esc(title)+'</h3><p class="ec-sub">'+esc(t("The team's catalogs are in the Library."))+'</p>'
+      +'<div class="tour-actions"><button type="button" class="btn" id="eTeamCatalogsClose">'+esc(t("Close"))+'</button>'
+      +'<button type="button" class="btn primary" id="eTeamCatalogsOpen">'+esc(t("Open the Library"))+'</button></div>',
+    onEscape:answered});
+  if(!b) return;
+  b.wrap.querySelector("#eTeamCatalogsClose").onclick=answered;
+  b.wrap.querySelector("#eTeamCatalogsOpen").onclick=()=>{ answered(); hooks.openManage(); };
+  /* About comes forward between two looks: seen as the page draws it. */
+  if(typeof MutationObserver==="function"){
+    manyWatch=new MutationObserver(()=>{ if(aboutFront()) manyDown(); });
+    manyWatch.observe(document.body,{subtree:true, childList:true, attributes:true, attributeFilter:["hidden","class"]});
+  }
+}
 /* THE CATALOG OF A TEAM AN ADMINISTRATOR'S ORDER BROUGHT, loaded with no press at the first gap between conversations, whatever is in use:
    that one is kept on the desk's list first, and where it cannot be nothing changes and a later try is made. Read as an unasked find is, so
    only bytes the team's own lead signed load. Once in, the shell is told and its bubble says so. */
@@ -1215,7 +1276,7 @@ function askTeamCatalog(){
 }
 onTeamComes(teamCatalogComes);
 onHeldOff(heldOff,heldPrintKnown);
-onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); });
+onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); tellNewCatalogs(); teamManySync(); });
 /* The picker standing, as the shell says: a copy from it names a reply by its id alone, so a revision loaded under it would paste words
    it never showed. Its going down looks for the gap at once. */
 let pickStanding=false;
@@ -1615,6 +1676,31 @@ function listingNoticeFiles(all,held){
   return (all||[]).filter(f=>!f.desk && !f.builtIn && !f.sample && f.id && !(held && held.id===f.id))
     .filter(f=>f.leadSigned===true); /* plant:listing-lead-signed */
 }
+/* A team catalog this desk has not told of: a notification, or where the window is in front, which the shell's notification
+   passes over, the same words as a toast. Those of the first listing for a team count as told. */
+function tellNewCatalogs(){
+  const l=teamLeads().filter(x=>x&&!x.removed)[0];
+  if(!l || !heardRows) return;
+  let told;
+  try{ told=JSON.parse(lsGet(TOLD_KEY)||"{}"); }catch(e){ told=null; }
+  if(!told || typeof told!=="object" || Array.isArray(told)) told={};
+  const first=!Array.isArray(told[l.team]), known=new Set(first ? [] : told[l.team]); /* plant:first-listing-told */
+  const fresh=listingNoticeFiles(heardRows,storedCatalog()).filter(f=>!known.has(String(f.id)));
+  const size=known.size;
+  listingNoticeFiles(heardRows,null).forEach(f=>known.add(String(f.id)));
+  if(first || known.size!==size){ told[l.team]=Array.from(known); lsSet(TOLD_KEY,JSON.stringify(told)); } /* plant:told-kept */
+  /* The catalog an order brings loads by itself and has its own bubble. */
+  if(first || lsGet("eNotifyCatalogOff")==="1" || teamOrder() || arriving) return;
+  /* A new team's first catalog on an empty desk opens by itself. */
+  if(wholeThingEmpty() && (l.awaitsEdition || (!size && known.size===1))) return;
+  for(const f of fresh){
+    const lead=l.lead||"";
+    const title=lead?t("A new catalog from {LEAD}").split("{LEAD}").join(lead):t("A new catalog from the team leader");
+    const body=t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catalogShownName(f.name));
+    if(document.hasFocus && document.hasFocus()) toast(title+". "+body); /* plant:told-in-front */
+    else eNotify({ title, body, target: "library" });
+  }
+}
 let pendingListing=null;
 function replayPendingListing(){
   const all=pendingListing; pendingListing=null;
@@ -1633,23 +1719,10 @@ function onCatalogListing(all){
   paintCatalogList();
   libraryTell(all);
   const adoptedIds=checkAdopted(all);
-  if(lsGet("eNotifyCatalogOff")!=="1"){
-    const tLeads=teamLeads().filter(l=>l&&!l.removed);
-    if(tLeads.length>0){
-      const leadName=(tLeads[0]&&tLeads[0].lead)||"";
-      /* The catalog an order brings loads by itself and has its own bubble. */
-      for(const f of teamOrder()||arriving ? [] : listingNoticeFiles(all,storedCatalog())){
-        const key=f.id||f.name;
-        if(key && !listingNotified.has(key)){
-          listingNotified.add(key);
-          const catName=catalogShownName(f.name);
-          const title=leadName?t("A new catalog from {LEAD}").split("{LEAD}").join(leadName):t("A new catalog from the team leader");
-          const body=t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catName);
-          eNotify({ title, body, target: "library" });
-        }
-      }
-    }
-  }
+  heardRows=all;
+  if(noteTeamCatalogs(listingNoticeFiles(all,null).map(f=>String(f.id))) && wholeThingEmpty() && document.querySelector(".empty-desk")) hooks.render();
+  tellNewCatalogs();
+  teamManySync();
   dropOffersLeft(all);
   const held=storedCatalog();
   if(!held && !catalogLoaded()){ offerToLooseAuthor(all,adoptedIds); return; }

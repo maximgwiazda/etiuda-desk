@@ -108,4 +108,34 @@ function paxSaidOff(name){
   return words.length>1 && (words[0]==="p." || PAX_FEMALE.test(words[0]) || PAX_MALE.test(words[0])) ? words.slice(1).join(" ") : String(name||"");
 }
 function paxCouple(name){ return PAX_PAIR.test(String(name||"")); }
-export { formatPaxName, paxCouple, paxFirstName, paxRetitled, paxSaidOff, paxSurname, paxTitleGender, paxUntitled };
+/* One name in another Polish case: its stem, with the e that drops out, and a case ending. */
+const PAX_CASE_ENDS=["a","u","y","i","ie","e","o","owi","em","iem","om"];
+function paxCased(a,b){
+  return [a, a.replace(/[ao]$/,""), a.replace(/e(?=[^aeiouy]$)/,"")].some(s=>s.length>2 && b.startsWith(s) && PAX_CASE_ENDS.indexOf(b.slice(s.length))>=0);
+}
+/* Whether two names typed into one box are two people: their first names plainly differ. A slip, a changed letter, a diacritic, a cut
+   or a grown form two letters away, another Polish case, and a surname added or typed alone are one name set right. */
+function paxOtherPerson(was,now){
+  const words=s=>paxSaidOff(formatPaxName(s)).replace(/\./g," ").toLowerCase().replace(/ł/g,"l").normalize("NFD").replace(/\p{M}/gu,"").split(" ").filter(Boolean);
+  const first=s=>words(paxSaidOff(paxFirstName(s)))[0]||"";
+  const a=first(was), b=first(now);
+  if(!a || !b) return false;
+  /* An initial and the name it starts. */
+  if((a.length===1 && b[0]===a) || (b.length===1 && a[0]===b)) return false;
+  const far=slips(a,b);
+  if(far<=2 && (a.startsWith(b) || b.startsWith(a) || a.slice(0,3)===b.slice(0,3))) return false;
+  if(paxCased(a,b) || paxCased(b,a)) return false;
+  if((words(now).length===1 && words(was).indexOf(b)>=0) || (words(was).length===1 && words(now).indexOf(a)>=0)) return false;
+  return far > (Math.min(a.length,b.length)>=6 ? 2 : 1);
+}
+/* Letters added, dropped, changed or swapped to turn one word into the other. */
+function slips(a,b){
+  const d=Array.from({length:a.length+1},(_,i)=>[i]);
+  for(let j=0;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++){
+    d[i][j]=Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1 && j>1 && a[i-1]===b[j-2] && a[i-2]===b[j-1]) d[i][j]=Math.min(d[i][j], d[i-2][j-2]+1);
+  }
+  return d[a.length][b.length];
+}
+export { formatPaxName, paxCouple, paxFirstName, paxOtherPerson, paxRetitled, paxSaidOff, paxSurname, paxTitleGender, paxUntitled };

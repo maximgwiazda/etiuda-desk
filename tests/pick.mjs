@@ -805,15 +805,15 @@ try {
   whoInputEl.value = "";
   if (whoEvents.input) whoEvents.input();
   await tick(10);
-  whoInputEl.value = "Janina";
+  whoInputEl.value = "Jan";
   if (whoEvents.input) whoEvents.input();
   await tick(10);
   if (whoEvents.keydown) whoEvents.keydown({ key: "Enter", preventDefault() {} });
   await tick(10);
 
   check(tb2.path.length === pathBefore.length && tb2.path[0] === "c-lamp"
-    && tb2.log.length === logLenBefore && deskPax2.value === "Janina",
-    "2J in the picker, the name is cleared and retyped (input events with an empty value in between), then Enter: the conversation's path and history stay, and the desk's name is the retyped one: "
+    && tb2.log.length === logLenBefore && deskPax2.value === "Jan",
+    "2J in the picker, the same person's name is cleared and retyped (input events with an empty value in between), then Enter: the conversation's path and history stay, and the desk's name is the retyped one: "
     + JSON.stringify([tb2.path, tb2.log.length, deskPax2.value]));
 
   /* The picker's name field shows and sends the desk's own name, #pax's value, whole; never the tab's label. */
@@ -3333,8 +3333,8 @@ try {
     const saved = JSON.parse(ST.ssGet(TB.TAB_KEY)).tabs[0];
     const kept = [named.name, box.value, held.pax, held.lang, saved.pax, saved.lang];
     SCR.closeScreenTab("settings");
-    check(JSON.stringify(kept) === JSON.stringify(["Piotr Nowak", "", "Piotr Nowak", "pl", "Piotr Nowak", "pl"]) && box.value === "Piotr Nowak" && AS.lang === "pl",
-      "cv2 a name and a language set in the picker then are the conversation's, saved at once and there when the screen closes: " + JSON.stringify([kept, box.value, AS.lang]));
+    check(JSON.stringify(kept) === JSON.stringify(["Piotr Nowak", "", "Piotr Nowak", "pl", "Piotr Nowak", "pl"]) && box.value === "Piotr Nowak" && AS.lang === "pl" && held.log.length === 0,
+      "cv2 a name and a language set in the picker then are the conversation's, saved at once and there when the screen closes, another person's name ending what was sent: " + JSON.stringify([kept, box.value, AS.lang]));
     pickAnswer("lang");
     TB.addTab();
     box.value = "Jan Kowalski"; TB.scheduleTabSave();

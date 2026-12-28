@@ -596,6 +596,7 @@ function watchPage(){
 }
 
 export {
+  aboutFront,
   creditParts,
   openUpdatePage,
   syncUpdateOffer,

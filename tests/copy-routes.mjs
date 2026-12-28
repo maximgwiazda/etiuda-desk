@@ -22,15 +22,22 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 42;
+const EXPECTED = 48;
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, notRun = 0;
 function check(ok, line) {
   asserted++;
   if (ok) console.log("  ok   " + line);
   else { failed++; console.log("  FAIL " + line); }
 }
 const tick = ms => new Promise(r => setTimeout(r, ms || 0));
+/* A module with one passage rewritten, its own imports pointed back at the tree. */
+async function planted(file, from, to) {
+  const src = fs.readFileSync(path.join(ROOT, "src", "modules", file), "utf8");
+  if (src.split(from).length !== 2) throw new Error("plant anchor: " + from);
+  return import("data:text/javascript," + encodeURIComponent(src.replace(from, () => to).replace(/from "\.\/([^"]+)"/g, (all, f) => 'from "' + MOD(f) + '"')));
+}
 
 /* ---- a stand-in document: elements a bubble writes, parsed from its own markup ------------ */
 const unq = s => String(s).replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
@@ -611,11 +618,69 @@ try {
       check(credited.answered && credited.from === "c-a9" && credited.to === "",
         "3r a copy the clipboard takes after a switch of tab is a step of the tab it was copied in, not of the tab in front: " +
         JSON.stringify(credited));
+      // 3s a clearly different first name left in the box ends the conversation; a changed letter or an added surname does not:
+      TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+      Dom.grabDom();
+      const leave = typed => { name.focus(); name.value = typed; TB.scheduleTabSave(); name.blur(); };
+      const conv = () => TB.activeConv();
+      leave("Anna Kowalska");
+      LP.bumpUseCount("c-a9", "en"); LP.bumpUseCount("c-b9", "en");
+      const first = conv();
+      const close = ["Hanna", "Hanna Kowalska", "Hanne Kowalska", "Pani Hanne"].map(n => { leave(n); return path() + (conv() === first ? "" : " new"); });
+      leave("Piotr Nowak");
+      const other = { path: path(), renewed: conv() !== first, name: TB.tabs[0].pax };
+      check(close.every(p => p === "c-a9,c-b9") && other.path === "" && other.renewed && other.name === "Piotr Nowak",
+        "3s another customer's name typed over the last ends the conversation, and a close spelling or an added surname keeps it: " +
+        JSON.stringify({ close, other }));
+      // 3t a conversation closed from the strip while a screen is in front leaves the screen there, the last one too:
+      const SC = await import(MOD("screen-tabs.js"));
+      SC.registerScreen("settings", { title: () => "Settings", render: () => "" });
+      TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+      Dom.grabDom();
+      name.value = "Anna"; TB.scheduleTabSave(); TB.addTab(); Dom.grabDom();
+      name.value = "Bartek"; TB.scheduleTabSave(); TB.addTab(); Dom.grabDom();
+      name.value = "Dorota"; TB.scheduleTabSave();
+      const [anna, bartek, dorota] = TB.tabs.map(x => x.id);
+      SC.openScreenTab("settings");
+      const seen = [];
+      for (const id of [dorota, anna, bartek]) {
+        TB.closeTabById(id);
+        seen.push(SC.screenOn + " " + TB.tabs.map(x => x.pax || "-").join("+") + " " + (TB.tabs.find(x => x.id === TB.getActiveTabId()) || {}).pax);
+      }
+      SC.closeScreenTab("settings");
+      check(seen.join("|") === "settings Anna+Bartek Bartek|settings Bartek Bartek|settings - ",
+        "3t closing a conversation with Settings in front keeps Settings there and makes its neighbour the one to return to, the last one too: " +
+        JSON.stringify(seen));
     } finally {
       ND.foldNextDock(); TB.watchTabPath(null);
       fabEl.remove(); delete els["#toast"]; HK.hooks.syncNextDock = hadSync;
       TB.tabs.splice(0, TB.tabs.length);
       globalThis.getComputedStyle = window.getComputedStyle = hadGCS;
+    }
+  }
+  /* 3u and 3v: which two names typed into one box are two people. */
+  { const PN = await import(MOD("pax-name.js"));
+    const read = (lib, pairs) => pairs.map(([a, b]) => (lib.paxOtherPerson(a, b) ? "two" : "one"));
+    const apart = [["Karol", "Karolina"], ["Maria", "Mariusz"], ["Michał", "Michalina"]];
+    const alike = [["Jan", "Janek"], ["Piotr", "Piotrowi"], ["Marek", "Markowi"], ["Paweł", "Pawłowi"], ["Aleksander", "Aleksandrowi"],
+      ["Michael", "Micheal"], ["Anna", "Anna Kowalska"], ["Paul", "Paula"], ["Kuba", "Kubie"]];
+    const u = read(PN, apart).concat(read(PN, alike));
+    check(u.join() === apart.map(() => "two").concat(alike.map(() => "one")).join(),
+      "3u names that only start alike are two people; a corrected letter, an added surname and another Polish case are one: " + u.join(" "));
+    if (PLANTS_OFF) { notRun++; console.log("  NOT RUN 3u plant (ETIUDA_PLANTS=off)"); }
+    else {
+      const red = read(await planted("pax-name.js", "far<=2 && ", ""), apart);
+      check(red.indexOf("one") >= 0, "3u plant: a shared start taken at any distance makes two people one and 3u fails: " + red.join(" "));
+    }
+    const initials = [["J. Kowalski", "Joanna Kowalska"], ["J.Kowalski", "Joanna"], ["Joanna", "J. Kowalska"]];
+    const strangers = [["J. Kowalski", "Anna Kowalska"], ["Sarah", "Mrs Jones"]];
+    const v = read(PN, initials).concat(read(PN, strangers));
+    check(v.join() === initials.map(() => "one").concat(strangers.map(() => "two")).join(),
+      "3v an initial and the name it starts are one person, another initial or a title and surname alone are not: " + v.join(" "));
+    if (PLANTS_OFF) { notRun++; console.log("  NOT RUN 3v plant (ETIUDA_PLANTS=off)"); }
+    else {
+      const red = read(await planted("pax-name.js", "(a.length===1 && b[0]===a) || (b.length===1 && a[0]===b)", "false"), initials);
+      check(red.indexOf("two") >= 0, "3v plant: the initial's rule taken out, the completed name is another person and 3v fails: " + red.join(" "));
     }
   }
   /* 4a A conversation given back by Bring back names its scenarios by id, read while its own catalog was in view: the restore finds each by
@@ -703,8 +768,8 @@ try {
   console.log("  FAIL the run threw: " + String(e && e.stack || e).split("\n").slice(0, 4).join(" | "));
 }
 
-const complete = asserted >= EXPECTED;
-console.log("\n#counts checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED);
+const complete = asserted + notRun >= EXPECTED;
+console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun + " expected=" + EXPECTED);
 console.log(complete && !failed ? "RESULT: ok " + asserted + " check(s)"
   : "RESULT: FAIL " + failed + " failed" + (complete ? "" : ", and only " + asserted + " of " + EXPECTED + " ran"));
 process.exit(Math.min(63, failed + (complete ? 0 : 1)));

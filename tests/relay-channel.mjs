@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 554; /* 534 and kl1 to kl12 with nine plants and old1 to old3, less rmo1d, rmo2d, rmo4b and rmo4c; 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 558; /* 554 and 960b, 960c with their plants; 534 and kl1 to kl12 with nine plants and old1 to old3, less rmo1d, rmo2d, rmo4b and rmo4c; 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -9530,6 +9530,61 @@ if (partOn("p960")) {
     await lead.ch.stop();
   } catch (e) {
     check(false, "harness (the leg 960a): " + (e && e.stack ? e.stack : e));
+  }
+}
+
+/* A publish meets the desk's one passing refusal, or lands while its socket is still opening: nothing announces it again,
+   and no poll is due, so it arrives only where the channel asks again by itself. */
+async function missedOnce(mod, how) {
+  const k1 = crypto.randomBytes(32);
+  const deskKey = keyPair(true);
+  const tm = await freshTeam([deskKey]);
+  const tag = how + "-" + tm.rt.slice(0, 8);
+  const ONE = "{\"kind\":\"etiuda-sealed\",\"note\":\"quay edition one\"}\n";
+  const TWO = "{\"kind\":\"etiuda-sealed\",\"note\":\"quay edition two\"}\n";
+  const lead = opened(C, "960-lead-" + tag, tm, LEAD, "root", { keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1 });
+  put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 1, [member(deskKey)]));
+  put(lead.mirror, "guide.ec", ONE);
+  lead.ch.start();
+  await settle(lead);
+  const deskT = transport("960-desk-" + tag);
+  let refuse = 0, on = null;
+  const request = async (m, u, h, b) => {
+    if (refuse && /\/since\//.test(u)) { refuse--; return { status: 503, header: () => null, bytes: Buffer.from("{\"error\":\"unavailable\"}") }; }
+    return deskT.request(m, u, h, b);
+  };
+  const connect = how === "open" ? (url, headers, handlers) => { on = handlers; return { opens: true, send() {}, close() {} }; }
+    : (url, headers, handlers) => { on = handlers; return { send() {}, close() {} }; };
+  const desk = opened(mod, "960-desk-" + tag, tm, deskKey, "desk:" + deskKey.keyId, {
+    keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1, request, connect,
+  });
+  desk.ch.start();
+  await desk.ch.idle();
+  await until(() => read(desk.mirror, "guide.ec") === ONE && !!on, 10000);
+  await desk.ch.idle();
+  put(lead.mirror, "guide.ec", TWO);
+  await settle(lead);
+  if (how === "open") on.open();
+  else { refuse = 1; desk.ch.kick(); }
+  const caught = await until(() => read(desk.mirror, "guide.ec") === TWO, 8000);
+  await desk.ch.stop();
+  await lead.ch.stop();
+  return !!caught;
+}
+if (partOn("p960")) {
+  for (const [id, how, plant, what] of [["960b", "refused", "plant:passing-retry", "a desk answered 503 once after a publish asks again by itself and has the revision"],
+    ["960c", "open", "plant:socket-open-ask", "a publish that lands while the desk's socket is opening arrives once it opens"]]) {
+    try {
+      const got = await missedOnce(C, how);
+      check(got, id + " " + what + ": arrived " + got);
+      if (PLANTS_OFF) skip(id + "-plant lifting " + plant + " leaves the desk on the old revision");
+      else {
+        const p = await liftChannel(plant, async mod => (await missedOnce(mod, how)) === false);
+        check(p.turned && p.back, id + "-plant lifting " + plant + " leaves the desk on the old revision: " + p.detail);
+      }
+    } catch (e) {
+      check(false, "harness (the leg " + id + "): " + (e && e.stack ? e.stack : e));
+    }
   }
 }
 

@@ -528,7 +528,7 @@ function assess(w) {
   for (const t of reqs) {
     const why = t.route ? bodyWhy(w, t) : "";
     if (why) bad.push(why);
-    if (t.init.join(",") !== "body,cache,credentials,headers,method,redirect" && !t.socket) bad.push("fetch options " + t.init.join(","));
+    if (t.init.join(",") !== "body,cache,credentials,headers,method,redirect,signal" && !t.socket) bad.push("fetch options " + t.init.join(","));
     if (!t.socket && t.credentials !== "omit") bad.push("credentials " + t.credentials);
   }
   for (const f of frames.filter(x => x.kind === "frame-out")) { const j = jsonOf(f.body); if (!only(j, ["type"], ["type"]) || j.type !== "ping") bad.push("a frame sent " + keysOf(j)); }

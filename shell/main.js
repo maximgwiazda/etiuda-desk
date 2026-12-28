@@ -147,8 +147,11 @@ const deskProxy = proxyNet.proxyAsker({
   ask: info => new Promise(resolve => { proxyAsks.set(++proxyAskSeq, { info, resolve }); proxyAskShow(); }),
   say: line => console.error("etiuda: " + line),
 });
-function deskFetch(u, init) {
-  if (net && typeof net.request === "function") return proxyNet.fetchThrough(net, u, init, deskProxy.forRequest()).catch(e => { proxyRecheck(e); throw e; }); /* plant:desk-fetch-login */
+function deskFetch(u, init, waiting) {
+  const login = net && typeof net.request === "function" ? deskProxy.forRequest() : null;
+  /* `waiting(1)` as a proxy's question opens, `waiting(-1)` once it is answered or given up. */
+  const asked = !waiting ? login : (info, answer) => { waiting(1); login(info, (...said) => { waiting(-1); answer(...said); }); }; /* plant:relay-asking */
+  if (net && typeof net.request === "function") return proxyNet.fetchThrough(net, u, init, asked).catch(e => { proxyRecheck(e); throw e; }); /* plant:desk-fetch-login */
   return net && typeof net.fetch === "function" ? net.fetch(u, init) : Promise.reject(new Error("no network here"));
 }
 /* Every question still open goes to the page whenever it loads, so one asked before the window opened waits for it. */
@@ -7117,14 +7120,42 @@ function teamKeyAt(team, epoch) {
   return key && key.length === 32 ? key : null;
 }
 /* The relay's calls through Chromium's network stack where Electron has it, so the system's proxy and certificate store
-   apply, else node's; an address that is not https is refused before anything is sent. */
+   apply, else node's; an address that is not https is refused before anything is sent. NO CALL CAN HANG: one is bounded by
+   its idleness, never its total, and before the answer the wait adds the body it sends at a floor rate. */
 async function relayRequest(method, url, headers, body) {
   if (!/^https:\/\//.test(String(url))) throw new Error("the relay is reached over https only");
   const init = { method: method, headers: headers, body: body || undefined, redirect: "error", cache: "no-store" };
   init.credentials = "omit"; /* plant:relay-credentials */
-  const res = await (net && typeof net.fetch === "function" ? deskFetch(url, init) : fetch(url, init)); /* plant:relay-fetch-proxy */
-  const bytes = Buffer.from(await res.arrayBuffer());
-  return { status: res.status, header: n => res.headers.get(n), bytes: bytes };
+  const IDLE_MS = 30000, FLOOR_BYTES_PER_S = 8192;
+  const stop = new AbortController();
+  let timer = null, late = null, wait = 0, asking = 0, over = false;
+  const overdue = new Promise((resolve, reject) => { late = reject; });
+  overdue.catch(() => {});
+  const bound = step => Promise.race([step, overdue]);
+  const arm = ms => {
+    clearTimeout(timer);
+    wait = ms;
+    if (asking || over) return;
+    timer = setTimeout(() => { late(new Error("no answer within " + Math.round(ms / 1000) + " s")); stop.abort(); }, ms); /* plant:relay-bounded */
+  };
+  init.signal = stop.signal;
+  /* A person typing a proxy's password is no stalled call: the wait stands still and starts whole once they have answered. */
+  const waiting = d => { asking += d; if (asking) clearTimeout(timer); else arm(wait); };
+  arm(IDLE_MS + Math.ceil(((body ? body.length : 0) * 1000) / FLOOR_BYTES_PER_S));
+  try {
+    const res = await bound(net && typeof net.fetch === "function" ? deskFetch(url, init, waiting) : fetch(url, init)); /* plant:relay-fetch-proxy */
+    const chunks = [];
+    const reader = res.body && typeof res.body.getReader === "function" ? res.body.getReader() : null;
+    arm(IDLE_MS);
+    if (!reader && typeof res.arrayBuffer === "function") chunks.push(Buffer.from(await bound(res.arrayBuffer())));
+    while (reader) {
+      const step = await bound(reader.read());
+      if (step.done) break;
+      chunks.push(Buffer.from(step.value));
+      arm(IDLE_MS);
+    }
+    return { status: res.status, header: n => res.headers.get(n), bytes: Buffer.concat(chunks) };
+  } finally { over = true; clearTimeout(timer); }
 }
 /* The socket the relay announces new blobs on, with the session in its header; null where this runtime has none, and the
    layer then asks on a timer. `opens` says the layer is told when it opens, so a close before that reads as refused. */
@@ -13997,6 +14028,19 @@ async function signinRenewNow(o) {
   else if (s.held && s.held.cert && s.held.reached === false) storeTurn(); /* plant:store-renew-unreached */
   return r.said;
 }
+/* A wake can come before the network does: a renewal from a wake, the network's return or the hourly timer that reached nobody asks
+   again SIGNIN_AGAIN_MS later, SIGNIN_AGAIN_MAX times at most. */
+const SIGNIN_AGAIN_MS = 60 * 1000, SIGNIN_AGAIN_MAX = 3;
+let signinAgain = 0, signinAgainTimer = null;
+function signinRenewRetry(o) {
+  signinRenewNow(o).then(() => {
+    const h = signinState().held;
+    if (!h || h.reached !== false || signinAgainTimer || signinAgain >= SIGNIN_AGAIN_MAX) return;
+    signinAgain++;
+    signinAgainTimer = setTimeout(() => { signinAgainTimer = null; signinRenewRetry(o); }, SIGNIN_AGAIN_MS); /* plant:renew-unreached-again */
+    if (signinAgainTimer && signinAgainTimer.unref) signinAgainTimer.unref();
+  }).catch(() => {});
+}
 function signinResumeRenew() {
   if (PLACED_ASIDE || harnessLaunch() || !net || typeof net.fetch !== "function") return;
   const held = signinState().held;
@@ -14006,7 +14050,8 @@ function signinResumeRenew() {
   /* A wake whose late hourly timer has just renewed asks nothing more: one renewal a wake (armSigninRenew). */
   if (signinAskedAt && now >= signinAskedAt && now - signinAskedAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */
   signinResumeAt = now;
-  signinRenewNow().catch(() => {}); /* plant:resume-renew */
+  signinAgain = 0;
+  signinRenewRetry(); /* plant:resume-renew */
 }
 /* THE TEAM ENDED ON ITS RELAY (the lapse step "ended", met at the push socket's close or the next hello): most often its members were
    moved, and the service issues their move doors before it ends the team, so a renewal now brings this desk's. One renewal at an
@@ -14039,7 +14084,8 @@ function armSigninRenew() {
       const looks = signinRenewDue(now);
       signinAskedAt = now;
       if (looks) signinDailyAt = now;
-      signinRenewNow({ look: looks }).catch(() => {}); /* plant:tick-renews */
+      signinAgain = 0;
+      signinRenewRetry({ look: looks }); /* plant:tick-renews */
     }
     signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */
     if (signinTimer.unref) signinTimer.unref();
@@ -15317,12 +15363,12 @@ function tabsWork(text) {
 function tabsTyped(s) {
   if (typeof s === "string") try { s = JSON.parse(s); } catch { return false; }
   const t = s && s.typing;
-  return !!t && typeof t === "object" && ((Array.isArray(t.editors) && t.editors.length > 0) || (!!t.facts && typeof t.facts === "object" && Object.keys(t.facts).length > 0) || !!(t.flag && typeof t.flag.note === "string"));
+  return !!t && typeof t === "object" && ((Array.isArray(t.editors) && t.editors.length > 0) || (!!t.facts && typeof t.facts === "object" && Object.keys(t.facts).length > 0) || (Array.isArray(t.flag) && t.flag.length > 0));
 }
 function typingJoin(a, b) {
   const eds = x => (x && Array.isArray(x.editors) ? x.editors : []), facts = x => (x && x.facts && typeof x.facts === "object" ? x.facts : {});
-  const flag = (a && a.flag) || (b && b.flag);
-  return Object.assign({ editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) }, flag ? { flag } : {});
+  const flags = x => (x && Array.isArray(x.flag) ? x.flag : []), flag = flags(a).concat(flags(b).filter(x => !flags(a).some(y => y.card === x.card && y.at === x.at)));
+  return Object.assign({ editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) }, flag.length ? { flag } : {});
 }
 /* A session holding work: a conversation with something in it, or typing not saved. */
 const tabsHeld = text => tabsWork(text).length > 0 || tabsTyped(text);
@@ -16785,11 +16831,7 @@ function pickStandingTell(on) {
 /* The desk's own window, forward and focused: where a reply needs the agent's name first, and where
    the hotkey lands while the page cannot answer. */
 function focusDesk() {
-  const win = theWindow;
-  if (!win || win.isDestroyed()) return;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  win.focus();
+  showDesk(theWindow);
 }
 /* The hash of the last selection counted as an opening with suggestions, so one message is counted once. */
 let lastCountedText = "";
@@ -17249,7 +17291,8 @@ function createWindow() {
     win.etiudaShown = true;
     if (OFFSCREEN_SHOWN) win.showInactive();
     else if (OFFSCREEN) { win.webContents.send("etiuda:shown"); return; }
-    else if (launchHidden()) { win.webContents.send("etiuda:shown"); return; }
+    /* A hidden start of a window saved maximised owes the maximise to its first showing (showDesk). */
+    else if (launchHidden()) { win.etiudaMaximise = !!(place && place.maximized); win.webContents.send("etiuda:shown"); return; } /* plant:hidden-maximise */
     else if (place && place.maximized) { win.maximize(); win.focus(); }
     else win.show();
     console.log("etiuda: window shown on " + shownOn);
@@ -17263,7 +17306,7 @@ function createWindow() {
   let maximized = !!(place && place.maximized), placeSave = null;
   const keepPlace = () => {
     if (PLACED_ASIDE || win.isDestroyed()) return;
-    if (!win.isMinimized()) maximized = win.isMaximized();
+    if (!win.isMinimized() && !win.etiudaMaximise) maximized = win.isMaximized(); /* plant:hidden-keeps-place */
     clearTimeout(placeSave);
     placeSave = setTimeout(() => saveWindowPlace(win, maximized, restoreTo), 500);
   };
@@ -17291,7 +17334,7 @@ function createWindow() {
   wireHold(win, () => {
     if (PLACED_ASIDE) return;
     clearTimeout(placeSave);
-    if (!win.isMinimized()) maximized = win.isMaximized();
+    if (!win.isMinimized() && !win.etiudaMaximise) maximized = win.isMaximized(); /* plant:hidden-keeps-place */
     saveWindowPlace(win, maximized, restoreTo);
   });
 
@@ -17529,6 +17572,7 @@ function showDesk(win) {
   const w = live(win) ? win : (live(theWindow) ? theWindow : null);
   if (!w) return;
   try { if (typeof w.isMinimized === "function" && w.isMinimized() && typeof w.restore === "function") w.restore(); } catch { /* left as it is */ }
+  try { if (w.etiudaMaximise && typeof w.maximize === "function") { w.etiudaMaximise = false; w.maximize(); } } catch { /* shown as built */ }
   try { if (typeof w.show === "function") w.show(); } catch { /* already on screen */ }
   try { if (typeof w.focus === "function") w.focus(); } catch { /* focus stayed */ }
 }

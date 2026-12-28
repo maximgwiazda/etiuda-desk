@@ -72,7 +72,7 @@ function rewordWhy(r){
   const w=r && r.why;
   return w==="toolong" ? ["Too long to paraphrase: the limit is 4000 characters.",false]
     : w==="paused" || w==="busy" ? ["The paraphrasing service is busy. Try again in a moment.",true]
-    : w==="lost" ? ["The result lost a name or a part of the reply, so it is not shown.",true]
+    : w==="lost" ? ["The result does not have the same names and parts as the reply, so it is not shown.",true]
     : w==="switch" || w==="model" || w==="unavailable" || w==="refused" || w==="off" ? ["Paraphrasing is not available now.",false]
     : ["The paraphrasing service did not answer.",true];
 }
@@ -86,6 +86,15 @@ function rewordLineHtml(m){
   return replyLine("e-line-done", "<b>"+esc(t(rwAct(rw.act)[1]))+"</b>"+esc(t("not saved")),
       lineAct("back", t("Put back"))+lineAct("again", t("Another try"))+lineAct("keep-rw", t("Save"), true))
     +(rw.no ? replyLine("e-line-fail", ICON_LINT_WARNING+esc(marginMarkWords(rw.no)), "") : "");
+}
+/* The line above a paraphrase whose numbers are not the reply's, as the shell compared them (shell/desk-ai.cjs). */
+function rewordNumbersHtml(m){
+  const rw=rewordShown(m), n=rw && rw.numbers;
+  if(!n) return "";
+  const a=n.missing.join("; "), b=n.extra.join("; ");
+  const said=a && b ? t("Numbers differ. In the original: {A}. Here: {B}.").split("{A}").join(a).split("{B}").join(b)
+    : a ? t("Numbers only in the original: {A}.").split("{A}").join(a) : t("Numbers only here: {B}.").split("{B}").join(b);
+  return replyLine("e-line-fail e-line-nums", ICON_LINT_WARNING+esc(said), ""); /* plant:reword-numbers-line */
 }
 /* The words a paraphrase brought, tinted by phrase as the revision marks its own; what they took the place of is not shown. */
 const FILL_SPANS=[[FILL_A,'<span class="fillx">'],[FILL_B,"</span>"],[FILL_M_A,'<span class="fillmiss">'],[FILL_M_B,"</span>"]];
@@ -125,7 +134,7 @@ function rewordStart(id,act,how){
     if(!rewordKeepsShape(from, r.text, !!m.alt)) return fail({why:"lost"});
     rewordRunDrop(id,conv,L);
     const now=findCard(id);
-    if(now && cardText(now,"body",L)===from) rewordKeep(id, {L:L, from:from, text:r.text, act:act, how:how||"", at:eLayer()}, conv);
+    if(now && cardText(now,"body",L)===from) rewordKeep(id, {L:L, from:from, text:r.text, act:act, how:how||"", numbers:r.numbers||null, at:eLayer()}, conv);
     hooks.rebuildCards();
   }, ()=>fail(null));
 }
@@ -244,6 +253,7 @@ export {
   rewordButtonHtml,
   rewordKeepsShape,
   rewordLineHtml,
+  rewordNumbersHtml,
   rewordLineAct,
   rewordDiffParts,
   openRewordMenu,

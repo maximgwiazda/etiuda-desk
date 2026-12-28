@@ -128,7 +128,7 @@ const W = {
     },
     seat: "Seat",
     aBtn: "Save your own work as files…",
-    aCap: "What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.",
+    aCap: "What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the issues it reported. Catalogs themselves are not saved.",
     bH: "This build of Etiuda Desk cannot sign in.",
     bL: "It was made without a way to sign in, so no catalog opens here.",
     cH: "Etiuda Desk works on the computer, as a desktop app.",
@@ -209,7 +209,7 @@ const DZ = {
     points: ["The sign-in is checked at etiuda.dev.",
       "The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name, email address and picture. Other team leaders and people on the same team see the name only.",
       "If the account has no licence, signing in starts a 14-day trial.",
-      "A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically."],
+      "A team leader's invitation appears here."],
     mLine: "Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.",
     mRule: "One person, up to three computers. Pooled desktops count as one.",
     /* Moved: fourth point ("The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one makes its place available.") cut so the limit is said once in the rule line above. */
@@ -240,7 +240,7 @@ const DZ = {
     points: ["Logowanie jest sprawdzane na etiuda.dev.",
       "Imię, nazwisko, adres e-mail i zdjęcie z tego konta widzą właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
       "Jeśli konto nie ma licencji, logowanie rozpoczyna 14-dniowy okres próbny.",
-      "Tutaj pojawia się zaproszenie od lidera zespołu. Jeśli konto należy już do zespołu, katalog zespołu otworzy się automatycznie."],
+      "Tutaj pojawia się zaproszenie od lidera zespołu."],
     mLine: "Należy zalogować się służbowym kontem Microsoft. O tym, kto korzysta z Etiudy, decyduje dział IT organizacji.",
     mRule: "Jedna osoba, najwyżej trzy komputery. Pulpity z puli liczą się jako jeden.",
     /* Moved: fourth point ("Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Komputery współdzielone liczą się jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce.") cut so the limit is said once. */

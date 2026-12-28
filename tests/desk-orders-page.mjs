@@ -26,6 +26,11 @@
  *   op16 the question comes again for a team left and joined again
  *   op17 its Yes loads the file as it stands
  *   op18 an untouched sample is not kept on the list, an edited one is
+ *   op19 on a team with no catalog yet, the empty desk says so in one sentence and offers no join
+ *   op20 on a team of two catalogs, the empty desk offers no join and the Library opens on them by itself, once
+ *   op21 admitted to a team of two with a catalog in use: one bubble at the catalog's name, between conversations, until answered
+ *   op22 a team catalog is announced once, those of the first listing not at all, and with the window in front by a toast
+ *   op23 a new team's first catalog, arriving on an empty desk, is not announced as ready to open
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -40,8 +45,10 @@ const V2 = await import("../src/modules/catalog-v2.js");
 
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
-let fails = 0, checks = 0;
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+let fails = 0, checks = 0, notRun = 0, planting = null;
 const check = (ok, what, detail) => {
+  if (planting) { planting.push(!!ok); return; }
   checks++;
   console.log((ok ? "  ok   " : "  FAIL ") + what + (ok || detail === undefined ? "" : ": " + JSON.stringify(detail)));
   if (!ok) fails++;
@@ -87,6 +94,7 @@ const host = init => {
     catalogFiles: () => Promise.resolve(st.files), catalogLeads: () => Promise.resolve(st.keys),
     readCatalogFile: name => { ask("read " + name); return Promise.resolve(st.texts[name] ? { name, text: st.texts[name] } : { name, text: "" }); },
     onCatalogListing: f => { heard.list.push(f); }, onCatalogFile: () => {}, onTeamJoin: f => { heard.join.push(f); },
+    notify: o => ask("notify " + o.title + " | " + o.body),
     teamJoin: (op, a) => {
       if (op === "content") return Promise.resolve({ team: "", private: [], listed: [], teamCatalogPins: [] });
       if (op !== "state" && op !== "leads" && op !== "library") ask(op + " " + a);
@@ -586,17 +594,145 @@ legs.op18 = async () => {
   check(untouched.use === "claims-porto" && untouched.rows === 1 && edited.use === "claims-porto" && edited.rows === 2,
     "op18 an untouched sample leaves the list of a team's folder as before, and an edited one stays", { untouched, edited });
 };
+/* A second catalog of the new team, and the desk as the shell tells it once let in: no file named, since there are two. */
+const CAT_TWO = catalogOf(NEW, "claims-faro", 1);
+const EMPTY = over => base(Object.assign({ files: [], boot: "", texts: {}, view: { sealed: null, join: null, joined: null, leads: [row(NEW)] } }, over));
+const emptySaid = page => page.evaluate(() => ({ text: (document.querySelector("#list .empty-desk") || {}).textContent || "", panel: !!document.querySelector("#emptyJoinPanel"), load: !!document.querySelector("#emptyLoad") }));
+legs.op19 = async () => {
+  const seen = {};
+  for (const lang of ["en", "pl"]) {
+    const page = await desk(EMPTY({ view: { sealed: null, join: null, joined: null, leads: [row(NEW, { awaitsEdition: true })] } }), { empty: true, lang });
+    await sleep(1500);
+    seen[lang] = await emptySaid(page);
+    seen[lang].text = seen[lang].text.replace(/\u00a0/g, " ");
+    await page.close();
+  }
+  check(seen.en.text.indexOf("This desk is on Claims Porto. The team's first catalog opens here once it is published.") >= 0 && !seen.en.panel && seen.en.load
+    && seen.pl.text.indexOf("To stanowisko należy do zespołu Claims Porto. Pierwszy katalog zespołu otworzy się tutaj po opublikowaniu.") >= 0 && !seen.pl.panel,
+    "op19 on a team with no catalog yet the empty desk says so in one sentence, with no join panel, in English and in Polish", seen);
+};
+legs.op20 = async () => {
+  const page = await desk(EMPTY({}), { empty: true });
+  await set(page, { files: [CAT_NEW.row, CAT_TWO.row], view: { sealed: null, join: null, joined: { team: NEW.team, file: "" }, leads: [row(NEW)] } });
+  await sleep(2000);
+  const there = await page.evaluate(() => [...document.querySelectorAll("#screenHost #mgCatList .ec-row b")].map(b => b.textContent).sort().join());
+  const bub = await page.evaluate(() => !!document.querySelector("#eTeamCatalogs:not(.e-gone)"));
+  await page.evaluate(() => document.querySelector("#tabsBar .tab.screen .tab-x").click());
+  await sleep(2000);
+  const shut = await page.evaluate(() => !document.querySelector("#mgCatList"));
+  const empty = await emptySaid(page);
+  check(there === "claims-faro.ec,claims-porto.ec" && !bub && shut && !empty.panel && empty.load && empty.text.indexOf("first catalog") < 0,
+    "op20 on a team of two catalogs the Library opens on them by itself, once, and the empty desk behind it offers no join", { there, bub, shut, empty });
+  await page.close();
+};
+legs.op21 = async () => {
+  const own = Object.assign({}, CAT_OLD.row, { leadSigned: false });
+  const start = lang => desk(base({ view: ALONE, files: [own], keys: [{ keyId: NEW.keyId, public: NEW.pub }] }), { lang });
+  const let_in = { files: [CAT_NEW.row, CAT_TWO.row], view: Object.assign({}, ALONE, { joined: { team: NEW.team, file: "" }, leads: [row(NEW)] }) };
+  const read = page => page.evaluate(() => { const b = document.querySelector("#eTeamCatalogs:not(.e-gone)"); return b ? [b.querySelector("h3").textContent, b.querySelector("p").textContent,
+    ...[...b.querySelectorAll("button")].map(x => x.textContent + (x.classList.contains("primary") ? "*" : ""))].join("|").replace(/\u00a0/g, " ") : ""; });
+  const no = await start("en");
+  await talk(no, true);
+  await set(no, let_in);
+  await sleep(1500);
+  const during = await read(no);
+  await again(no);
+  await set(no, { view: Object.assign({}, ALONE, { leads: [row(NEW)] }) });
+  await talk(no, true); await talk(no, false); await sleep(1500);
+  const shown = await read(no);
+  await no.evaluate(() => window.openSettings());
+  await sleep(1500);
+  const inSettings = await read(no);
+  await no.evaluate(() => document.querySelector("#tabsBar .tab.screen .tab-x").click());
+  await sleep(1500);
+  const back = await read(no);
+  if (back) await press(no, "#eTeamCatalogsClose");
+  await again(no);
+  await set(no, {});
+  await sleep(1500);
+  const after = await read(no), use = await inUse(no);
+  await no.close();
+  const yes = await start("pl");
+  await set(yes, let_in);
+  await sleep(1500);
+  const polish = await read(yes);
+  if (polish) await press(yes, "#eTeamCatalogsOpen");
+  await sleep(800);
+  const opened = await yes.evaluate(() => !!document.querySelector("#screenHost #mgCatList")), gone = await read(yes);
+  await yes.close();
+  const said = "This desk is on Claims Porto|The team's catalogs are in the Library.|Close|Open the Library*";
+  check(!during && shown === said && !inSettings && back === said && !after && use === "claims-lodz"
+    && polish === "To stanowisko należy do zespołu Claims Porto|Katalogi zespołu są w Bibliotece.|Zamknij|Otwórz Bibliotekę*" && opened && !gone,
+    "op21 admitted to a team of two catalogs with one in use: one bubble, between conversations and never over Settings, gone once answered", { during, shown, inSettings, back, after, use, polish, opened, gone });
+};
+legs.op22 = async () => {
+  const three = Object.assign({}, CAT_TWO.row, { name: "claims-faro.ec" }), four = Object.assign({}, CAT_TWO.row, { name: "claims-braga.ec", id: "claims-braga", sha: "sha256:" + "4".repeat(64) });
+  const page = await desk(base({ view: { sealed: null, join: null, joined: null, leads: [row(NEW)] }, files: [CAT_NEW.row], keys: [{ keyId: NEW.keyId, public: NEW.pub }] }));
+  const focus = on => page.evaluate(v => { document.hasFocus = () => v; }, on);
+  const notes = async () => (await asked(page)).filter(x => x.indexOf("notify ") === 0).map(x => x.slice(7));
+  await sleep(600);
+  await again(page); await focus(false); await set(page, {});
+  const first = await notes();
+  await set(page, { files: [CAT_NEW.row, three] });
+  const second = await notes();
+  await again(page); await focus(false); await set(page, {});
+  const restarted = await notes();
+  await focus(true);
+  await set(page, { files: [CAT_NEW.row, three, four] });
+  const front = await notes(), toast = await page.evaluate(() => document.querySelector("#toast").textContent);
+  const line = "A new catalog from Marta Lis | claims-faro.ec is in the Library, ready to open.";
+  check(first.length === 0 && second.join() === line && restarted.join() === line && front.join() === line && /^A new catalog from Marta Lis\. claims-braga(\.ec)? is in the Library, ready to open\.$/.test(toast),
+    "op22 the first listing's catalogs are not announced, a new one once across restarts, and with the window in front by a toast", { first, second, restarted, front, toast });
+  await page.close();
+};
+/* op23: it opens there by itself, so nothing says it waits in the Library. */
+legs.op23 = async () => {
+  const page = await desk(EMPTY({ view: { sealed: null, join: null, joined: null, leads: [row(NEW, { awaitsEdition: true })] } }), { empty: true });
+  await page.evaluate(() => { document.hasFocus = () => false; });
+  await set(page, {});
+  /* the shell stops awaiting the moment the file is in the mirror, so the listing arrives with the wait over */
+  await set(page, { files: [CAT_NEW.row], view: { sealed: null, join: null, joined: null, leads: [row(NEW)] } });
+  await sleep(1500);
+  const notes = (await asked(page)).filter(x => x.indexOf("notify ") === 0), toast = await page.evaluate(() => (document.querySelector("#toast") || {}).textContent || "");
+  check(!notes.length && toast.indexOf("ready to open") < 0, "op23 a new team's first catalog on an empty desk is not announced as ready to open", { notes, toast });
+  await page.close();
+};
+/* Each joining leg's plant: one passage of the built page rewritten, on which the leg must come back red. */
+const PLANTS = {
+  op19: ["function teamFirstLine() {", "function teamFirstLine() { return \"\";"],
+  op20: ["libraryOpenedFor.add(l.team);", "return;"],
+  op21: ["} else if (manyMayStand() && !otherUp(null)) openManyBubble(l);", "} else if (!otherUp(null)) openManyBubble(l);"],
+  op22: ["if (first || known.size !== size) {", "if (false) {"],
+  op23: ["if (wholeThingEmpty() && (l.awaitsEdition || !size && known.size === 1)) return;", ""],
+};
+const wanted = k => !process.argv[2] || process.argv.slice(2).indexOf(k) >= 0;
+async function plant(k, from, to) {
+  const at = path.join(lab, "etiuda.html"), built = fs.readFileSync(at, "utf8");
+  if (built.split(from).length !== 2) return check(false, k + "p the plant's passage is not once in the built page: " + from);
+  fs.writeFileSync(at, built.replace(from, () => to));
+  let broke = "";
+  planting = [];
+  try { await legs[k](); } catch (e) { broke = String(e && e.message || e).split("\n")[0]; }
+  const seen = planting;
+  planting = null;
+  fs.writeFileSync(at, built);
+  check(!broke && seen.some(ok => !ok), k + "p with its passage rewritten, " + k + " comes back red", { broke, seen });
+}
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   for (const k of Object.keys(legs)) if (!process.argv[2] || process.argv.slice(2).indexOf(k) >= 0) {
     try { await legs[k](); } catch (e) { check(false, k + " threw", String(e && e.stack || e).split("\n").slice(0, 3).join(" ")); }
   }
+  for (const [k, [from, to]] of Object.entries(PLANTS)) if (wanted(k)) {
+    if (PLANTS_OFF) { notRun++; console.log("  NOT RUN " + k + "p its plant (ETIUDA_PLANTS=off)"); }
+    else await plant(k, from, to);
+  }
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 30;
-if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
-console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
+const EXPECTED = 40;
+if (!process.argv[2] && checks + notRun !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
+console.log("#counts checks=" + checks + " failed=" + fails + " notRun=" + notRun + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");
 process.exit(Math.min(fails, 63));

@@ -1258,7 +1258,7 @@ try {
     const shown = s => String(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
     /* MOVED: 890x held the link's confirm, which went with the link; it holds the confirm of an invitation to the account's address. */
     check(holdsAll(shown(confirm), JOIN_EN) && holdsNone(shown(sealed), JOIN_EN)
-        && shown(sealed).indexOf("It opens here automatically once this desk joins at the team leader's invitation") >= 0,
+        && shown(sealed).indexOf("Only desks on that team can open it, and joining takes the team leader's invitation") >= 0,
       "890x the joining sentence is on the invitation's confirm, and the sealed screen names the lead's invitation and asks nothing");
 
     mem.eUiLang = "pl";

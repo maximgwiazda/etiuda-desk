@@ -138,7 +138,14 @@ function inFile(all){
 function flagOffered(){
   return eHasBranch()&&eBranchReach();
 }
-function flagCard(cardId){
+/* The refusal a note would meet, or null. */
+function noteRefused(s){
+  if(s.length>NOTE_CAP) return {refused:"too-long"}; /* plant:flag-note-cap */
+  if(CONTROL.test(s)) return {refused:"control"}; /* plant:flag-note-control */
+  return null;
+}
+/* The flag and its note, where one is given, in one write. A flag that stands is returned as it is. */
+function flagCard(cardId,note){
   if(!flagOffered()) return {refused:"not-offered"};
   const id=String(cardId==null?"":cardId);
   const card=findCard(id);
@@ -150,8 +157,11 @@ function flagCard(cardId){
   const had=list.filter(f=>f.card===id)[0];
   if(had) return copyFlag(had);
   if(inUse(list).length>=FLAG_CAP) return {refused:"full"}; /* plant:flag-full */
+  const words=String(note==null?"":note), bad=noteRefused(words);
+  if(bad) return bad;
   const code=cardLang(card); /* plant:flag-shown-lang */
   const rec={card:id, lang:code, seen:flagWordsHash(theirs,code), r:flagHex(flagRandomBytes())}; /* plant:flag-base-words */
+  if(words) rec.note=words;
   list.push(rec);
   if(!writeFlags(list)) return {refused:"not-written"};
   const ends=readEnds();
@@ -170,9 +180,8 @@ function flagNote(cardId,text,undrawn){
     tell(undrawn);
     return copyFlag(rec);
   }
-  const s=String(text);
-  if(s.length>NOTE_CAP) return {refused:"too-long"}; /* plant:flag-note-cap */
-  if(CONTROL.test(s)) return {refused:"control"}; /* plant:flag-note-control */
+  const s=String(text), bad=noteRefused(s);
+  if(bad) return bad;
   rec.note=s;
   if(!writeFlags(list)) return {refused:"not-written"};
   tell(undrawn);

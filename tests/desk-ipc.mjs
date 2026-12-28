@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 180;
+const EXPECTED = 183;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -110,6 +110,8 @@ RecWin.fromWebContents = () => inert;
 RecWin.getAllWindows = () => madeWins;
 const onHandlers = {}, invokeHandlers = {}, appOn = {};
 let appQuits = 0, loginApplied = null, dialogOpen = null;
+/* The displays main.js reads, stood in only while a leg sets them. */
+let deskAreas = null;
 const madeNotes = [], madeTrays = [];
 const electron = {
   app: { getPath: () => UD, setPath: noop, requestSingleInstanceLock: () => false, quit: () => { appQuits++; }, on: (k, fn) => { appOn[k] = fn; }, getVersion: () => "0.0.0",
@@ -119,7 +121,8 @@ const electron = {
   BrowserWindow: RecWin, Menu: inert,
   dialog: { showOpenDialog: (...a) => (dialogOpen ? dialogOpen(...a) : Promise.resolve({ canceled: true, filePaths: [] })), showSaveDialog: () => Promise.resolve({ canceled: true }) },
   net: seatLab.net(), protocol: inert, session: inert,
-  screen: inert, shell: seatLab.labShell(), systemPreferences: inert, nativeTheme: { themeSource: "system" },
+  screen: new Proxy({}, { get: (t, k) => (deskAreas && k === "getAllDisplays" ? () => deskAreas.map(a => ({ workArea: a }))
+    : deskAreas && k === "getPrimaryDisplay" ? () => ({ workArea: deskAreas[0] }) : inert[k]) }), shell: seatLab.labShell(), systemPreferences: inert, nativeTheme: { themeSource: "system" },
 };
 /* safeStorage as far as main.js asks of it: a reversible sealing that shows nothing of what it holds. */
 let sealOk = true, decryptFails = null, keyring = "gnome_libsecret";
@@ -1192,7 +1195,7 @@ try {
   {
     const TB = await import(PLAIN("tabs.js"));
     TB.initTabs();
-    DM.pax.value = "Eleanor";
+    DM.pax.value = "Anna Nowak";
     TB.scheduleTabSave();
     TB.tabPathStep("c-c", { l: "en", b: 0 });
 
@@ -1213,7 +1216,7 @@ try {
 
     const tabsAfterDebounce = JSON.parse(ST.ssGet("eSessionTabs") || "null");
     const debouncedOk = !!(tabsAfterDebounce && Array.isArray(tabsAfterDebounce.tabs)
-      && tabsAfterDebounce.tabs[0].pax === "Eleanor"
+      && tabsAfterDebounce.tabs[0].pax === "Anna Nowak"
       && tabsAfterDebounce.tabs[0].path.join() === "c-a,c-b,c-c"
       && tabsAfterDebounce.tabs[0].log.some(e => e.id === "c-c"));
 
@@ -2101,6 +2104,45 @@ try {
   finally { fs.watch = realWatchD6; process.argv.pop(); }
   check(d6Hidden, "D6-hidden a launch with --hidden does not show the window, a second hidden launch does not either, and an ordinary second launch does (" + d6HiddenWhy + ")");
 
+  /* A hidden start of a window saved maximised: nothing is saved as unmaximised, and the first opening maximises it. */
+  let d6Max = false, d6MaxWhy = "";
+  const placeAt = path.join(UD, "window.json"), placeWas = fs.existsSync(placeAt) ? fs.readFileSync(placeAt, "utf8") : "{}";
+  const realWatchMax = fs.watch;
+  fs.watch = watchStub;
+  process.argv.push("--hidden");
+  try {
+    deskAreas = [{ x: 0, y: 0, width: 1920, height: 1040 }];
+    fs.writeFileSync(placeAt, JSON.stringify(Object.assign(JSON.parse(placeWas), { x: 100, y: 100, width: 1000, height: 700, maximized: true })));
+    mainTest.createWindow();
+    const w = madeWins[madeWins.length - 1];
+    let grown = 0;
+    w.maximize = () => { grown++; };
+    w.isMaximized = () => grown > 0;
+    (w.listeners["ready-to-show"] || []).forEach(fn => fn());
+    const saved = () => JSON.parse(fs.readFileSync(placeAt, "utf8")).maximized;
+    (w.listeners.moved || []).forEach(fn => fn());
+    await tick(800);
+    const waiting = saved(), early = grown;
+    mainTest.onSecondInstance(["Etiuda"]);
+    mainTest.onSecondInstance(["Etiuda"]);
+    d6Max = early === 0 && waiting === true && grown === 1;
+    if (!d6Max) d6MaxWhy = JSON.stringify({ early, waiting, grown });
+  } catch (e) { d6MaxWhy = String(e && e.message || e).split("\n")[0]; }
+  finally { fs.watch = realWatchMax; process.argv.pop(); deskAreas = null; fs.writeFileSync(placeAt, placeWas); }
+  check(d6Max, "D6-hidden-maximised a hidden start of a window saved maximised keeps it saved so, and the first opening maximises it (" + d6MaxWhy + ")");
+  /* Quick replies and the rest bring the desk forward by focusDesk, which must open it as showDesk does. */
+  {
+    const src = shellText(ROOT), cut = name => { const at = src.indexOf("\nfunction " + name + "("); return src.slice(at, src.indexOf("\n}\n", at) + 3); };
+    const byReply = focus => {
+      const w = { etiudaMaximise: true, grown: 0, maximize() { this.grown++; }, show() {}, focus() {}, restore() {}, isMinimized: () => false, isDestroyed: () => false };
+      new Function("theWindow", cut("showDesk") + focus + "\nfocusDesk();")(w);
+      return w.grown;
+    };
+    check(byReply(cut("focusDesk")) === 1, "D6-reply-maximised a desk started hidden and opened by focusDesk, as Quick replies opens it, is maximised");
+    if (PLANTS_OFF) skip("D6-reply-maximised-plant focusDesk showing the window itself (ETIUDA_PLANTS=off)");
+    else check(byReply(cut("focusDesk").replace("showDesk(theWindow)", "theWindow.show()")) === 0, "D6-reply-maximised-plant with focusDesk showing the window itself, it opens unmaximised and D6-reply-maximised fails");
+  }
+
   let d6Menu = false, d6MenuWhy = "";
   const realWatchMenu = fs.watch;
   fs.watch = watchStub;
@@ -2584,6 +2626,7 @@ try {
       get: (t, k) => (
         k === "readyState" ? "complete"
         : k === "visibilityState" ? "visible"
+        : k === "hasFocus" ? () => false
         : (k === "addEventListener" || k === "removeEventListener") ? noop
         : k === "getElementById" ? () => null
         : k === "body" ? { appendChild: noop, removeChild: noop, classList: { contains: () => false, add: noop, remove: noop, toggle: noop } }
@@ -2629,9 +2672,11 @@ try {
     d7Unsigned = madeNotes.length === notesBeforeUnsigned;
     if (!d7Unsigned) d7UnsignedWhy = JSON.stringify({ notesAdded: madeNotes.length - notesBeforeUnsigned });
 
-    // 4. New team catalog in listing toasts once
+    // 4. New team catalog in listing toasts once; the team's first listing announces nothing
+    const listed = { name: "catalog-first.ec", id: "k-team-first", sha: "sha-first-1", rev: 1, mtime: Date.now(), leadSigned: true };
+    if (typeof CO.onCatalogListing === "function") CO.onCatalogListing([listed]);
     const notesBeforeListing = madeNotes.length;
-    const newListing = [{ name: "catalog-gamma.ec", id: "k-team-gamma", sha: "sha-gamma-1", rev: 1, mtime: Date.now(), leadSigned: true }];
+    const newListing = [listed, { name: "catalog-gamma.ec", id: "k-team-gamma", sha: "sha-gamma-1", rev: 1, mtime: Date.now(), leadSigned: true }];
     if (typeof CO.onCatalogListing === "function") {
       CO.onCatalogListing(newListing);
     }
@@ -3356,7 +3401,7 @@ try {
     // 83g: EN & PL UI strings
     const enStrings = [
       "Save your own work as files\u2026",
-      "There is nothing of yours here to save: no replies of your own, no edits and no flags.",
+      "There is nothing of yours here to save: no replies of your own, no edits and no reported issues.",
       "Saving to files works only in the desktop app.",
       "Files saved in {FOLDER}: {N}.",
     ];

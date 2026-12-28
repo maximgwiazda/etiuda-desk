@@ -59,7 +59,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.PICK_SHOTS || "";
-const EXPECTED = 46;
+const EXPECTED = 47;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -155,7 +155,7 @@ async function win(open, opts) {
       rowsOf: async id => { rec("rowsOf", id); return "null"; },
       reword: o => { rec("reword", o); const a = window.__answer;
         if (a === "hang") return new Promise(done => window.__held.push(done));
-        return Promise.resolve(a === "ok" ? { ok: true, text: window.__out || OUT } : { ok: false, why: a }); },
+        return Promise.resolve(a === "ok" ? { ok: true, text: window.__out || OUT, numbers: window.__numbers || undefined } : { ok: false, why: a }); },
       put: () => { rec("put"); return Promise.resolve(true); }, grow: () => rec("grow"),
       bubble: a => (window.__bubbleAsk ? window.__bubbleAsk(a) : Promise.resolve(null)),
       close() { rec("close"); }, ready() {}, tour() {}, onOpen(fn) { window.__open = fn; } };
@@ -357,6 +357,22 @@ try {
       && r.indexOf("put") > r.lastIndexOf("reword " + JSON.stringify(sent[1])) && r[r.length - 1] === "close",
       "pr5 alone: Enter does the lit button, Fix spelling at once; Right moves the light without sending; Ctrl+2 opens the Paraphrase bubble over the selection, never over the result;"
       + " Right and Enter choose Friendlier and reword the selection again; Enter puts the result; the window grows once a result stands; Esc closes", { r, f1, opened });
+    await p.close();
+  }
+
+  /* pr6e the numbers line, above the result; a result that lost a name is not shown */
+  {
+    const p = await win(withRw(EN, { selected: SEL, editable: null }));
+    await p.evaluate(() => { window.__numbers = { missing: ["250"], extra: ["200"] }; });
+    await p.click("#rw .rw-acts button:nth-child(1)");
+    await sleep(80);
+    const got = await p.evaluate(() => { const n = document.querySelector("#rwr .rw-num"); return { said: n && !n.hidden ? n.textContent : "", above: !!n && !!n.nextElementSibling && n.nextElementSibling.classList.contains("rw-out") }; });
+    await p.evaluate(() => { window.__answer = "lost"; });
+    await p.click("#rw .rw-acts button:nth-child(1)");
+    await sleep(80);
+    const lost = await face(p);
+    check(got.said === "Numbers differ. In the original: 250. Here: 200." && got.above && lost.resLine === "The result does not have the same names and parts as the reply, so it is not shown." && !lost.out,
+      "pr6e Quick replies says which numbers differ above the result, and a result that lost a name is not shown", { got, lost: lost.resLine });
     await p.close();
   }
 

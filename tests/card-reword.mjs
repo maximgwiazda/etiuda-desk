@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 41;
+const EXPECTED = 42;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -65,10 +65,10 @@ const WAITS = { en: { shorter: "Making it shorter…", compassionate: "Making it
 const WORDS = {
   en: { silent: "The paraphrasing service did not answer.", busy: "The paraphrasing service is busy. Try again in a moment.",
     toolong: "Too long to paraphrase: the limit is 4000 characters.", off: "Paraphrasing is not available now.",
-    lost: "The result lost a name or a part of the reply, so it is not shown.", again: "Try again", cancel: "Cancel" },
+    lost: "The result does not have the same names and parts as the reply, so it is not shown.", again: "Try again", cancel: "Cancel" },
   pl: { silent: "Usługa parafrazowania nie odpowiedziała.", busy: "Usługa parafrazowania jest zajęta. Można spróbować za chwilę.",
     toolong: "Tekst jest za długi do sparafrazowania. Limit to 4000 znaków.", off: "Parafrazowanie jest teraz niedostępne.",
-    lost: "Wynik zgubił imię albo część odpowiedzi, więc nie jest pokazany.", again: "Spróbuj ponownie", cancel: "Anuluj" } };
+    lost: "Wynik nie ma tych samych imion i\u00a0części co odpowiedź, więc nie jest pokazany.", again: "Spróbuj ponownie", cancel: "Anuluj" } };
 const NAME = "Wiktoria Planted";
 const MARK = "Zephyrquill";
 const PLAIN = "c-orders-thank-you-for-a-first-order", PLAIN2 = "c-damaged-a-new-one-on-its-way", STEPS = "c-returns-packing-the-piece", ALTS = "c-availability-when-it-will-arrive";
@@ -142,7 +142,7 @@ async function press(p, act, answer) {
 const raw = (p, id, L) => p.evaluate((id, L) => window.cardText(window.findCard(id), "body", L || "en"), id, L);
 /* The line under a reply: what it says and what it offers, null where there is none. */
 const lineOf = (p, id) => p.evaluate(sel => {
-  const l = document.querySelector(sel + " > .e-line");
+  const l = document.querySelector(sel + " > .e-line:not(.e-line-nums)");
   if (!l) return null;
   return { kind: l.className.replace("e-line ", ""), say: l.querySelector(".e-line-say").textContent.trim(), act: (l.querySelector(".e-line-say b") || {}).textContent || "",
     acts: [...l.querySelectorAll("[data-line]")].map(b => b.getAttribute("data-line")), words: [...l.querySelectorAll(".e-line-t, .btn")].map(b => b.textContent) };
@@ -450,6 +450,18 @@ try {
     check(retried.length === 1 && retried[0].act === "shorter" && retriedFace.on && retriedFace.text.indexOf("Again") > -1,
       "cr8c Try again asks for the same act once more, and its result stands in the reply", { retried, on: retriedFace.on });
     await lineClick(p, PLAIN2, "back");
+
+    /* cr8d the numbers line, above the text, one side or both, and gone with Put back */
+    const numbersSaid = async (p2, numbers) => {
+      await ask(p2, PLAIN2, { ok: true, text: rewordOf(await raw(p2, PLAIN2), "Again"), numbers });
+      return p2.$eval(cardSel(PLAIN2), c => { const l = c.querySelector(":scope > .e-line-nums"); return l && l.nextElementSibling && l.nextElementSibling.classList.contains("txt") ? l.textContent : ""; });
+    };
+    const both = await numbersSaid(p, { missing: ["14"], extra: ["two"] });
+    const one = await numbersSaid(p, { missing: [], extra: ["24", "200"] });
+    await lineClick(p, PLAIN2, "back");
+    const gone = await p.$eval(cardSel(PLAIN2), c => !c.querySelector(":scope > .e-line-nums"));
+    check(both === "Numbers differ. In the original: 14. Here: two." && one === "Numbers only here: 24; 200." && gone,
+      "cr8d a paraphrase whose numbers differ says so above it, and Put back takes the line away", { both, one, gone });
 
     /* cr8b the same, and the refusal, in Polish */
     const plp = await desk({ lang: "pl" });

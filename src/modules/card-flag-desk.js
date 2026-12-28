@@ -30,8 +30,8 @@ function flagOfferedNow(){
   return offered;
 }
 function forgetFlagOffered(){ offered=null; }
-/* The card whose note bubble stands. */
-let sentOpen="";
+/* The card whose bubble stands. */
+let flagOpen="";
 /* The cards with a flag or an outcome, read once per draw: every change to either draws again (card-flag.js, tell; an
    edition's take starts the desk again), so the others need no read of their own. */
 let flagged=null;
@@ -44,29 +44,29 @@ function flagState(id){
 /* What the card's markup depends on, for the render's signature. */
 function flagSig(id){
   const f=flagState(id);
-  return (flagOfferedNow()?"o":"")+(f?f.state+(f.outcome||"")+(f.author?"a":"")+(f.passed?"p":"")+(f.waits?"w":"")+(f.note||""):"")+(sentOpen===id?"+":"");
+  return (flagOfferedNow()?"o":"")+(f?f.state+(f.outcome||"")+(f.author?"a":"")+(f.passed?"p":"")+(f.waits?"w":"")+(f.note||""):"")+(flagOpen===id?"+":"");
 }
 function flagButtonHtml(id){
   if(!flagOfferedNow() || !baseCard(id)) return "";
-  const lit=!!flagState(id);
-  const w=esc(t("This looks wrong"));
+  const f=flagState(id), lit=!!f;
+  const w=esc(f && f.state==="sent" ? t("Issue reported") : t("Report an issue with this reply"));
   return '<button type="button" class="flag-btn'+(lit?" on":"")+'" data-act="flag" title="'+w+'" aria-label="'+w+'" aria-pressed="'
-    +(lit?"true":"false")+'" aria-expanded="'+(sentOpen===id?"true":"false")+'">'+ICON_FLAG+'</button>';
+    +(lit?"true":"false")+'" aria-expanded="'+(flagOpen===id?"true":"false")+'">'+ICON_FLAG+'</button>';
 }
-/* With the team leader, with the note, or what came of it, under the reply until it is taken back or closed. */
+/* Reported, with the description, or what came of it, under the reply until it is withdrawn or closed. */
 function flagLineHtml(id){
   const f=flagState(id);
   if(!f) return "";
-  if(f.passed) return replyLine("e-line-flag", ICON_FLAG+esc(t("The team leader has passed this on to the catalog's author."))+(f.note ? " <q>"+esc(f.note)+"</q>" : ""), lineAct("unflag", t("Take it back")));
-  if(f.state==="sent") return replyLine("e-line-flag", ICON_FLAG+esc(f.waits ? t("Waiting to be sent") : t("With the team leader"))+(f.note ? ": <q>"+esc(f.note)+"</q>" : ""),
-    lineAct("note", f.note ? t("Change the note") : t("Add a note"))+lineAct("unflag", t("Take it back")));
+  if(f.passed) return replyLine("e-line-flag", ICON_FLAG+esc(t("The team leader has passed this on to the catalog's author."))+(f.note ? " <q>"+esc(f.note)+"</q>" : ""), lineAct("unflag", t("Withdraw")));
+  if(f.state==="sent") return replyLine("e-line-flag", ICON_FLAG+esc(f.waits ? t("Waiting to be sent") : t("Issue reported to the team leader"))+(f.note ? ": <q>"+esc(f.note)+"</q>" : ""),
+    lineAct("note", f.note ? t("Change the description") : t("Add a description"))+lineAct("unflag", t("Withdraw")));
   return replyLine("e-line-ans", ICON_FLAG+esc(f.outcome==="changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.")
-    : f.outcome==="unlisted" ? t("The team no longer uses this catalog, so this will not be answered.")
+    : f.outcome==="unlisted" ? t("The team no longer uses this catalog, so this report is closed.")
     : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
 }
 /* The line's acts (list-pointer.js): true where `act` was one of them. */
 function flagLineAct(id, act){
-  if(act==="note"){ sentOpen=id; showFlagNote(id, true); }
+  if(act==="note"){ closeFlagBubbles(); showFlagNote(id); }
   else if(act==="unflag") withdrawFlag(id);
   else if(act==="seen"){ flagSeen(id); hooks.render(); }
   else return false;
@@ -92,7 +92,7 @@ function drawAfterPress(){
   document.addEventListener("pointerup",up,true);
   document.addEventListener("pointercancel",up,true);
 }
-/* One bubble at a time. Esc, its own close and a press anywhere outside it close it, and so does a view left behind or another
+/* One bubble at a time. Its own close and a press anywhere outside it close it, and so does a view left behind or another
    bubble opening; `after` runs on every one of those ways once it has gone. */
 function flagBubble(id, html, origin, width, after){
   closeFlagBubbles();
@@ -113,103 +113,114 @@ function flagBubble(id, html, origin, width, after){
     const back=how==="back" || (!how && el.contains(document.activeElement));
     document.removeEventListener("pointerdown",outside,true);
     dismissNode(el);
-    after(how==="outside");
+    after();
+    /* The session hears at once what is still typed: the key that closed goes up outside the bubble. */
+    if(typeof hooks.saveSession==="function") hooks.saveSession();
     if(how==="outside") drawAfterPress(); else hooks.render();
     const to=back && buttonOf(id);
     if(to) try{ to.focus({preventScroll:true}); }catch(e){}
   };
   closeOpen=close;
   document.addEventListener("pointerdown",outside,true);
-  el.addEventListener("keydown",e=>{
-    if(e.key!=="Escape") return;
-    e.preventDefault(); e.stopPropagation(); close();
-  });
-  const done=el.querySelector('[data-flag="done"]');
-  if(done) done.onclick=()=>close();
   return {el:el, close:close};
 }
 /* A flag taken back, with its Undo: the reply flagged again, the note with it. A flag that still stands after the press could not
    be withdrawn. */
-function withdrawFlag(id, typed){
-  const had=cardFlag(id), note=typed===undefined ? had && had.note : typed;
+function withdrawFlag(id){
+  const had=cardFlag(id);
   if(!unflagCard(id)){
     const f=cardFlag(id);
-    if(f && f.state==="sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
+    if(f && f.state==="sent") toastRefusal(t("The change could not be saved on this computer, so the report was not withdrawn. If it was already sent, the team leader still sees it."));
     return;
   }
-  offerUndo("Taken back from the team leader", ()=>{
-    const got=flagCard(id);
-    if(got && !got.refused && note) saveFlagNote(id, note);
+  offerUndo("Report withdrawn", ()=>{
+    flagCard(id, had && had.note);
     hooks.render();
   });
 }
-/* The note as typed, on the flag that stands: a line break or a tab, which the flag cannot keep, is a space. An answered
-   flag keeps no note, so the typing is then measured against `was`, what the box opened with. */
-function saveFlagNote(id, typed, was, undrawn){
-  const f=cardFlag(id);
-  if(!f) return;
-  const v=String(typed).replace(/[\u0000-\u001f\u007f]+/g," ").trim().slice(0,500);
-  if(v===((f.state==="sent" ? f.note : was)||"")) return;
-  if(f.state!=="sent"){ toastRefusal(t("The note was not sent: the team leader has already answered.")); return; }
-  const got=flagNote(id, v, undrawn);
-  if(got && got.refused) toastRefusal(t("The note was not saved: this computer refused it. The flag itself was sent."));
-}
-/* The box in the bubble that stands, for the session that keeps what is typed and not saved (typing-aside.js). */
+/* WHAT IS TYPED AND NOT SENT waits for its reply and catalog, in this run and, through typing-aside.js, past a restart.
+   It is never sent by itself; Cancel and Esc drop it. */
+const typed=new Map();
+const typedKey=(at,id)=>at+"\n"+id;
+/* The box in the bubble that stands: `base` is what it opens with where nothing typed waits. */
 let noteBox=null;
+function keepTyped(box, into){
+  const key=typedKey(box.at, box.id), v=box.el.value;
+  if(v===box.base) into.delete(key); else into.set(key, {card:box.id, note:v, at:box.at});
+}
 function flagTypingNow(){
-  if(!noteBox || !noteBox.el.isConnected) return null;
-  const f=cardFlag(noteBox.id), v=noteBox.el.value;
-  return f && v.trim()!==((f.state==="sent" ? f.note : noteBox.was)||"") ? {card:noteBox.id, note:v, at:noteBox.at} : null;
+  const all=new Map(typed);
+  if(noteBox && noteBox.el.isConnected) keepTyped(noteBox, all);
+  return all.size ? Array.from(all.values()) : null;
 }
-/* Typing kept over a restart is saved where it stood: the note of the flag it was typed for, in the catalog it was typed in. */
-function flagTypingBack(typed){
-  if(typed && typed.at===eLayer() && typeof typed.card==="string" && typeof typed.note==="string") saveFlagNote(typed.card, typed.note);
+function flagTypingBack(kept){
+  (Array.isArray(kept) ? kept : []).forEach(d=>{
+    if(!d || typeof d.card!=="string" || typeof d.note!=="string" || typeof d.at!=="string") return;
+    if(!typed.has(typedKey(d.at, d.card))) typed.set(typedKey(d.at, d.card), {card:d.card, note:d.note, at:d.at});
+  });
 }
-/* The note to the team leader, written however the bubble is left. */
-function showFlagNote(id, again){
-  const f=cardFlag(id)||{}, hint=t("What looks wrong? (optional)");
-  let back=false, note=null;
+/* Send: the flag as the box reads. A line break or a tab, which the flag cannot keep, is a space. `base` is the note of the flag
+   the bubble was opened over, or null where none stood. True once nothing is left to send. */
+function sendFlag(id, text, base){
+  const v=String(text).replace(/[\u0000-\u001f\u007f]+/g," ").trim().slice(0,500);
+  const f=cardFlag(id);
+  if(f && f.state==="sent"){
+    /* An empty box over a flag that arrived while the bubble stood takes nothing from it. */
+    if(v===f.note || (base===null && !v)) return true;
+    const changed=flagNote(id, v);
+    if(changed && changed.refused){ toastRefusal(t("The description could not be saved on this computer. The report itself was kept.")); return false; }
+    return true;
+  }
+  /* The answer arrived while the bubble stood over the flag. */
+  if(base!==null){
+    if(v===base) return true;
+    toastRefusal(t("The description was not sent: this report is already closed."));
+    return false;
+  }
+  const got=flagCard(id, v);
+  if(got && !got.refused) return true;
+  if(got && got.refused==="full") toastRefusal(t("Not sent: 100 of your reports are open, which is the limit. Withdrawing one makes room."));
+  else if(got && got.refused==="not-written") toastRefusal(t("Not sent: the report could not be saved on this computer."));
+  else { if(got && got.refused==="not-offered") offered=null; toastRefusal(t("Not sent: this reply can no longer be reported.")); }
+  return false;
+}
+/* The bubble that sends: nothing leaves before Send, and an answer on the reply is told as seen only then. Over a report
+   that stands it takes the description alone. */
+function showFlagNote(id){
+  const f=cardFlag(id), standing=!!f && f.state==="sent", at=eLayer();
+  const base=standing ? f.note : "", key=typedKey(at, id), kept=typed.get(key), hint=t("Description (optional)");
+  flagOpen=id;
+  hooks.render();
+  let settled=false;
   const b=flagBubble(id,
-    '<h3 id="eFlagT">'+esc(again ? t("Note to the team leader") : t("Sent to the team leader"))+'</h3>'
-    +'<p>'+esc(t("The answer is shown under the reply."))+'</p>'
-    +'<input type="text" class="e-flag-note" maxlength="500" value="'+esc(f.note||"")+'" placeholder="'+esc(hint)+'" aria-label="'+esc(hint)+'" spellcheck="false" autocomplete="off">'
-    +'<div class="tour-actions"><button type="button" class="btn" data-flag="back">'+esc(t("Take it back"))+'</button>'
-    +'<button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
-    ()=>replyText(id)||buttonOf(id), 372, pressing=>{
-      if(sentOpen===id) sentOpen="";
-      if(!back) saveFlagNote(id, note.value, f.note, pressing);
+    '<h3 id="eFlagT">'+esc(standing ? t("Description for the team leader") : t("Report an issue with this reply"))+'</h3>'
+    +(standing ? "" : '<p>'+esc(t("Asks the team leader to review this reply. A description helps them assess the issue."))+'</p>')
+    +'<input type="text" class="e-flag-note" maxlength="500" value="'+esc(kept ? kept.note : base)+'" placeholder="'+esc(hint)+'" aria-label="'+esc(hint)+'" spellcheck="false" autocomplete="off">'
+    +'<div class="tour-actions"><button type="button" class="btn" data-flag="cancel">'+esc(t("Cancel"))+'</button>'
+    +'<button type="button" class="btn primary" data-flag="send">'+esc(t("Send"))+'</button></div>',
+    ()=>replyText(id)||buttonOf(id), 372, ()=>{
+      if(flagOpen===id) flagOpen="";
+      if(settled) typed.delete(key); else keepTyped(noteBox, typed);
       noteBox=null;
     });
-  note=b.el.querySelector(".e-flag-note");
-  noteBox={id:id, el:note, was:f.note||"", at:eLayer()};
-  note.addEventListener("keydown",e=>{
-    if(e.key!=="Enter" || e.isComposing) return;
-    e.preventDefault();
-    b.close();
+  const note=b.el.querySelector(".e-flag-note");
+  noteBox={id:id, el:note, base:base, at:at};
+  /* Sent or cancelled: nothing typed stays. */
+  const done=()=>{ settled=true; b.close("back"); };
+  const send=()=>{ if(sendFlag(id, note.value, standing ? base : null)) done(); };
+  b.el.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); done(); }
+    else if(e.key==="Enter" && e.target===note && !e.isComposing){ e.preventDefault(); send(); }
   });
-  b.el.querySelector('[data-flag="back"]').onclick=()=>{ back=true; withdrawFlag(id, note.value); b.close(); };
-  try{ note.focus({preventScroll:true}); }catch(e){}
+  b.el.querySelector('[data-flag="cancel"]').onclick=done;
+  b.el.querySelector('[data-flag="send"]').onclick=send;
+  /* The caret after what the box holds, so more typing follows it. */
+  try{ note.focus({preventScroll:true}); note.setSelectionRange(note.value.length, note.value.length); }catch(e){}
 }
-/* The card's button: a press sends the flag first and then says so; on a lit flag it opens the note again. A flag taken back or
-   answered leaves the count of a hundred. */
+/* The card's button opens the bubble and sends nothing; while its bubble stands, it closes it. */
 function flagPressed(id){
-  /* While its bubble stands, the button closes it and does nothing else: taking the flag back is the bubble's own. */
-  if(closeOpen && sentOpen===id){ closeFlagBubbles(true); return; }
-  let f=flagState(id);
-  /* An answer read is out of the way: the press flags the reply anew. */
-  if(f && f.state==="answered"){ flagSeen(id); f=null; }
-  if(f){ closeFlagBubbles(); sentOpen=id; showFlagNote(id, true); return; }
+  if(closeOpen && flagOpen===id){ closeFlagBubbles(true); return; }
   closeFlagBubbles();
-  sentOpen=id;
-  const got=flagCard(id);
-  if(!got || got.refused){
-    sentOpen="";
-    if(got && got.refused==="not-offered") offered=null;
-    hooks.render();
-    if(got && got.refused==="full") toastRefusal(t("Not sent: 100 of your flags still wait for an answer."));
-    else if(got && got.refused==="not-written") toastRefusal(t("Not sent: the flag could not be saved on this computer."));
-    return;
-  }
   showFlagNote(id);
 }
 /* An outcome whose card the edition took away is told as seen, after the draw that found it. */
