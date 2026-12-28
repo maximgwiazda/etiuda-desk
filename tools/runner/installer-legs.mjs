@@ -19,6 +19,7 @@
  *                 without a person. It must choose all users".
  *   locked-1618   "1618 at a locked file during extract (a file held open). The leg records what is left": green where the
  *                 exit is 1618 and the installed copy is whole or fully the new version, red where it is a mix.
+ *                 Before it, this account's own copy open and not closing ends the run with 31, the installed copy as it was.
  *   system-push   "an all-users silent push from a system context (what a Software Center does)", measured end to end:
  *                 /S /allusers as SYSTEM into the default folder; a
  *                 standard account that never installed anything starts the copy from the all-users Start-menu shortcut and
@@ -231,6 +232,18 @@ const PS = {
     "    try { if (!OpenProcessToken(p, 8, out t)) return \"unread \" + Marshal.GetLastWin32Error();",
     "      try { int v, n; return GetTokenInformation(t, 20, out v, 4, out n) ? (v != 0 ? \"yes\" : \"no\") : \"unread \" + Marshal.GetLastWin32Error(); } finally { CloseHandle(t); } } finally { CloseHandle(p); } } }'",
     "[Tk]::Read($Id)"],
+  /* A program started as the account the way Windows signs a person in, in this session: an administrator's token is then the filtered one,
+     which a task's password logon is not sure to give. Nothing of this run's environment goes with it. */
+  runlogon: ["param([string]$Name, [string]$Exe)",
+    "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Lg {",
+    "  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct SI { public int cb; public string r, d, t; public int x, y, w, h, cx, cy, fill, flags; public short show, n; public IntPtr b, i, o, e; }",
+    "  [StructLayout(LayoutKind.Sequential)] public struct PI { public IntPtr p, t; public int pid, tid; }",
+    "  [DllImport(\"kernel32.dll\")] static extern bool CloseHandle(IntPtr h);",
+    "  [DllImport(\"advapi32.dll\", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcessWithLogonW(string u, string d, string p, int how, string app, System.Text.StringBuilder line, int flags, IntPtr env, string dir, ref SI s, out PI i);",
+    "  public static string Go(string u, string p, string exe) { SI s = new SI(); s.cb = Marshal.SizeOf(typeof(SI)); PI i;",
+    "    if (!CreateProcessWithLogonW(u, \".\", p, 1, exe, new System.Text.StringBuilder(\"\\\"\" + exe + \"\\\"\"), 0, IntPtr.Zero, System.IO.Path.GetDirectoryName(exe), ref s, out i)) return \"refused: Windows error \" + Marshal.GetLastWin32Error();",
+    "    CloseHandle(i.t); CloseHandle(i.p); return \"started\"; } }'",
+    "[Lg]::Go($Name, $env:LEG_PW, $Exe)"],
   rmuser: ["param([string]$Name)",
     "try { Remove-LocalUser -Name $Name -ErrorAction Stop; 'removed' } catch { 'not removed: ' + $_.Exception.Message }"],
   runas: ["param([string]$Task, [string]$Name, [string]$Exe, [string]$Ud)",
@@ -1391,6 +1404,24 @@ async function locked1618(rec) {
   const newKnown = Object.keys(fresh).length > 0;
   if (newKnown && !manifestDiff(before, fresh, unRel).changed.length && !manifestDiff(before, fresh, unRel).gone.length)
     throw new NoVerdict("version N's files are the newer build's, so whole and new cannot be told apart");
+
+  /* First, this account's own copy that does not close: a process of the program's name with no window for a close to reach. */
+  const ownDir = path.join(LAB, "own"), own = path.join(ownDir, PRODUCT + ".exe");
+  fs.mkdirSync(ownDir, { recursive: true });
+  fs.copyFileSync(path.join(process.env.SystemRoot, "System32", "PING.EXE"), own);
+  const open = spawn(own, ["-n", "900", "127.0.0.1"], { windowsHide: true, stdio: "ignore" });
+  let openGone = false;
+  open.on("exit", () => { openGone = true; }); open.on("error", () => { openGone = true; });
+  rec.after("own-copy", () => (openGone ? "had ended" : E.killTree(open.pid).how));
+  await sleep(2000);
+  if (openGone) throw new NoVerdict("the process of the program's name did not stay open, so nothing stood in the setup's way");
+  const kept = await runExe(NEWER, P.installArgs({ mode: "machine" }), 900000), stayed = !openGone;
+  if (stayed) E.killTree(open.pid);
+  for (let i = 0; i < 20 && !openGone; i++) await sleep(500);
+  const after = manifestDiff(before, manifest(dir), unRel), left = after.changed.length + after.gone.length + after.added.length;
+  rec.f("own-open-exit", kept.timedOut ? "timeout" : kept.code); rec.f("own-open-seconds", kept.seconds); rec.f("own-open-changed", left);
+  if (!stayed) throw new NoVerdict("the process of the program's name ended before the setup did (exit " + kept.code + ")");
+  if (kept.code !== 31 || left) { rec.end(false, "this account's own copy open: exit " + (kept.timedOut ? "none within 15 min" : kept.code) + " where 31 was wanted, " + left + " file(s) of the installed copy differ"); return; }
 
   /* The file held open with no sharing, by a child of this run, stopped by its pid. */
   const signal = path.join(LAB, "held.txt");
@@ -3036,6 +3067,19 @@ async function insideStood(page) {
     return oneLine(await Promise.race([page.evaluate(() => JSON.stringify({ update: window.E_HOST.updateState(), dialog: !!document.querySelector("#modal:not([hidden])"), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 900) })), sleep(5000).then(() => "the page did not answer in 5 s")]));
   } catch (e) { return "the page could not be read: " + oneLine(e.message); }
 }
+/* What the desk has of its catalog, and what stands on its page, where no catalog comes: recorded in facts of their own, none of them cut. */
+async function insideCatalog(rec, page, ud) {
+  let kept = {};
+  try { kept = JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8")).keys || {}; } catch (e) { kept = { unread: e.message }; }
+  rec.f("desk-folder", kept.eCatalogFolder || kept.unread || "none"); rec.f("desk-tour", (kept.eTourDone_v3 || "-") + "/" + (kept.eTourInvite_v3 || "-")); rec.f("desk-keys", Object.keys(kept).length);
+  try { rec.f("store", JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(ud, "store.json"), "utf8"))).filter(([k]) => ["turn", "apart", "aside"].includes(k))))); } catch (e) { rec.f("store", e.code || "unread"); }
+  const seen = await Promise.race([page.evaluate(async () => {
+    const files = await window.E_HOST.catalogFiles().catch((e) => String(e)), text = document.body.innerText.replace(/\s+/g, " ");
+    return { files: Array.isArray(files) ? files.map((f) => f.name || f.file || "?").join(",") || "none" : String(files), body: document.body.className, shown: document.visibilityState,
+      up: [...document.querySelectorAll(".bub, [role=dialog], [role=alertdialog]")].filter((n) => n.getClientRects().length).map((n) => (n.id || n.className) + ": " + n.innerText.replace(/\s+/g, " ").slice(0, 160)).join(" | ") || "none", end: text.slice(-400) };
+  }), sleep(10000).then(() => ({ files: "no answer in 10 s" }))]).catch((e) => ({ files: "unread: " + oneLine(e.message) }));
+  for (const k of Object.keys(seen)) rec.f("page-" + k, seen[k]);
+}
 /* The offer's button pressed as a person presses it, where the desk shows it of itself: Restart, or Try again once an update was refused. */
 async function insidePress(page, name = "Restart") {
   const seen = () => page.evaluate((name) => {
@@ -3127,20 +3171,22 @@ async function updateInside(rec, all) {
   fs.copyFileSync(built.b, waiting);
   if (!all) { const f = fs.openSync(waiting, "r+"), at = Math.floor(fs.fstatSync(f).size / 2), b = Buffer.alloc(1); fs.readSync(f, b, 0, 1, at); b[0] ^= 0xff; fs.writeSync(f, b, 0, 1, at); fs.closeSync(f); }
 
-  const task = "etst-inside-" + acct.name;
-  rec.after("task-desk", () => ps("unreg", ["-Task", task]));
-  const started = ps("runplain", ["-Task", task, "-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
+  const started = ps("runlogon", ["-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
   if (started !== "started") throw new NoVerdict("the desk could not be started as the account: " + started);
   let at = await insidePage(UI_PORT.a, 120);
   rec.after("page", () => { at.leave(); return "left"; });
-  if (!at.page) throw new NoVerdict("the older desk showed no page (" + at.why + "; task " + ps("taskinfo", ["-Task", task]) + ")");
+  if (!at.page) throw new NoVerdict("the older desk showed no page (" + at.why + ")");
   const bad = [], fail = (ok, what) => { if (!ok) bad.push(what); return ok; };
   const roots = () => { const p = procsOf(prog), ids = new Set(p.map((x) => x.pid)); return p.filter((x) => !ids.has(x.parent)); };
   try {
     await seat.seat(at.page, { timeout: 60000 });
-    await at.page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 60000 });
+    const way = await at.page.evaluate(() => (window.E_HOST.updateState() || {}).act || "");
+    rec.f("started-rights", roots().map((p) => ps("elevof", ["-Id", String(p.pid)])).join(",")); rec.f("installs-by", way);
+    const none = (what) => async (e) => { await insideCatalog(rec, at.page, ud); throw new NoVerdict(what + " within 60 s, so no update was pressed: " + oneLine(e.message)); };
+    await at.page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 60000 }).catch(none("the desk offered no catalog"));
+    if (way !== "restart") throw new NoVerdict("this account's copy is not one the desk updates by Restart (" + (way || "not known") + "), so nothing was pressed");
     if (await at.page.$("#ecYes")) await at.page.click("#ecYes");
-    await at.page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes"), { timeout: 60000 });
+    await at.page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes"), { timeout: 60000 }).catch(none("the catalog's Load was clicked and no replies came"));
     const offered = await insideState(at.page);
     if (offered.is !== "ready" || offered.version !== UI_VERSION.b) throw new NoVerdict("the download put in place is not offered: " + JSON.stringify(offered));
 
@@ -3217,7 +3263,8 @@ async function updateInside(rec, all) {
     fail(runs.length === 1 && String(runs[0].user).toLowerCase() === acct.name.toLowerCase(), runs.length + " copies run, as " + (runs.map((p) => p.user).join(",") || "nobody"));
     fail(rights === "no", "administrator rights: " + rights);
     fail(back, "the editor's words are not back: " + await insideStood(at.page));
-    fail(s.is === "installed", "the newer desk says " + JSON.stringify(s));
+    /* The notice of it closes by itself, and the state is then "newest", which a desk with no note service says only after an update. */
+    fail(s.is === "installed" || s.is === "newest", "the newer desk says " + JSON.stringify(s));
     fail(kept.opened === UI_VERSION.b && !kept.asked && !!over.opened, "what is kept: opened " + JSON.stringify(kept.opened || "") + ", a Restart still waiting " + yes(!!kept.asked) + ", the helper told " + yes(!!over.opened));
     if (all) fail(samePath(machineDir(), dir) && valueOf(regKey(KM.uninstall), "DisplayVersion") === UI_VERSION.b, "the all-users entry says " + JSON.stringify(valueOf(regKey(KM.uninstall), "DisplayVersion")) + " at " + JSON.stringify(machineDir()));
     rec.end(!bad.length, bad.length ? bad.join("; ") : (all ? "" : "a changed setup was not run, a held file gave the older desk back with its words, and ") + "the update pressed in the desk opened " + UI_VERSION.b
