@@ -10809,7 +10809,7 @@ const CARD_B = {
     check("search-box.js", "a new search puts the revision pill down, as it does a category", () => past(SB));
     if (!PLANTS_ON) { skipped++; console.log("  SKIP search-box.js: lifting plant:drop-armed turns the revision-pill leg red (ETIUDA_PLANTS=off)"); }
     else await check("search-box.js", "lifting plant:drop-armed arms for a category alone, so the revision-pill leg goes red",
-      () => withPlanted("search-box.js", "drop-armed", "    if(screenOn || !cats.length) return;", search => past(search) !== true));
+      () => withPlanted("search-box.js", "drop-armed", "    if(cats.length) setCatsDropArmed(true);", search => past(search) !== true));
     // [17-5]
     const kept = rail => {
       catalog([reply("a", "x", "A glaze."), reply("b", "y", "A glaze for the dishwasher.")]);
@@ -10823,6 +10823,27 @@ const CARD_B = {
     if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:drop-empty turns the chosen-category leg red (ETIUDA_PLANTS=off)"); }
     else await check("rail-list.js", "lifting plant:drop-empty keeps the empty category, so the chosen-category leg goes red",
       () => withPlanted("rail-list.js", "drop-empty", "  if(catsDropArmed){", rail => kept(rail) !== true));
+    // [17-8]
+    const counted = (search, rail) => {
+      catalog([reply("g", "x", "The glaze is safe.")]);
+      AS.setCats([]); AS.setEditionView(false); box.value = "";
+      P.pack.searchMisses = 0;
+      const seen = [];
+      const note = () => seen.push(P.pack.searchMisses);
+      settle("zzqx", rail); settle("zzqxw", rail); settle("zzqxwv", rail); note();   // pauses in typing
+      settle("", rail); note();                                                     // emptied: one search
+      settle("zzqx", rail); D.bumpUse(P.pack, "g"); settle("", rail); note();       // a reply copied from it
+      settle("glaze", rail); settle("", rail); note();                              // a word matched
+      settle("zzqx", rail); fresh("glaze", search); note();                         // typed over
+      const left = typeof D.searchLeft === "function" ? (D.searchSettled("one", false), [D.searchLeft(P.pack, "one"), D.searchLeft(P.pack, "two")].join()) : "none";
+      settle("", rail);
+      return eq(seen.join() + "|" + left, "0,1,1,1,2|false,true");
+    };
+    check("desk-stats.js", "a search that found nothing is counted once, when it ends, and not where a word matched or a reply was copied from it",
+      () => counted(SB, RL));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:miss-once turns the found-nothing leg red (ETIUDA_PLANTS=off)"); }
+    else await check("rail-list.js", "lifting plant:miss-once counts every pause, so the found-nothing leg goes red",
+      () => withPlanted("rail-list.js", "miss-once", "  if(!found) pack.searchMisses=(pack.searchMisses|0)+1;", rail => counted(SB, rail) !== true));
     // [17-end]
     box.value = "";
   } finally {

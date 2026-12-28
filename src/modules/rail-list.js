@@ -4,14 +4,14 @@ import { markCut, scheduleCutScan } from "./cut-text.js";
 import { ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_EDIT, ICON_STAR_ON, ICON_STAR_OFF } from "./icons.js";
 import { intentPickedLine, intentRows, intentRowText, fill } from "./intent-text.js";
 import { mgReduceMotion, E_EASE, M_MS } from "./motion.js";
-import { scheduleTabSave, activeHeard } from "./tabs.js";
+import { scheduleTabSave, activeHeard, getActiveTabId } from "./tabs.js";
 import { t, toast, toastUnsaved } from "./ui-lang.js";
 import { splitWords, wordMatchesTerm, caseEndingMatch } from "./words.js";
 import { cardSearchTerms } from "./spell.js";
 import { cardMatchesSearch } from "./card-search.js";
 import { cardInActiveCats } from "./card-counts.js";
 import { isIntentFavourite, ePackEpoch, pack, saveStats } from "./pack.js";
-import { bumpMiss } from "./desk-stats.js";
+import { searchSettled, searchEnded, searchLeft } from "./desk-stats.js";
 import { railLocked, applyRailPeek, updateModifierPeek, toggleRailLock } from "./rail-panel.js";
 import { catMarkHtml, catSlot } from "./cat-identity.js";
 import { intentCatSets } from "./cat-relevance.js";
@@ -21,7 +21,7 @@ import { esc } from "./esc.js";
 import { syncIntentClearBtns } from "./intent-clear.js";
 import { $, intentEl, pills } from "./dom.js";
 import { railQuery, markSurface, kbdNav, sayMark } from "./mark.js";
-import { dragState, cats, setRailOrder, setRailMatch, setRailMarkIdx, railMatch, railMarkIdx, railOrder, railSortT, setRailSortT, catsDropArmed, setCatsDropArmed, setCats, railSel, setRailSel, setRailSettled, setSemiKind, setRailMarkUsed, entrySel, putEntrySel, semiKind, intentIdxs, shown, cards, editionView } from "./app-state.js";
+import { dragState, cats, setRailOrder, setRailMatch, setRailMarkIdx, railMatch, railMarkIdx, railOrder, railSortT, setRailSortT, catsDropArmed, setCatsDropArmed, setCats, railSel, setRailSel, setRailSettled, setSemiKind, setRailMarkUsed, entrySel, putEntrySel, semiKind, intentIdxs, cards, editionView } from "./app-state.js";
 import { captureSettle, glideSettle } from "./paint.js";
 import { hooks } from "./hooks.js";
 import { catalogVariables } from "./variables.js";
@@ -191,6 +191,16 @@ function filterMissesSearch(){
   const found=(cards||[]).filter(m=>m && !m._hidden && cardMatchesSearch(m,terms));
   return found.length>0 && !found.some(m=>cardInActiveCats(m,terms));
 }
+/* The search in the box is over: emptied or typed over. */
+function endSearch(){ if(searchEnded(pack)) saveStats(); }
+/* A settle with words notes whether any reply or scenario holds them; the count waits for the search's end. */
+function noteSettledSearch(){
+  if(!String(intentEl.value||"").trim()){ endSearch(); return; }
+  const terms=cardSearchTerms(), words=terms.flatMap(splitWords);
+  const found=(cards||[]).some(m=>m && !m._hidden && cardMatchesSearch(m,terms))
+    || intentRows(false).some(r=>railScore(r,words)>0);
+  searchSettled(getActiveTabId(), found); /* plant:miss-once */
+}
 function railSettle(){
   clearTimeout(railSortT); setRailSortT(0);
   if(typeof dragState!=="undefined" && dragState) return;   // never mid-drag, as with pills
@@ -217,10 +227,7 @@ function railSettle(){
      own count sync would otherwise re-arm the pill timer 400ms past this settle. */
   hooks.render();
   glideSettle(cardsBefore);
-  if(String(intentEl.value||"").trim() && !(shown&&shown.length)){
-    bumpMiss(pack);
-    saveStats();
-  }
+  noteSettledSearch();
   hooks.flushPillState();
   const markedIdx=(railSel>=0 && railSel<railOrder.length)?railOrder[railSel]:-1;
   /* A query's answer starts at the top - the matches rise there - so the list goes there before
@@ -377,7 +384,10 @@ function cardFillKey(m){
   if(!CARD_TOKEN_RE.test(raw)) return "";
   try{ return fill(TOKEN_CANARY+catalogCanary(),m); }catch(e){ return "?"+ePackEpoch; }
 }
-function drawIntentRail(){ drawIntentRailCore(); syncRailCount(); railDecorate(false); scheduleCutScan(); }
+function drawIntentRail(){
+  if(searchLeft(pack, getActiveTabId())) saveStats();   // drawn for another chat: its search is over
+  drawIntentRailCore(); syncRailCount(); railDecorate(false); scheduleCutScan();
+}
 /* HOW MANY, AND HOW MANY PUT AWAY - the two questions a list of intents is asked. Counted over
    live intents rather than off pack.intentHidden, which keeps ids of intents that are gone.
    Composed through t() and skipped by the sweep, which cannot rebuild half a string. */
@@ -850,6 +860,7 @@ export {
   displayIntentRows,
   railScheduleSort,
   railSettle,
+  endSearch,
   railDecorate,
   cardFillKey,
   drawIntentRail,

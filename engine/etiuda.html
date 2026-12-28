@@ -12719,6 +12719,7 @@ What is typed here stays in this browser.`;
     return at;
   }
   function bumpUse(pack2, id, at) {
+    missed = null;
     if (!id) return;
     if (!pack2.useCounts || typeof pack2.useCounts !== "object") pack2.useCounts = {};
     pack2.useCounts[id] = (pack2.useCounts[id] | 0) + 1;
@@ -12740,6 +12741,19 @@ What is typed here stays in this browser.`;
     pack2.intentCounts[id] = (pack2.intentCounts[id] | 0) + 1;
     const b = statsDay(pack2, at), k = statsIdAt(pack2, String(id));
     b.i[k] = (b.i[k] | 0) + 1;
+  }
+  var missed = null;
+  function searchSettled(tab, found) {
+    missed = found ? null : { tab };
+  }
+  function searchEnded(pack2) {
+    if (!missed) return false;
+    missed = null;
+    bumpMiss(pack2);
+    return true;
+  }
+  function searchLeft(pack2, tab) {
+    return !!missed && missed.tab !== tab && searchEnded(pack2);
   }
   function bumpMiss(pack2, at) {
     pack2.searchMisses = (pack2.searchMisses | 0) + 1;
@@ -29973,6 +29987,7 @@ What is typed here stays in this browser.`;
     cardFillKey: () => cardFillKey,
     displayIntentRows: () => displayIntentRows,
     drawIntentRail: () => drawIntentRail,
+    endSearch: () => endSearch,
     flipRail: () => flipRail,
     railDecorate: () => railDecorate,
     railEchoRedraw: () => railEchoRedraw,
@@ -31731,6 +31746,18 @@ What is typed here stays in this browser.`;
     const found = (cards || []).filter((m) => m && !m._hidden && cardMatchesSearch(m, terms));
     return found.length > 0 && !found.some((m) => cardInActiveCats(m, terms));
   }
+  function endSearch() {
+    if (searchEnded(pack)) saveStats();
+  }
+  function noteSettledSearch() {
+    if (!String(intentEl.value || "").trim()) {
+      endSearch();
+      return;
+    }
+    const terms = cardSearchTerms(), words = terms.flatMap(splitWords);
+    const found = (cards || []).some((m) => m && !m._hidden && cardMatchesSearch(m, terms)) || intentRows(false).some((r) => railScore(r, words) > 0);
+    searchSettled(getActiveTabId(), found);
+  }
   function railSettle() {
     clearTimeout(railSortT);
     setRailSortT(0);
@@ -31751,10 +31778,7 @@ What is typed here stays in this browser.`;
     }
     hooks.render();
     glideSettle(cardsBefore);
-    if (String(intentEl.value || "").trim() && !(shown && shown.length)) {
-      bumpMiss(pack);
-      saveStats();
-    }
+    noteSettledSearch();
     hooks.flushPillState();
     const markedIdx = railSel >= 0 && railSel < railOrder.length ? railOrder[railSel] : -1;
     const box = $("#intentRailList");
@@ -31884,6 +31908,7 @@ What is typed here stays in this browser.`;
     }
   }
   function drawIntentRail() {
+    if (searchLeft(pack, getActiveTabId())) saveStats();
     drawIntentRailCore();
     syncRailCount();
     railDecorate(false);
@@ -51078,7 +51103,7 @@ What is typed here stays in this browser.`;
     }, null, from);
   }
   function shellKept(want, before, rewordHeld2) {
-    const host = eHost(), missed = [];
+    const host = eHost(), missed2 = [];
     const read4 = (fn, pick) => {
       try {
         return host && typeof host[fn] === "function" ? pick(host[fn]()) : void 0;
@@ -51087,7 +51112,7 @@ What is typed here stays in this browser.`;
       }
     };
     const is = (held2, asked) => {
-      if (held2 !== void 0 && asked !== null && held2 !== asked) missed.push(true);
+      if (held2 !== void 0 && asked !== null && held2 !== asked) missed2.push(true);
     };
     if (!before || before.loginWas !== want.login) is(read4("loginItemState", (s) => !!(s && s.openAtLogin)), want.login);
     if (!before || before.notesWere !== want.notes) is(read4("trayNotesState", (s) => !(s && s.on === false)), want.notes);
@@ -51096,8 +51121,8 @@ What is typed here stays in this browser.`;
       const z = eSizeState();
       is(z ? z.percent : void 0, want.size);
     }
-    if (!rewordHeld2) missed.push(true);
-    if (missed.length) rowSaved("reset", false);
+    if (!rewordHeld2) missed2.push(true);
+    if (missed2.length) rowSaved("reset", false);
   }
   function repaintScreen() {
     const host = settingsHost();
@@ -51300,6 +51325,7 @@ What is typed here stays in this browser.`;
     }
   }
   function clearSearchQuery() {
+    endSearch();
     if (intentEl) intentEl.value = "";
     setRailSel(-1);
     clearTimeout(railSortT);
@@ -51349,11 +51375,12 @@ What is typed here stays in this browser.`;
       scheduleTabSave();
     };
     intentEl.addEventListener("beforeinput", (e) => {
-      if (screenOn || !cats.length && !editionView) return;
+      if (screenOn) return;
       if (e.inputType && e.inputType.indexOf("insert") !== 0) return;
       const q = String(intentEl.value || "");
       if (q.trim() && !(intentEl.selectionStart === 0 && intentEl.selectionEnd === q.length)) return;
-      setCatsDropArmed(true);
+      endSearch();
+      if (cats.length || editionView) setCatsDropArmed(true);
     });
     intentEl.addEventListener("keydown", (e) => {
       if (e.altKey || e.metaKey) return;

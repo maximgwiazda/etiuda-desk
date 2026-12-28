@@ -1,7 +1,7 @@
 /* The search box: what a keystroke does, what the arrows and Enter do with the mark, and
    the two ways out of a query. */
 import { flushPillState } from "./pill-state.js";
-import { drawIntentRail, railDecorate, railScheduleSort, railSettle } from "./rail-list.js";
+import { drawIntentRail, railDecorate, railScheduleSort, railSettle, endSearch } from "./rail-list.js";
 import { syncShortcutTitles } from "./shortcuts.js";
 import { escapeLadderStep, scheduleTabSave, escapeHeld } from "./tabs.js";
 import { screenOn, screenFind, wireScreenFind } from "./screen-tabs.js";
@@ -44,6 +44,7 @@ function updateIntentPlaceholder(){
 /* Dropping the query is the only "leaving" there is. Selected intents and the category
    filter are untouched; the rail un-sorts and un-greys. */
 function clearSearchQuery(){
+  endSearch();
   if(intentEl) intentEl.value="";
   setRailSel(-1);
   clearTimeout(railSortT); setRailSortT(0);
@@ -96,11 +97,12 @@ function wireSearchBox(){
      STARTS a query arms it - a pill clicked mid-search has to stick - and typing over the whole
      box starts one, since select-all-and-retype is how a second search is made. */
   intentEl.addEventListener("beforeinput",e=>{
-    if(screenOn || (!cats.length && !editionView)) return; /* plant:drop-armed */
+    if(screenOn) return;
     if(e.inputType && e.inputType.indexOf("insert")!==0) return;
     const q=String(intentEl.value||"");
     if(q.trim() && !(intentEl.selectionStart===0 && intentEl.selectionEnd===q.length)) return;
-    setCatsDropArmed(true);
+    endSearch();
+    if(cats.length || editionView) setCatsDropArmed(true); /* plant:drop-armed */
   });
   /* The box's own keydown, and stopImmediatePropagation keeps these keys from the document's
      shortcut handlers behind it. Down/Up walk the MATCHES from the mark - an arrow also
