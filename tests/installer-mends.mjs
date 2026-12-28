@@ -2621,7 +2621,8 @@ check(fa1.ok, "im23 the user-name filter is made afresh at each look: with every
 
 /* ---- im24: the setup leaves no copy of itself in the person's folder ---- */
 const noSetupCopy = (nsh, r) => {
-  const own = code(nsh).filter(l => /\$LOCALAPPDATA|APP_INSTALLER_STORE_FILE|UPDATER_CACHE_DIR/.test(l));
+  /* The one thing of the local folder the script names is an update's own downloads, which an uninstall clears. */
+  const own = code(nsh).filter(l => /\$LOCALAPPDATA|APP_INSTALLER_STORE_FILE|UPDATER_CACHE_DIR/.test(l) && !/^(?:Push "\$LOCALAPPDATA\\\$\{APP_PACKAGE_NAME\}\\updates"|RMDir "\$LOCALAPPDATA\\\$\{APP_PACKAGE_NAME\}")$/.test(l));
   const copies = code(r.text).filter(l => /\$LOCALAPPDATA|\$EXEPATH/.test(l));
   const extracts = code(r.text).filter(l => l === "!insertmacro extractEmbeddedAppPackage").length === 1;
   const paired = (code(r.text).join("\n").match(/SetShellVarContext/g) || []).length === 0;

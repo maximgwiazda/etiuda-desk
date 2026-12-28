@@ -24,7 +24,7 @@ if (!TEST_DOOR) {
   for (const v of ["ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU", "ETIUDA_SIGNIN_PREVIEW"])
     if (process.env[v]) console.error("etiuda: " + v + " is not taken by an installed desk");
 }
-const { execFile, execFileSync } = require("node:child_process");
+const { execFile, execFileSync, spawn } = require("node:child_process");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
@@ -16110,9 +16110,10 @@ function openExternally(url) {
 
 /* ---- the version note (board 991) ----------------------------------------------------------------------------------------
    One small document etiuda.dev serves for the desk, signed offline by the vendor's root key: the newest release, its files and the page
-   about it. What it holds and how it is read, made and compared is shell/updates/note.cjs, the one reader both programs use. */
+   about it. What it holds and how it is read, made and compared is shell/updates/note.cjs; the look, the download, the restart and what is
+   kept of them are shell/updates/updates.cjs. Both programs use the two, and this part hands in what is the desk's own. */
 const updateNote = require(path.join(__dirname, "updates", "note.cjs"));
-const NOTE_TIMEOUT_MS = 30 * 1000;
+const updateCore = require(path.join(__dirname, "updates", "updates.cjs"));
 /* The vendor's root key, public half, as relay/core.cjs's ROOT_PUB. */
 const NOTE_ROOT = "f78558260ad75c094052f936326a63bffb1a581ac8b91d898ae1fd01b61127ee";
 /* Which notes this build takes, and where they are served. An ordinary build: the live service's, under the vendor's root alone. A Test
@@ -16128,99 +16129,53 @@ function noteWant() {
     url: service === "live" ? updateNote.noteAddress("desk") : testServiceOn ? storeServiceAt("note/desk") : "" };
   return noteWantRead;
 }
-/* The note's bytes through `fetchFn`: one GET over https to etiuda.dev, or where a test build's own service is, no redirect followed, nothing
-   cached, no cookie, a 200 alone answered, the body read up to NOTE_MAX bytes and refused past them, the whole within `ms`. Throws else. */
-async function fetchNote(fetchFn, url, ms) {
-  let u;
-  try { u = new URL(String(url)); } catch { throw new Error("not an address"); }
-  const live = u.protocol === "https:" && u.hostname === "etiuda.dev" && !u.port && !u.username && !u.password;
-  if (!live && !(noteWant().service === "test" && u.href === noteWant().url)) throw new Error("the note is read from https://etiuda.dev only"); /* plant:note-origin */
-  const ctl = typeof AbortController === "function" ? new AbortController() : null;
-  let timer = null;
-  const late = new Promise((_, no) => {
-    timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch { /* gone */ } no(new Error("the note did not arrive in time")); },
-      ms === undefined ? NOTE_TIMEOUT_MS : ms);
-    if (timer.unref) timer.unref();
+/* The free bytes a setup needs for a while: itself, unpacked twice, and the package. */
+const UPDATE_ROOM = 2 * 1000 * 1000 * 1000, UPDATE_ASK_MS = 20 * 1000;
+function updateHelper() {
+  return app.isPackaged ? path.join(process.resourcesPath, "update-helper.exe") : path.join(__dirname, "..", "dist", ".caret", "update-helper.exe");
+}
+/* One word of the helper's, "" where it is missing, stopped or late. */
+function updateAsk(args) {
+  return new Promise(done => {
+    try { execFile(updateHelper(), args, { windowsHide: true, timeout: UPDATE_ASK_MS, encoding: "utf8" }, (err, out) => done(err ? "" : String(out).trim())); }
+    catch { done(""); }
   });
-  const read = (async () => {
-    const res = await fetchFn(u.href, { method: "GET", redirect: "error", cache: "no-store", credentials: "omit", signal: ctl ? ctl.signal : undefined }); /* plant:note-redirect */
-    if (!res || res.status !== 200) throw new Error("the note was answered " + (res ? res.status : "with nothing"));
-    const said = Number(res.headers && typeof res.headers.get === "function" ? res.headers.get("content-length") : NaN);
-    if (Number.isFinite(said) && said > updateNote.NOTE_MAX) throw new Error("the note is longer than it may be");
-    if (res.body && typeof res.body.getReader === "function") {
-      const reader = res.body.getReader(), parts = [];
-      let got = 0;
-      for (;;) {
-        const step = await reader.read();
-        if (step.done) break;
-        got += step.value.length;
-        if (got > updateNote.NOTE_MAX) { try { reader.cancel(); } catch { /* gone */ } throw new Error("the note is longer than it may be"); } /* plant:note-cap */
-        parts.push(Buffer.from(step.value));
-      }
-      return Buffer.concat(parts);
-    }
-    const all = Buffer.from(await res.arrayBuffer());
-    if (all.length > updateNote.NOTE_MAX) throw new Error("the note is longer than it may be");
-    return all;
-  })();
-  try { return await Promise.race([read, late]); }
-  finally { clearTimeout(timer); read.catch(() => {}); late.catch(() => {}); }
 }
-/* The last note the desk took, in update-note.json beside desk.json, read back through the same checks; and how the latest
-   look went: "read" for a note that held, "older" for a sound note released before this build (a test build is newer than every
-   published note, so nothing newer has been published), "failed" for anything else, "" before the first look ends. */
-const NOTE_FILE = "update-note.json", NOTE_FIRST_MS = 60 * 1000, NOTE_EVERY_MS = 60 * 60 * 1000;
-let noteKept, noteLook = "", noteTimer = null;
-/* Held by another program the note is asked for again at the next need; `weighs` throws then, since a look must not keep a note it cannot
-   weigh against the one kept. */
-function keptNote(weighs) {
-  if (noteKept !== undefined) return noteKept;
-  let got = null;
-  try { got = updateNote.readNote(readOwn(path.join(app.getPath("userData"), NOTE_FILE)), noteWant()); }
-  catch (e) { if (e.held && weighs) throw e; if (e.held) return null; got = null; } /* plant:note-held */
-  noteKept = got && got.note ? got.note : null;
-  return noteKept;
+/* Never the roaming profile; a start aimed at a user-data folder of its own keeps its downloads there too. */
+function updateFolder() {
+  const ud = app.getPath("userData"), local = process.platform === "win32" && !process.argv.some(a => /^--user-data-dir(=|$)/.test(String(a))) ? process.env.LOCALAPPDATA : "";
+  return local ? path.join(local, path.basename(ud), "updates") : path.join(ud, "updates");
 }
-/* What the page shows: the version offered where the kept note's is above this engine's and machine policy leaves the look
-   on, and how the latest look went. */
-function noteFreshForBuild(n, built) { return !!n && updateNote.noteDay(built) && !(n.released < built); } /* plant:note-released-built */
-function updateState() {
-  const kept = keptNote();
-  return { offer: !updateLookOff() && noteFreshForBuild(kept, engineBuilt()) && updateNote.versionAbove(kept.version, engineVersion()) ? kept.version : "", look: noteLook };
+function updateKind() { return process.platform === "win32" ? "win" : process.platform === "linux" ? (process.env.APPIMAGE ? "appimage" : "deb") : ""; }
+/* What the helper says in a box of its own where the desk cannot: its file is not there after the setup, or it did not start. */
+function updateBoxWords(version) {
+  const w = shellWords(), close = w.trayBubbleOk;
+  return { missing: { caption: "Etiuda Desk", title: w.updateMissing, text: w.updateMissingText, run: w.updateRunInstaller, close },
+    silent: { caption: "Etiuda Desk", title: w.updateSilent.split("{VERSION}").join(version), text: w.updateSilentText, close } };
 }
-async function lookForNote(fetchFn) {
-  let look = "failed";
-  try {
-    const body = await fetchNote(fetchFn, noteWant().url), got = updateNote.readNote(body, noteWant());
-    const running = engineVersion(), built = engineBuilt();
-    if (got.note && updateNote.isVersion(running) && updateNote.noteDay(built)) { /* plant:note-known-running */
-      const kept = keptNote(true);
-      /* A look reads only when its note stands at or above the running version and was not released before this build:
-         a past or lower note proves nothing of newer releases and must not be kept as a serial floor. */
-      const proves = !updateNote.versionAbove(running, got.note.version) && noteFreshForBuild(got.note, built);
-      if (proves) { /* plant:note-weigh-before-keep */
-        const take = updateNote.keepNote(got.note, kept);
-        if (take === "same") {
-          look = "read";
-        } else if (take === "taken") {
-          try {
-            writeReplacing(path.join(app.getPath("userData"), NOTE_FILE), body.toString("utf8"));
-            noteKept = got.note;
-            look = "read";
-          } catch (e) {
-            console.error("etiuda: the version note could not be kept - " + e.message);
-            look = "failed";
-          }
-        }
-      } else if (!noteFreshForBuild(got.note, built)) look = "older"; /* plant:note-older-said */
-    }
-  } catch { look = "failed"; }
-  noteLook = look;
-  const win = theWindow;
-  if (win && !win.isDestroyed()) win.webContents.send("etiuda:update", updateState());
-  return look;
+let updatesMade = null;
+function updates() {
+  if (updatesMade) return updatesMade;
+  const want = noteWant();
+  updatesMade = updateCore.createUpdates({
+    app: want.app, service: want.service, root: want.root, noteUrl: want.url, kind: updateKind(), room: UPDATE_ROOM,
+    userData: app.getPath("userData"), updatesDir: updateFolder(), downloadsDir: () => app.getPath("downloads"),
+    program: process.env.APPIMAGE || process.execPath, programArgs: ["--after-update"], installKey: updateCore.installKey(deskAppId()), helper: updateHelper(),
+    version: engineVersion, built: engineBuilt, lookOff: updateLookOff, nonPersistent: () => managedPolicy().nonPersistent === true,
+    /* Typed work alone counts: a conversation is a scratchpad, and nothing asks on its account. */
+    wouldLose: () => typeof updateWouldLose === "function" && updateWouldLose() === true,
+    mayLose: yes => { if (yes) confirmUpdateLoss(); else forgetUpdateLoss(); },
+    fetch: deskFetch, ask: updateAsk, spawn, words: updateBoxWords, read: f => readOwn(f, "utf8"), write: writeReplacing,
+    showFolder: f => shell.showItemInFolder(f),
+    tell: state => { const win = theWindow; if (win && !win.isDestroyed()) win.webContents.send("etiuda:update", state); },
+  });
+  return updatesMade;
 }
+/* How the last Restart ended, and what it left cleared. */
+function startUpdates() { updates().start().catch(e => { console.error("etiuda: the last update could not be settled - " + e.message); }); }
 /* A first look a minute after the window opens, then hourly. Never from the harness's own window, so no leg reaches out. */
+const NOTE_FIRST_MS = 60 * 1000, NOTE_EVERY_MS = 60 * 60 * 1000;
+let noteTimer = null;
 function armNoteLook() {
   /* Not from any harness start (harnessLaunch: --user-data-dir or a test variable), so no leg ever asks production etiuda.dev. */
   if (PLACED_ASIDE || harnessLaunch() || noteTimer || !net || typeof net.fetch !== "function") return;
@@ -16230,34 +16185,42 @@ function armNoteLook() {
     return;
   }
   const next = () => {
-    lookForNote((u, init) => deskFetch(u, init)).catch(() => {});
+    updates().look().catch(() => {});
     noteTimer = setTimeout(next, NOTE_EVERY_MS);
     if (noteTimer.unref) noteTimer.unref();
   };
   noteTimer = setTimeout(next, NOTE_FIRST_MS);
   if (noteTimer.unref) noteTimer.unref();
 }
-ipcMain.on("etiuda:update-state", (e) => { e.returnValue = fromEngine(e) ? updateState() : null; });
+/* The page asks once it is up, which is what the helper of an update waits to hear. */
+ipcMain.on("etiuda:update-state", (e) => {
+  if (!fromEngine(e)) { e.returnValue = null; return; } /* plant:update-frame */
+  e.returnValue = updates().state();
+  setImmediate(() => updates().opened());
+});
+/* One act and at most one word with it, judged by updates.cjs; nothing the page sends is an address, a path or a version. */
+ipcMain.handle("etiuda:update-act", (e, name, arg) => {
+  if (!fromEngine(e)) return "no"; /* plant:update-act-frame */
+  const going = updates().act(name, arg);
+  if (name === "restart" && updates().state().is === "preparing") hidePicker(); /* the one window the page's cover does not reach */
+  return going;
+});
 /* The release page leaves as a link does, for a click on it: the preload names a trusted click on the page's button, which
    stands for the page the kept note names, in the desk's language, while an offer stands, and the open that follows goes through
    openExternally. The page never names an address. */
-function notePage(note) {
-  let lang = "en";
-  try { if (shellWords().lang === "pl") lang = "pl"; } catch { lang = "en"; }
-  return updateNote.pageAddress(note, lang);
-}
+function updatePage() { return updates().pageUrl(shellWords().lang === "pl" ? "pl" : "en"); }
 ipcMain.on("etiuda:update-click", (e) => {
   e.returnValue = null;
   if (!fromEngine(e)) return;
-  const kept = keptNote();
-  if (kept && updateState().offer) linkClicked = { href: new URL(notePage(kept)).href, at: Date.now() }; /* plant:update-open-offer */
+  const at = updatePage();
+  if (at) linkClicked = { href: at, at: Date.now() };
 });
 ipcMain.handle("etiuda:update-open", (e) => {
   if (!fromEngine(e)) return false;
-  const kept = keptNote(), c = linkClicked;
-  if (!kept) return false;
-  const ok = !!c && c.href === new URL(notePage(kept)).href && Date.now() - c.at <= LINK_CLICK_MS;
-  openExternally(notePage(kept));
+  const at = updatePage(), c = linkClicked;
+  if (!at) return false;
+  const ok = !!c && c.href === at && Date.now() - c.at <= LINK_CLICK_MS;
+  openExternally(at);
   return ok;
 });
 
@@ -16456,6 +16419,11 @@ const SHELL_WORDS = {
         trayBubbleBody: "Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda Desk.",
         trayBubbleOff: "Don't show again",
         trayBubbleOk: "Close",
+        updateMissing: "Etiuda Desk could not be opened after the update",
+        updateMissingText: "Its data is untouched. Running the installer again puts it right once no other program is using its files.",
+        updateRunInstaller: "Run installer",
+        updateSilent: "Etiuda Desk {VERSION} did not start",
+        updateSilentText: "Installing it did not change its data. An earlier version can be installed by running that version's installer.",
         jumpRecent: "Recent catalogs",
         jumpReplies: "Quick replies",
         jumpNewTab: "New tab",
@@ -16480,6 +16448,11 @@ const SHELL_WORDS = {
         trayBubbleBody: "Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, należy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę Desk.",
         trayBubbleOff: "Nie pokazuj więcej",
         trayBubbleOk: "Zamknij",
+        updateMissing: "Po aktualizacji nie udało się otworzyć Etiudy Desk",
+        updateMissingText: "Dane pozostały nienaruszone. Ponowne uruchomienie instalatora przywróci działanie programu, gdy żaden inny program nie będzie używał jego plików.",
+        updateRunInstaller: "Uruchom instalator",
+        updateSilent: "Etiuda Desk {VERSION} nie uruchamia się",
+        updateSilentText: "Instalacja nie zmieniła danych programu. Można zainstalować wcześniejszą wersję, uruchamiając jej instalator.",
         jumpRecent: "Ostatnie katalogi",
         jumpReplies: "Szybkie odpowiedzi",
         jumpNewTab: "Nowa rozmowa",
@@ -18085,6 +18058,7 @@ function openStart() {
     trayHostShown(true);
     createWindow();
     startWaiting = false;
+    startUpdates();
     armNoteLook();
     armSigninRenew();
     const asideAt = setTimeout(dropSetAside, 10000);

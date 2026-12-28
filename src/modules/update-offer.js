@@ -1,47 +1,26 @@
-/* The update offer: the release the shell's signed version note offers, shown as a dot on the Menu button, the Menu's first
-   row, and two lines in Settings' About. The shell reads and judges the note and opens the release page; the page only
-   shows what the shell answered, and shows nothing in a browser. Later puts the dot and the row off for seven days, or
-   until a still newer release is offered; About shows the offer whatever was put off. */
+/* The update offer: the release the shell offers, shown as a dot on the Menu button, the Menu's first row, and two lines in Settings'
+   About. The shell reads and judges the note and opens the release page (shell/updates/updates.cjs says what its one state holds); the
+   page only shows what the shell answered, and shows nothing in a browser. */
 import { $ } from "./dom.js";
 import { eHost } from "./host.js";
-import { lsGet, lsSet } from "./storage.js";
 import { t } from "./ui-lang.js";
 
-const UPDATE_LATER_MS=7*24*60*60*1000;
-let updateNow={offer:"", look:""};
+let updateNow={is:"unchecked", version:""};
+/* What the shell's state is called while a release stands on offer, in whatever part of its way. */
+const OFFERED=["out","downloading","stopped","ready","preparing","refused","downloaded","admin"];
 
 function updateHost(){
   const h=eHost();
   return h && typeof h.updateState==="function" ? h : null;
 }
-/* The shell's answer as the page keeps it: a release of three numbers or "", and "read", "older", "failed" or "". */
+/* The shell's answer as the page keeps it; one not shaped as a state is a look that could not be made. */
 function updateRead(v){
-  const o=v && typeof v==="object" ? v : {};
-  return {
-    offer: typeof o.offer==="string" && /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(o.offer) ? o.offer : "",
-    look: o.look==="read" || o.look==="older" || o.look==="failed" ? o.look : ""
-  };
-}
-/* What Later stored, {version, until}, or null. */
-function updateLaterHeld(){
-  let o=null;
-  try{ o=JSON.parse(lsGet("eUpdateLater")||"null"); }catch(e){ o=null; }
-  return o && typeof o==="object" && typeof o.version==="string" && Number.isFinite(o.until) ? o : null;
-}
-/* The release the dot and the row offer at `now`: the offer, unless Later was pressed for that same release within the week. */
-function updateInMenu(state, later, now){
-  const offer=state && state.offer;
-  if(!offer) return "";
-  if(later && later.version===offer && now<later.until) return ""; /* plant:later-holds */
-  return offer;
-}
-function updateLater(now){
-  if(!updateNow.offer) return;
-  lsSet("eUpdateLater", JSON.stringify({version:updateNow.offer, until:(now==null ? Date.now() : now)+UPDATE_LATER_MS}));
-  syncUpdateOffer();
+  const o=v && typeof v==="object" ? v : {}, is=typeof o.is==="string" ? o.is : "";
+  const version=typeof o.version==="string" && /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-test\.[0-9]{1,3})?$/.test(o.version) ? o.version : "";
+  return OFFERED.indexOf(is)>=0 && !version ? {is:"unchecked", version:""} : {is, version};
 }
 /* The release offered, or "": only then is there a page to open. `watchOffer` hears each change of the answer. */
-function updateOffered(){ return updateNow.offer; }
+function updateOffered(){ return OFFERED.indexOf(updateNow.is)>=0 ? updateNow.version : ""; }
 let offerWatch=null;
 function watchOffer(fn){ offerWatch=fn; }
 function openUpdatePage(){
@@ -53,15 +32,15 @@ function openUpdatePage(){
    null in a browser, where nothing is looked for. */
 function updateAbout(running){
   if(!updateHost()) return null;
-  const s=updateNow;
-  const second=s.offer ? t("Newest available: {VERSION}").split("{VERSION}").join(s.offer)
-    : s.look==="read" ? t("This is the newest version.")
-    : s.look==="older" ? t("No version newer than this build has been published.")
+  const is=updateNow.is, offer=updateOffered();
+  const second=offer ? t("Newest available: {VERSION}").split("{VERSION}").join(offer)
+    : is==="newest" || is==="installed" ? t("This is the newest version.")
+    : is==="none" || is==="withdrawn" ? t("No version newer than this build has been published.")
     : t("Whether a newer version exists could not be checked just now.");
-  return { lines:[t("This version: {VERSION}").split("{VERSION}").join(String(running)), second], offer:s.offer };
+  return { lines:[t("This version: {VERSION}").split("{VERSION}").join(String(running)), second], offer };
 }
 function syncUpdateOffer(){
-  const v=updateHost() ? updateInMenu(updateNow, updateLaterHeld(), Date.now()) : "";
+  const v=updateHost() ? updateOffered() : "";
   const btn=$("#settingsBtn"), dot=$("#updDot"), row=$("#menuUpdate"), sep=$("#menuUpdateSep");
   const words=t("Etiuda Desk {VERSION} is available").split("{VERSION}").join(v);
   if(dot){
@@ -76,15 +55,14 @@ function syncUpdateOffer(){
   if(btn && typeof btn.removeAttribute==="function"){ if(v) btn.setAttribute("aria-describedby","updDot"); else btn.removeAttribute("aria-describedby"); }
   if(row){
     row.hidden=!v;
-    const head=$("#menuUpdateT"), see=$("#menuUpdateSee"), later=$("#menuUpdateLater");
+    const head=$("#menuUpdateT"), see=$("#menuUpdateSee");
     if(head) head.textContent=v ? words : "";
     if(see){ see.textContent=t("See what's new"); see.title=t("Opens the page of this release"); }
-    if(later) later.textContent=t("Later");
   }
   if(sep) sep.hidden=!v;
   if(offerWatch) offerWatch();
 }
-/* The shell's answer at boot, then each one it sends after a look. */
+/* The shell's answer at boot, then each one it sends. */
 function wireUpdateOffer(){
   const h=updateHost();
   if(!h) return;
@@ -94,13 +72,9 @@ function wireUpdateOffer(){
 }
 
 export {
-  UPDATE_LATER_MS,
   openUpdatePage,
   syncUpdateOffer,
   updateAbout,
-  updateInMenu,
-  updateLater,
-  updateLaterHeld,
   updateOffered,
   updateRead,
   watchOffer,

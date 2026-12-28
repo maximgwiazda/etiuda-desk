@@ -5830,7 +5830,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         <button class="btn icbtn" id="settingsBtn" type="button" title="Replies, the scenario panel and the category bar" aria-haspopup="true" aria-expanded="false" aria-label="Menu"><svg class="ic ic-lg" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4 5h12M4 10h12M4 15h12"/></svg><span class="upd-dot" id="updDot" role="img" data-i18n-skip hidden></span></button>
         <div class="menu" id="settingsMenu" hidden role="menu" tabindex="-1">
           <!-- The update offer, first while one stands and Later has not put it off: words in update-offer.js. -->
-          <div class="menu-upd" id="menuUpdate" role="group" aria-labelledby="menuUpdateT" data-i18n-skip hidden><div class="menu-upd-t" id="menuUpdateT"></div><div class="menu-upd-acts"><button type="button" role="menuitem" data-act="update-see" data-e-open="update" id="menuUpdateSee"></button><button type="button" role="menuitem" data-act="update-later" id="menuUpdateLater"></button></div></div>
+          <div class="menu-upd" id="menuUpdate" role="group" aria-labelledby="menuUpdateT" data-i18n-skip hidden><div class="menu-upd-t" id="menuUpdateT"></div><div class="menu-upd-acts"><button type="button" role="menuitem" data-act="update-see" data-e-open="update" id="menuUpdateSee"></button></div></div>
           <div class="menu-sep" id="menuUpdateSep" hidden></div>
           <button type="button" role="menuitem" data-act="manage" title="Edit, hide or restore every reply, scenario and category">Library…</button>
           <button type="button" role="menuitem" data-act="settings" title="Interface language, appearance and keyboard shortcuts">Settings…</button>
@@ -22912,41 +22912,19 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/update-offer.js
-  var UPDATE_LATER_MS = 7 * 24 * 60 * 60 * 1e3;
-  var updateNow = { offer: "", look: "" };
+  var updateNow = { is: "unchecked", version: "" };
+  var OFFERED = ["out", "downloading", "stopped", "ready", "preparing", "refused", "downloaded", "admin"];
   function updateHost() {
     const h = eHost();
     return h && typeof h.updateState === "function" ? h : null;
   }
   function updateRead(v) {
-    const o = v && typeof v === "object" ? v : {};
-    return {
-      offer: typeof o.offer === "string" && /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(o.offer) ? o.offer : "",
-      look: o.look === "read" || o.look === "older" || o.look === "failed" ? o.look : ""
-    };
-  }
-  function updateLaterHeld() {
-    let o = null;
-    try {
-      o = JSON.parse(lsGet("eUpdateLater") || "null");
-    } catch (e) {
-      o = null;
-    }
-    return o && typeof o === "object" && typeof o.version === "string" && Number.isFinite(o.until) ? o : null;
-  }
-  function updateInMenu(state, later, now) {
-    const offer = state && state.offer;
-    if (!offer) return "";
-    if (later && later.version === offer && now < later.until) return "";
-    return offer;
-  }
-  function updateLater(now) {
-    if (!updateNow.offer) return;
-    lsSet("eUpdateLater", JSON.stringify({ version: updateNow.offer, until: (now == null ? Date.now() : now) + UPDATE_LATER_MS }));
-    syncUpdateOffer();
+    const o = v && typeof v === "object" ? v : {}, is = typeof o.is === "string" ? o.is : "";
+    const version = typeof o.version === "string" && /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-test\.[0-9]{1,3})?$/.test(o.version) ? o.version : "";
+    return OFFERED.indexOf(is) >= 0 && !version ? { is: "unchecked", version: "" } : { is, version };
   }
   function updateOffered() {
-    return updateNow.offer;
+    return OFFERED.indexOf(updateNow.is) >= 0 ? updateNow.version : "";
   }
   var offerWatch = null;
   function watchOffer(fn) {
@@ -22963,12 +22941,12 @@ What is typed here stays in this browser.`;
   }
   function updateAbout(running) {
     if (!updateHost()) return null;
-    const s = updateNow;
-    const second = s.offer ? t("Newest available: {VERSION}").split("{VERSION}").join(s.offer) : s.look === "read" ? t("This is the newest version.") : s.look === "older" ? t("No version newer than this build has been published.") : t("Whether a newer version exists could not be checked just now.");
-    return { lines: [t("This version: {VERSION}").split("{VERSION}").join(String(running)), second], offer: s.offer };
+    const is = updateNow.is, offer = updateOffered();
+    const second = offer ? t("Newest available: {VERSION}").split("{VERSION}").join(offer) : is === "newest" || is === "installed" ? t("This is the newest version.") : is === "none" || is === "withdrawn" ? t("No version newer than this build has been published.") : t("Whether a newer version exists could not be checked just now.");
+    return { lines: [t("This version: {VERSION}").split("{VERSION}").join(String(running)), second], offer };
   }
   function syncUpdateOffer() {
-    const v = updateHost() ? updateInMenu(updateNow, updateLaterHeld(), Date.now()) : "";
+    const v = updateHost() ? updateOffered() : "";
     const btn = $("#settingsBtn"), dot = $("#updDot"), row2 = $("#menuUpdate"), sep = $("#menuUpdateSep");
     const words = t("Etiuda Desk {VERSION} is available").split("{VERSION}").join(v);
     if (dot) {
@@ -22985,13 +22963,12 @@ What is typed here stays in this browser.`;
     }
     if (row2) {
       row2.hidden = !v;
-      const head = $("#menuUpdateT"), see = $("#menuUpdateSee"), later = $("#menuUpdateLater");
+      const head = $("#menuUpdateT"), see = $("#menuUpdateSee");
       if (head) head.textContent = v ? words : "";
       if (see) {
         see.textContent = t("See what's new");
         see.title = t("Opens the page of this release");
       }
-      if (later) later.textContent = t("Later");
     }
     if (sep) sep.hidden = !v;
     if (offerWatch) offerWatch();
@@ -38041,9 +38018,6 @@ What is typed here stays in this browser.`;
       } else if (act === "update-see") {
         closeSettingsMenu();
         openUpdatePage();
-      } else if (act === "update-later") {
-        closeSettingsMenu();
-        updateLater();
       }
     };
     $("#moreBtn").onclick = (e) => {

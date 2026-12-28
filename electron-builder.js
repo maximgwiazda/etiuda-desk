@@ -117,7 +117,7 @@ module.exports = packUpdate.packUpdateConfig(linuxTest.linuxTestConfig(sellerAdd
   copyright: "Copyright (c) 2026 Maxim Gwiazda",
   extraMetadata: { version, ...(LINUX_BUILD ? LINUX_METADATA : {}) },
   directories: { output, buildResources: "shell" },
-  // An allowlist, the same discipline as .gitignore's blocklist in reverse: twenty-five files go in
+  // An allowlist, the same discipline as .gitignore's blocklist in reverse: twenty-six files go in
   // and the src tree, the harness and the tools stay out of a customer's machine. The pin
   // travels with the artefact it describes, or the shell serves script-src 'none' and the
   // packaged app opens on a blank window. The last is the sample catalog the shell puts in the
@@ -128,7 +128,7 @@ module.exports = packUpdate.packUpdateConfig(linuxTest.linuxTestConfig(sellerAdd
   // The two under shell/sync/ are a person's store's key life and its sync, which the shell requires only after a seated sign-in.
   // Those under shell/updates/ are the update note and what is done about one, the same files in both programs.
   files: ["package.json", "shell/main.js", "shell/preload.js", "shell/win-proxy.cjs", "shell/policy-read.cjs", "shell/page-watch.cjs", "shell/proxy-net.cjs", "shell/clip-suggest.cjs", "shell/desk-ai.cjs", "shell/desk-reset.cjs", "shell/picker-host.cjs", "shell/tray.cjs",
-          "shell/relay/channel.cjs", "shell/relay/blob.cjs", "shell/sync/store.cjs", "shell/sync/sync.cjs", "shell/updates/note.cjs",
+          "shell/relay/channel.cjs", "shell/relay/blob.cjs", "shell/sync/store.cjs", "shell/sync/sync.cjs", "shell/updates/note.cjs", "shell/updates/updates.cjs",
           "shell/embed/suggest.cjs", "shell/embed/core.cjs", "shell/embed/worker.cjs",
           "engine/etiuda.html", "engine/etiuda.csp.json", "shell/sample-catalog.ec",
           // The tray's PNG, which Linux reads where it reads an .ico as empty (board 973). In the root list, not a

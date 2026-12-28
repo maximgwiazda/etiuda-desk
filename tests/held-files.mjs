@@ -898,9 +898,7 @@ function historyLeg() {
 async function storesLeg() {
   const more = "\n__test.T.window = () => readWindowMeta(); __test.T.patchWindow = o => patchWindowMeta(o); __test.T.windowAt = () => windowFile();"
     + "\n__test.T.leaveAdd = x => resetLeaveAdd(x); __test.T.leaves = () => resetLeaveRead(); __test.T.leaveAt = () => resetLeaveFile();"
-    + "\n__test.T.boxKept = s => statsBoxKept(s); __test.T.named = () => statsNamedLast(); __test.T.teamFile = n => deskTeamFile(n);"
-    + "\n__test.T.look = () => lookForNote(() => null); __test.T.note = (n, order) => { readNote = b => ({ note: JSON.parse(Buffer.from(b).toString(\"utf8\")) }); fetchNote = async () => Buffer.from(JSON.stringify(n)); keepNote = (a, b) => { __test.weighed = b; return \"taken\"; };"
-    + " engineVersion = () => \"1.0.0\"; engineBuilt = () => \"2026-01-01\"; }; __test.T.noteAt = () => path.join(app.getPath(\"userData\"), NOTE_FILE);";
+    + "\n__test.T.boxKept = s => statsBoxKept(s); __test.T.named = () => statsNamedLast(); __test.T.teamFile = n => deskTeamFile(n);";
   const desk = ud => { const S = boot(ud, { tail: more }); S.ask("etiuda:desk"); S.T.branchIdentity(true); return S; };
   { const ud = scratch("stores"), S = desk(ud), at = S.T.windowAt(), T = desk(ud);
     S.T.patchWindow({ size: 125, trayNotes: false });
@@ -946,16 +944,6 @@ async function storesLeg() {
     release();
     const kept = [at, leave, named].map((f, i) => asideOf(f).join() === was[i]);
     check(kept.join() === "true,true,true", "a store that never reads is kept aside before anything is written in its place: " + brief({ threw, kept })); }
-  { const ud = scratch("stores"), S = desk(ud), note = { version: "9.0.0", released: "2026-12-01", serial: 5 };
-    S.T.note(note);
-    const at = S.T.noteAt();
-    fs.writeFileSync(at, JSON.stringify(Object.assign({}, note, { serial: 9 })));
-    const was = bytesOf(at);
-    hold(at);
-    const look = await S.T.look(), whole = bytesOf(at) === was;
-    release();
-    await S.T.look();
-    check(look === "failed" && whole && S.X.weighed && S.X.weighed.serial === 9, "a version note held is not replaced by one it was not weighed against: " + brief({ look, whole, weighed: S.X.weighed && S.X.weighed.serial })); }
 }
 
 /* ---- a Reset finished at the start ---- */

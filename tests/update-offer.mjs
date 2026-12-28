@@ -7,10 +7,11 @@
  * from its heading to the next section, evaluated with every name it reaches handed in here. The root key is passed in
  * by replacing the one constant in the sliced text with a stand-in key this file makes; the
  * shipped constant is held to relay/core.cjs's ROOT_PUB, and a note under the stand-in is refused under it. The fetch is a
- * stand-in answering from memory, so nothing leaves this machine. What a note is, field by field, is tests/update-note.mjs's.
+ * stand-in answering from memory, so nothing leaves this machine. What a note is, field by field, is tests/update-note.mjs's, and the
+ * look, the download and the restart are tests/updates-core.mjs's: here is what the shell hands them and lets the page ask.
  *
  * THE PAGE'S HALF is src/modules/update-offer.js imported over a stand-in window, its storage in memory: the dot, the
- * Menu's row, Settings' About lines, and Later's week.
+ * Menu's row and Settings' About lines.
  *
  * EVERY GUARD IS SHOWN RED (u-plants): the line carrying its plant tag is cut from the sliced text, or put in another form,
  * and the same case is read again in memory; nothing on disk is touched. Skipped under ETIUDA_PLANTS=off.
@@ -30,9 +31,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 11;
+const PLANTS = 5;
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 64 + (PLANTS_OFF ? 0 : PLANTS);
+const EXPECTED = 38 + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -70,6 +71,7 @@ function engineMetaOf(o) {
   return new Function(...names, text + "\nreturn { engineVersion, engineBuilt, needsNewerEngine };")(...names.map(n => env[n]));
 }
 const req = createRequire(import.meta.url), NOTE = req("../shell/updates/note.cjs");
+const SHELL_WORDS = new Function(/const SHELL_WORDS = \{[\s\S]*?\n\};/.exec(MAIN)[0] + " return SHELL_WORDS;")();
 const SHIPPED_ROOT = (() => {
   const m = /const NOTE_ROOT = "([0-9a-f]{64})";/.exec(section(MAIN));
   return m ? m[1] : "";
@@ -95,25 +97,32 @@ function shellOf(o) {
     Buffer, crypto, URL, AbortController, clearTimeout, fs, path, console: { error: () => {}, log: () => {} },
     setTimeout: opt.setTimeout || setTimeout,
     require: req, __dirname: opt.dir || path.join(ROOT, "shell"),
-    testServiceOn: !!opt.lab, testIdentityBuild: () => !!opt.qa, storeServiceAt: r => opt.lab + r, shellWords: () => ({ lang: opt.lang || "en" }),
-    app: { getPath: () => ud },
+    testServiceOn: !!opt.lab, testIdentityBuild: () => !!opt.qa, storeServiceAt: r => opt.lab + r, shellWords: () => Object.assign({}, SHELL_WORDS[opt.lang || "en"]),
+    app: { getPath: k => (k === "downloads" ? path.join(ud, "Downloads") : ud), isPackaged: true },
     engineVersion: () => (opt.running === undefined ? "2.0.0" : opt.running),
     engineBuilt: () => (opt.built === undefined ? "2026-11-15" : opt.built),
-    readOwn: opt.readOwn || (f => fs.readFileSync(f)),
-    writeReplacing: opt.writeReplacing || ((f, t) => fs.writeFileSync(f, t, "utf8")),
+    readOwn: (f, enc) => fs.readFileSync(f, enc),
+    writeReplacing: (f, t) => fs.writeFileSync(f, t, "utf8"),
     theWindow: { isDestroyed: () => false, webContents: { send: (ch, v) => sent.push([ch, v]) } },
     PLACED_ASIDE: !!opt.aside,
     harnessLaunch: () => !!opt.harness,
     updateLookOff: () => !!opt.policyOff,
     updateLookUnsure: () => !!opt.policyUnread,
+    managedPolicy: () => ({ nonPersistent: !!opt.pooled }),
     POLICY_REREAD_MS: 60 * 60 * 1000,
-    net: opt.net === undefined ? { fetch: () => { throw new Error("no network in a leg"); } } : opt.net,
+    net: { fetch: () => { throw new Error("no network in a leg"); } },
+    deskFetch: opt.fetch || (() => Promise.reject(new Error("no network in a leg"))),
+    process: { platform: opt.platform || "win32", argv: ["desk.exe"].concat(opt.argv || []), env: { LOCALAPPDATA: path.join(ud, "local") }, execPath: path.join(ud, "Desk", "desk.exe"), resourcesPath: path.join(ud, "Desk", "resources") },
+    deskAppId: () => "app.etiuda.desktop", setImmediate: f => f(), hidePicker: () => { sent.push(["picker hidden"]); },
+    execFile: (file, args, o2, done) => { sent.push(["helper", path.basename(file), args]); done(opt.noHelper ? new Error("gone") : null, args[0] === "who" ? "limited\r\n" : "user\r\n"); },
+    spawn: (...a) => { sent.push(["spawn", ...a]); return { on() {}, stdout: { on() {} }, unref() {} }; },
+    updateWouldLose: opt.wouldLose, confirmUpdateLoss: () => { sent.push(["may lose"]); }, forgetUpdateLoss: () => { sent.push(["may not lose"]); },
     ipcMain: { on: (ch, fn) => { on[ch] = fn; }, handle: (ch, fn) => { handle[ch] = fn; } },
     fromEngine: e => !!(e && e.engine),
-    shell: { openExternal: async u => { opened.push(u); } },
+    shell: { openExternal: async u => { opened.push(u); }, showItemInFolder: f => { sent.push(["shown", f]); } },
   };
   const names = Object.keys(env);
-  const api = new Function(...names, text + "\nreturn { noteWant, fetchNote, keptNote, updateState, lookForNote, armNoteLook, NOTE_FIRST_MS, NOTE_FILE };")(
+  const api = new Function(...names, text + "\nreturn { noteWant, updates, updateFolder, updateKind, updateBoxWords, armNoteLook, NOTE_FIRST_MS };")(
     ...names.map(n => env[n]));
   return Object.assign(api, { ud, sent, opened, on, handle, readNote: t => NOTE.readNote(t, api.noteWant()) });
 }
@@ -167,115 +176,7 @@ try {
   check(real.readNote(note()).why === "signature" && S0.readNote(note()).note,
     "u1c a note under the stand-in key holds where the stand-in is passed in, and is refused under the shipped root key");
 
-  /* ---- u3: the bounded GET ----------------------------------------------------------------------------------------- */
-  const f1 = serve(note());
-  const got1 = await S0.fetchNote(f1, LIVE);
-  const init = f1.calls[0] && f1.calls[0].init;
-  check(f1.calls.length === 1 && f1.calls[0].url === LIVE && init.method === "GET" && init.redirect === "error"
-    && init.cache === "no-store" && init.credentials === "omit" && init.body === undefined && init.headers === undefined && !!init.signal
-    && Buffer.isBuffer(got1) && got1.toString() === note(),
-    "u3a one GET to the route, no body and no header of its own, no redirect followed, nothing cached, no cookie, an abort signal, and the bytes as served");
-  const refusedAt = [];
-  for (const u of ["http://etiuda.dev/licence/v1/note/desk", "https://example.com/licence/v1/note/desk", "https://etiuda.dev:8443/x", "https://a@etiuda.dev/x"]) {
-    const f = serve(note());
-    let threw = false;
-    try { await S0.fetchNote(f, u); } catch { threw = true; }
-    if (!threw || f.calls.length) refusedAt.push(u);
-  }
-  /* A test build's own service may stand on this machine, and that one address alone is asked beside etiuda.dev. */
-  const Slab = shellOf({ lab: "http://127.0.0.1:4567/" }), fl = serve(note()), flOther = serve(note());
-  await Slab.fetchNote(fl, "http://127.0.0.1:4567/note/desk");
-  try { await Slab.fetchNote(flOther, "http://127.0.0.1:4568/note/desk"); refusedAt.push("another port"); } catch { /* refused */ }
-  if (fl.calls.length !== 1 || flOther.calls.length) refusedAt.push("the test build's own");
-  check(refusedAt.length === 0, "u3b an address not https on etiuda.dev, or with a port or a user, is refused before anything is sent" + (refusedAt.length ? ": " + refusedAt.join(" ") : ""));
-  const statuses = [];
-  for (const st of [404, 429, 500, 301]) {
-    let threw = false;
-    try { await S0.fetchNote(fetchOf(() => ({ status: st, body: note() })), LIVE); } catch { threw = true; }
-    statuses.push(st + (threw ? " refused" : " READ"));
-  }
-  check(statuses.every(s => / refused$/.test(s)), "u3c any answer but 200 is refused: " + statuses.join(", "));
-  let capThrew = false, capLen = -1;
-  try { capLen = (await S0.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(5000), stream: true })), LIVE)).length; } catch { capThrew = true; }
-  check(capThrew, "u3d a body streamed past 4096 bytes with no length said is refused while it is read" + (capThrew ? "" : ", got " + capLen));
-  let edge = -1;
-  try { edge = (await S0.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(4096), stream: true })), LIVE)).length; } catch { edge = -2; }
-  check(edge === 4096, "u3e a body of exactly 4096 bytes is read whole: " + edge);
-  let aborted = false, lateThrew = false;
-  const t0 = Date.now();
-  try {
-    await S0.fetchNote((u, i) => new Promise(() => { i.signal.addEventListener("abort", () => { aborted = true; }); }), LIVE, 60);
-  } catch { lateThrew = true; }
-  check(lateThrew && aborted && Date.now() - t0 < 2000, "u3f a note that does not arrive is given up at the bound and its request aborted (" + (Date.now() - t0) + " ms)");
-  const redirector = fetchOf((u, i) => {
-    if (i.redirect === "error") throw new TypeError("fetch failed: redirect");
-    return { status: 200, body: note({ version: "9.0.0", serial: 9 }) };
-  });
-  const S3 = shellOf();
-  const look3 = await S3.lookForNote(redirector);
-  check(look3 === "failed" && S3.updateState().offer === "", "u3g a route that redirects reads as a failed look and offers nothing: " + look3);
-
-  /* ---- u4: the shell's offer, kept and judged ---------------------------------------------------------------------- */
-  const S4 = shellOf();
-  check(S4.updateState().offer === "" && S4.updateState().look === "", "u4a before any look nothing is offered and no look has ended");
-  const l1 = await S4.lookForNote(serve(note({ serial: 5, version: "2.0.1" })));
-  const file = path.join(S4.ud, S4.NOTE_FILE);
-  check(l1 === "read" && S4.updateState().offer === "2.0.1" && fs.existsSync(file) && fs.readFileSync(file, "utf8") === note({ serial: 5, version: "2.0.1" })
-    && S4.sent.length === 1 && S4.sent[0][0] === "etiuda:update" && S4.sent[0][1].offer === "2.0.1" && S4.sent[0][1].look === "read",
-    "u4b a valid note for 2.0.1 over the running 2.0.0 is offered, kept byte for byte beside desk.json, and sent to the page");
-  const l2 = await S4.lookForNote(serve(note({ serial: 4, version: "2.0.2" })));
-  check(l2 === "failed" && S4.updateState().offer === "2.0.1" && fs.readFileSync(file, "utf8") === note({ serial: 5, version: "2.0.1" }),
-    "u4c an older note served again, serial 4 naming 2.0.2, gives look \"failed\": the kept 2.0.1 stands");
-  const l2b = await S4.lookForNote(serve(note({ serial: 5, version: "2.0.3" })));
-  check(l2b === "failed" && S4.updateState().offer === "2.0.1", "u4d the same serial with another release is refused and gives look \"failed\", the kept note stands");
-  const refusals = [];
-  for (const [label, text] of [["another key", note({ serial: 7, version: "2.0.7" }, other)], ["Studio's", note({ serial: 7, version: "2.0.7", app: "studio" })],
-    ["off etiuda.dev", note({ serial: 7, version: "2.0.7", page: "https://example.com/x" })], ["http", note({ serial: 7, version: "2.0.7", page: "http://etiuda.dev/x" })],
-    ["oversized", note({ serial: 7, version: "2.0.7" }, root, n => JSON.stringify(n) + " ".repeat(4100))], ["malformed", "{\"kind\":"]]) {
-    const before = S4.sent.length;
-    const l = await S4.lookForNote(serve(text));
-    const s = S4.updateState();
-    if (l !== "failed" || s.offer !== "2.0.1" || s.look !== "failed" || S4.sent.length !== before + 1 || S4.sent[before][1].offer !== "2.0.1") refusals.push(label);
-  }
-  check(refusals.length === 0, "u4e a note signed by another key, Studio's, one pointing off etiuda.dev or over http, an oversized and a malformed one each fail the look and change nothing"
-    + (refusals.length ? ": " + refusals.join(", ") : ""));
-  const l404 = await S4.lookForNote(fetchOf(() => ({ status: 404, body: "" })));
-  check(l404 === "failed" && S4.updateState().offer === "2.0.1", "u4f the route not there yet (404) is a failed look, and a note kept before still offers");
-  const S4b = shellOf({ ud: S4.ud });
-  check(S4b.updateState().offer === "2.0.1" && S4b.updateState().look === "", "u4g a fresh start reads the kept note back through the same checks and offers it before any look");
-  const S4c = shellOf({ ud: S4.ud, running: "2.0.1" });
-  check(S4c.updateState().offer === "", "u4h the running release equal to the offered one shows nothing");
-  const S4d = shellOf({ ud: S4.ud, running: "2.0.3" });
-  check(S4d.updateState().offer === "", "u4i a running release above the offered one shows nothing");
-  const Sbad = shellOf();
-  fs.writeFileSync(path.join(Sbad.ud, Sbad.NOTE_FILE), note({ serial: 5, version: "2.0.1" }).replace("new/2.0.1/", "new/2.0.9/"));
-  check(Sbad.updateState().offer === "", "u4j a kept file changed after signing is dropped as though none were kept");
-  const S4e = shellOf();
-  await S4e.lookForNote(serve(note({ serial: 5, version: "2.0.1" })));
-  await S4e.lookForNote(serve(note({ serial: 6, version: "2.0.2" })));
-  check(S4e.updateState().offer === "2.0.2" && S4e.readNote(fs.readFileSync(path.join(S4e.ud, S4e.NOTE_FILE))).note.serial === 6,
-    "u4k a higher serial naming 2.0.2 replaces the kept note and is offered");
-  const S4fresh = shellOf({ running: "2.0.2" });
-  const lBelow = await S4fresh.lookForNote(serve(note({ serial: 1, version: "2.0.1" })));
-  check(lBelow === "failed" && S4fresh.updateState().offer === "" && !fs.existsSync(path.join(S4fresh.ud, S4fresh.NOTE_FILE)),
-    "u4l with nothing kept, a note below the running version gives look \"failed\" and writes nothing: " + lBelow);
-  /* u4l2: the same note looked at again, now kept, still proves nothing about newer releases: a look reads only when its
-     note stands at or above the running version (update-offer finding 1, its second half). */
-  const lAgain = await S4fresh.lookForNote(serve(note({ serial: 1, version: "2.0.1" })));
-  check(lAgain === "failed" && S4fresh.updateState().offer === "",
-    "u4l2 the same note below the running version, looked at again once kept, is still a failed look: " + lAgain);
-  const S4ctrl = shellOf({ running: "2.0.2" });
-  const lAbove = await S4ctrl.lookForNote(serve(note({ serial: 1, version: "2.0.3" })));
-  check(lAbove === "read" && S4ctrl.updateState().offer === "2.0.3",
-    "u4m the control: a newer note gives \"read\" and offers it: " + lAbove);
-  let failWrite = false;
-  const Sw = shellOf({ writeReplacing: (f, t) => { if (failWrite) throw new Error("disk write failed"); fs.writeFileSync(f, t, "utf8"); } });
-  await Sw.lookForNote(serve(note({ serial: 5, version: "2.0.1" })));
-  failWrite = true;
-  const lThrow = await Sw.lookForNote(serve(note({ serial: 6, version: "2.0.2" })));
-  check(lThrow === "failed" && Sw.updateState().offer === "2.0.1",
-    "u4n a write that throws leaves the offer as it was and the look \"failed\": " + lThrow);
-  /* u4o, u4p (review finding 3): an unreadable engine version is not cached as "", and makes the look fail with nothing kept. */
+  /* u4o, u4p (review finding 3): an unreadable engine version is not cached as "", and makes the look fail (updates-core's unknown). */
   let engineBody = null;
   const metaRead = engineMetaOf({
     enginePath: "/fake/etiuda.html",
@@ -290,27 +191,7 @@ try {
   const evCached = metaRead.engineVersion();
   check(evMiss === "" && evNoMarker === "" && evOk === "2.0.0" && evCached === "2.0.0",
     "u4o a failed read of the engine version is not cached as empty, while a good read is cached: " + JSON.stringify([evMiss, evNoMarker, evOk, evCached]));
-  const SnoVer = shellOf({ running: "" });
-  const lNoVer = await SnoVer.lookForNote(serve(note({ serial: 5, version: "1.0.0" })));
-  check(lNoVer === "failed" && SnoVer.updateState().offer === "" && SnoVer.updateState().look === "failed"
-    && !fs.existsSync(path.join(SnoVer.ud, SnoVer.NOTE_FILE)),
-    "u4p with no engine version known, any accepted note gives look \"failed\", no offer, and writes nothing: " + lNoVer);
-  /* u4q, u4r (review finding 2): a higher serial with a lower version never replaces the kept note and never sets a floor. */
-  const Sdown = shellOf({ running: "2.0.0" });
-  const n5 = note({ serial: 5, version: "2.0.5" });
-  await Sdown.lookForNote(serve(n5));
-  const lDown = await Sdown.lookForNote(serve(note({ serial: 6, version: "2.0.1" })));
-  const lAfterDown = await Sdown.lookForNote(serve(n5));
-  check(lDown === "failed" && Sdown.updateState().offer === "2.0.5"
-    && fs.readFileSync(path.join(Sdown.ud, Sdown.NOTE_FILE), "utf8") === n5 && lAfterDown === "read",
-    "u4q a higher serial with a lower version leaves the kept 2.0.5 in place and later 2.0.5 still reads: " + [lDown, lAfterDown].join(", "));
-  const Sfloor = shellOf({ running: "2.0.5" });
-  const lOldHigh = await Sfloor.lookForNote(serve(note({ serial: 6, version: "2.0.0" })));
-  const oldNotKept = !fs.existsSync(path.join(Sfloor.ud, Sfloor.NOTE_FILE));
-  const lRealLow = await Sfloor.lookForNote(serve(note({ serial: 5, version: "2.0.6" })));
-  check(lOldHigh === "failed" && oldNotKept && lRealLow === "read" && Sfloor.updateState().offer === "2.0.6"
-    && Sfloor.readNote(fs.readFileSync(path.join(Sfloor.ud, Sfloor.NOTE_FILE))).note.serial === 5,
-    "u4r a higher serial below the running version is not kept and never blocks a later real 2.0.6 at serial 5: " + [lOldHigh, oldNotKept, lRealLow].join(", "));
+
   /* u4s, u4t, u4u (review finding 1): E_BUILT is read without caching failures, and a note released before E_BUILT is refused. */
   let builtBody = null;
   const builtRead = engineMetaOf({
@@ -328,56 +209,55 @@ try {
   const ebCached = typeof builtRead.engineBuilt === "function" ? builtRead.engineBuilt() : "missing-fn";
   check(ebMiss === "" && ebPlaceholder === "" && ebBadDay === "" && ebOk === "2026-11-15" && ebCached === "2026-11-15",
     "u4s a failed or unbuilt read of E_BUILT is not cached as empty, while a real calendar day is cached: " + JSON.stringify([ebMiss, ebPlaceholder, ebBadDay, ebOk, ebCached]));
-  const Sreplay = shellOf({ running: "2.0.0", built: "2026-11-15" });
-  const lOldSame = await Sreplay.lookForNote(serve(note({ serial: 4, version: "2.0.0", released: "2020-06-01" })));
-  const noKeepSame = !fs.existsSync(path.join(Sreplay.ud, Sreplay.NOTE_FILE));
-  const lOldOffer = await Sreplay.lookForNote(serve(note({ serial: 4, version: "2.0.1", released: "2020-06-01" })));
-  const noKeepOffer = !fs.existsSync(path.join(Sreplay.ud, Sreplay.NOTE_FILE));
-  const offerOld = Sreplay.updateState().offer;
-  const lSameDay = await Sreplay.lookForNote(serve(note({ serial: 10, version: "2.0.5", released: "2026-11-15" })));
-  check(lOldSame === "older" && noKeepSame && lOldOffer === "older" && noKeepOffer && offerOld === ""
-    && lSameDay === "read" && Sreplay.updateState().offer === "2.0.5",
-    "u4t a 2020-06-01 note for 2.0.0 or 2.0.1, released before this build, says no newer version has been published, offers nothing and is not kept, while a 2.0.5 note on the build day reads and offers: "
-    + JSON.stringify([lOldSame, noKeepSame, lOldOffer, noKeepOffer, lSameDay, Sreplay.updateState().offer]));
-  const SnoBuilt = shellOf({ running: "2.0.0", built: "" });
-  const lNoBuilt = await SnoBuilt.lookForNote(serve(note({ serial: 5, version: "2.0.1", released: "2026-12-01" })));
-  check(lNoBuilt === "failed" && SnoBuilt.updateState().offer === "" && !fs.existsSync(path.join(SnoBuilt.ud, SnoBuilt.NOTE_FILE)),
-    "u4u with no build date known, an accepted note fails the look and writes nothing: " + lNoBuilt);
-  /* u4v, u4w (review finding 5): a pre-release build preserves its -suffix and is offered the release sharing its triple. */
-  const treeMeta = engineMetaOf();
-  check(treeMeta.engineVersion() === "2.0.0-dev"
-    && treeMeta.needsNewerEngine({ minEngine: "2.0.0" }) === ""
-    && treeMeta.needsNewerEngine({ minEngine: "2.0.1" }) === "2.0.1",
-    "u4v the built engine's version preserves -dev while catalog minEngine still judges the three release numbers: " + treeMeta.engineVersion());
-  const Sdev = shellOf({ running: "2.0.0-dev" });
-  const lDevOlder = await Sdev.lookForNote(serve(note({ serial: 4, version: "1.9.9" })));
-  const devNoKeep = !fs.existsSync(path.join(Sdev.ud, Sdev.NOTE_FILE));
-  const lDevRel = await Sdev.lookForNote(serve(note({ serial: 5, version: "2.0.0" })));
-  check(lDevOlder === "failed" && devNoKeep && lDevRel === "read" && Sdev.updateState().offer === "2.0.0",
-    "u4w a 2.0.0-dev build refuses 1.9.9 and is offered 2.0.0 when served: " + JSON.stringify([lDevOlder, devNoKeep, lDevRel, Sdev.updateState().offer]));
 
-  /* ---- u5: the release page, and the timer ------------------------------------------------------------------------- */
-  const open = S4e.handle["etiuda:update-open"], click = ev => { const e = Object.assign({}, ev); S4e.on["etiuda:update-click"](e); return e; };
-  const unclicked = open({ engine: true }), openedBefore = S4e.opened.length;
+  /* ---- u5: what the shell hands the core, what the page may ask, and the timer ------------------------------------ */
+  const offering = async o => { const S = shellOf(Object.assign({ fetch: serve(note({ version: "2.0.2" })) }, o)); await S.updates().look(); return S; };
+  const S4 = await offering(), ask = (S, engine) => { const e = { engine }; S.on["etiuda:update-state"](e); return e.returnValue; };
+  const open = S4.handle["etiuda:update-open"], click = ev => { const e = Object.assign({}, ev); S4.on["etiuda:update-click"](e); return e; };
+  const unclicked = open({ engine: true }), openedBefore = S4.opened.length;
   click({ engine: false });
-  const otherFrameClick = open({ engine: true }), openedOther = S4e.opened.length;
+  const otherFrameClick = open({ engine: true }), openedOther = S4.opened.length;
   click({ engine: true });
   const notEngine = open({ engine: false });
   const okOpen = open({ engine: true });
   const spent = open({ engine: true });
   check(unclicked === false && openedBefore === 0 && otherFrameClick === false && openedOther === 0 && notEngine === false
-    && okOpen === true && spent === false && S4e.opened.length === 1 && S4e.opened[0] === "https://etiuda.dev/new/2.0.2/?lang=en",
+    && okOpen === true && spent === false && S4.opened.length === 1 && S4.opened[0] === "https://etiuda.dev/new/2.0.2/?lang=en",
     "u5a the release page leaves for a click on its button alone, from the engine's own frame, once a click, at the kept note's address: "
-    + JSON.stringify(S4e.opened));
-  const S5 = shellOf({ running: "2.0.1" });
-  await S5.lookForNote(serve(note({ serial: 5, version: "2.0.1" })));
+    + JSON.stringify(S4.opened));
+  const S5 = shellOf({ fetch: () => Promise.reject(new Error("no line")) });
+  await S5.updates().look();
   S5.on["etiuda:update-click"]({ engine: true });
   check(S5.handle["etiuda:update-open"]({ engine: true }) === false && S5.opened.length === 0,
     "u5b with no offer standing, a click on the button opens nothing");
-  const stateEv = { engine: true }, otherEv = { engine: false };
-  S4e.on["etiuda:update-state"](stateEv); S4e.on["etiuda:update-state"](otherEv);
-  check(stateEv.returnValue && stateEv.returnValue.offer === "2.0.2" && otherEv.returnValue === null && Object.keys(stateEv.returnValue).sort().join() === "look,offer",
-    "u5c the page asks {offer, look} and is told nothing else, the address included; another frame is told nothing");
+  const told = ask(S4, true), pushed = S4.sent.filter(x => x[0] === "etiuda:update").at(-1);
+  check(told && told.is === "out" && told.version === "2.0.2" && told.act === "restart" && ask(S4, false) === null && JSON.stringify(pushed[1]) === JSON.stringify(told)
+    && !/https|setup|[\\/]/.test(JSON.stringify(told)), "u5c the page asks the one state and is sent it at each change, with no address or path in it; another frame is told nothing: " + JSON.stringify(told));
+  const act = (S, engine, ...a) => S.handle["etiuda:update-act"]({ engine }, ...a);
+  const down = shellOf({ ud: S4.ud, fetch: async () => { throw new Error("no line"); } }), acts = [await act(down, false, "download"), await act(down, true, "download", "https://example.com/x.exe"), await act(down, true, "restart")];
+  const before = ask(down, true).is, real2 = await act(down, true, "download");
+  check(acts.join() === "no,no,no" && before === "out" && real2 === "done", "u5c2 an act is taken from the engine's own frame and with no address in it: " + acts.concat(real2).join());
+  const LA = path.join(S4.ud, "local", path.basename(S4.ud), "updates");
+  check(S4.updateFolder() === LA && shellOf({ ud: S4.ud, argv: ["--user-data-dir=" + S4.ud] }).updateFolder() === path.join(S4.ud, "updates") && S4.updateKind() === "win" && shellOf({ platform: "linux" }).updateKind() === "deb"
+    && S4.sent.filter(x => x[0] === "helper").map(x => x[1] + ":" + x[2][0]).join() === "update-helper.exe:where,update-helper.exe:who",
+    "u5c3 a download goes to the account's local folder, never the roaming profile, or beside a user-data folder a start names; how it is installed is asked of the helper beside the program");
+  const boxes = ["en", "pl"].map(lang => shellOf({ lang }).updateBoxWords("2.0.2"));
+  check(boxes.every(b => Object.values(b.missing).concat(Object.values(b.silent)).every(v => typeof v === "string" && v && v.indexOf("{") < 0)) && boxes[0].silent.title === "Etiuda Desk 2.0.2 did not start" && boxes[1].silent.title === "Etiuda Desk 2.0.2 nie uruchamia się",
+    "u5c4 the helper's two boxes have their words in both languages");
+  /* The whole press: a note, its file, and Restart, over this shell's own hands. */
+  const BODY = Buffer.from("a setup of nine"), full = note({ version: "2.0.2", files: [{ for: "win", url: "https://etiuda.dev/files/desk/2.0.2/setup.exe", size: BODY.length, sha256: crypto.createHash("sha256").update(BODY).digest("hex") }] });
+  const press = async wouldLose => {
+    const S = shellOf({ wouldLose, fetch: async u => new Response(/note\/desk$/.test(u) ? full : BODY, { status: 200 }) });
+    fs.mkdirSync(path.join(S.ud, "Desk", "resources"), { recursive: true }); fs.writeFileSync(path.join(S.ud, "Desk", "resources", "update-helper.exe"), "x");
+    await S.updates().look(); await act(S, true, "download");
+    for (let i = 0; i < 400 && ask(S, true).is !== "ready"; i++) await new Promise(r2 => setTimeout(r2, 10));
+    return S;
+  };
+  const P1 = await press(), s1 = await act(P1, true, "restart"), sp = P1.sent.find(x => x[0] === "spawn"), dir1 = path.join(P1.updateFolder(), "2.0.2");
+  check(s1 === "done" && sp && sp[1] === path.join(dir1, "update-helper.exe") && sp[2][0] === "run" && sp[3].cwd === dir1 && P1.sent.some(x => x[0] === "picker hidden") && !P1.sent.some(x => x[0] === "may lose")
+    && JSON.parse(fs.readFileSync(path.join(dir1, "plan.json"), "utf8")).programArgs.join() === "--after-update", "u5c5 Restart starts the helper's copy in the update's own folder, and Quick replies closes with the press");
+  const P2 = await press(() => true), s2 = ask(P2, true).loses, a2 = await act(P2, true, "restart"), a3 = await act(P2, true, "restart", true);
+  check(s2 === true && a2 === "asks" && a3 === "done" && P2.sent.filter(x => /lose/.test(x[0])).map(x => x[0]).join() === "may lose", "u5c6 typed work that cannot be kept is told in the state, stops a press without the person's yes, and with it lets the close go on: " + [s2, a2, a3].join());
   const timers = [];
   const fakeTimer = (fn, ms) => { timers.push(ms); return { unref() {} }; };
   const S5a = shellOf({ aside: true, setTimeout: fakeTimer, net: { fetch: () => { throw new Error("reached"); } } });
@@ -399,8 +279,8 @@ try {
   S5f.armNoteLook();
   check(offTimers.length === 0, "u5d3 machine policy that turns the look off arms no look at all: " + JSON.stringify(offTimers));
   const S5g = shellOf({ ud: S4.ud, policyOff: true });
-  check(S5g.updateState().offer === "" && shellOf({ ud: S4.ud }).updateState().offer === "2.0.1",
-    "u5d4 under that policy a note kept before offers nothing, and the same folder without it still offers 2.0.1");
+  check(S5g.updates().state().is === "unchecked" && shellOf({ ud: S4.ud }).updates().state().version === "2.0.2",
+    "u5d4 under that policy a note kept before offers nothing, and the same folder without it still offers 2.0.2");
   /* u5d5: a policy key there and unread keeps the look off, and the look is asked again once the shell would read the key
      again (review 17 of the update offer, finding 4): the read then working and naming no switch arms the first look. */
   const unsureTimers = [], unsureOpt = { policyOff: true, policyUnread: true, net: { fetch: () => { throw new Error("reached"); } },
@@ -414,7 +294,7 @@ try {
     "u5d5 an unread policy key arms no look and asks again in an hour, and the read then naming no switch arms the first look: "
     + JSON.stringify(unsureTimers.map(t => t.ms)));
   /* The preload: a trusted click whose path holds the release page's button tells main so; an untrusted one, or a middle
-     click, does not; and E_HOST carries the three verbs. */
+     click, does not; and E_HOST carries the four verbs. */
   const pre = { sync: [], invoke: [], listeners: {} };
   const savedWindow = globalThis.window;
   globalThis.window = { addEventListener: (t, fn) => { pre.listeners[t] = fn; } };
@@ -434,11 +314,11 @@ try {
   fire("click", true, [{ localName: "span", dataset: {} }, button]);
   const heard = pre.sync.slice(base);
   const H = bridge.E_HOST || {};
-  H.updateState(); H.openUpdatePage();
+  H.updateState(); H.updateAct("restart", true); H.openUpdatePage();
   globalThis.window = savedWindow;
   check(quiet === 0 && heard.length === 1 && heard[0] === "etiuda:update-click" && pre.sync[pre.sync.length - 1] === "etiuda:update-state"
-    && pre.invoke[pre.invoke.length - 1] === "etiuda:update-open" && typeof H.onUpdate === "function",
-    "u5e the preload tells main of a trusted click on the release page's button alone, and E_HOST asks the state and the open");
+    && pre.invoke[pre.invoke.length - 1] === "etiuda:update-open" && pre.invoke.includes("etiuda:update-act") && typeof H.onUpdate === "function",
+    "u5e the preload tells main of a trusted click on the release page's button alone, and E_HOST asks the state, an act and the open");
 
   /* ---- u6: the page ------------------------------------------------------------------------------------------------ */
   const mem = new Map();
@@ -446,8 +326,8 @@ try {
   const els = {};
   const el = id => (els["#" + id] = { id, hidden: true, attrs: {}, textContent: "", title: "",
     setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } });
-  ["settingsBtn", "updDot", "menuUpdate", "menuUpdateT", "menuUpdateSee", "menuUpdateLater", "menuUpdateSep"].forEach(el);
-  let hostState = { offer: "2.0.1", look: "read" }, onUpdate = null, pageOpened = 0;
+  ["settingsBtn", "updDot", "menuUpdate", "menuUpdateT", "menuUpdateSee", "menuUpdateSep"].forEach(el);
+  let hostState = { is: "out", version: "2.0.1" }, onUpdate = null, pageOpened = 0;
   const host = { updateState: () => hostState, onUpdate: fn => { onUpdate = fn; }, openUpdatePage: () => { pageOpened++; return Promise.resolve(true); } };
   globalThis.window = { localStorage: store, sessionStorage: store, addEventListener() {}, removeEventListener() {}, E_HOST: host };
   globalThis.localStorage = store;
@@ -457,44 +337,36 @@ try {
   UP.wireUpdateOffer();
   const dot = els["#updDot"], row = els["#menuUpdate"];
   check(!dot.hidden && !row.hidden && !els["#menuUpdateSep"].hidden && els["#menuUpdateT"].textContent === "Etiuda Desk 2.0.1 is available"
-    && els["#menuUpdateSee"].textContent === "See what's new" && els["#menuUpdateSee"].title === "Opens the page of this release"
-    && els["#menuUpdateLater"].textContent === "Later",
-    "u6a an offer shows the dot and the Menu's first row: Etiuda Desk 2.0.1 is available, See what's new and Later");
+    && els["#menuUpdateSee"].textContent === "See what's new" && els["#menuUpdateSee"].title === "Opens the page of this release",
+    "u6a an offer shows the dot and the Menu's first row: Etiuda Desk 2.0.1 is available, and See what's new");
   check(dot.getAttribute("aria-label") === "A newer Etiuda Desk is available: 2.0.1" && dot.title === "A newer Etiuda Desk is available: 2.0.1"
     && els["#settingsBtn"].getAttribute("aria-describedby") === "updDot",
     "u6b the dot says itself in words, to the pointer and to a screen reader through the Menu button");
   UP.openUpdatePage();
   check(pageOpened === 1, "u6c See what's new asks the shell to open the release page, naming no address");
-  const T = Date.parse("2026-12-02T10:00:00Z"), WEEK = 7 * 24 * 60 * 60 * 1000;
-  UP.updateLater(T);
-  const later = JSON.parse(store.getItem("eUpdateLater"));
-  check(later.version === "2.0.1" && later.until === T + WEEK && UP.UPDATE_LATER_MS === 604800000,
-    "u6d Later keeps {version 2.0.1, until} a week from the press, in the desk's own store");
-  const held = UP.updateLaterHeld(), st = { offer: "2.0.1", look: "read" };
-  check(UP.updateInMenu(st, held, T) === "" && UP.updateInMenu(st, held, T + WEEK - 1) === "" && UP.updateInMenu(st, held, T + WEEK) === "2.0.1",
-    "u6e put off, 2.0.1 shows nothing for the week, and comes back the moment the week ends");
-  check(UP.updateInMenu({ offer: "2.0.2", look: "read" }, held, T + 1) === "2.0.2", "u6f a still newer release, 2.0.2, shows at once within that week");
+  const stays = ["downloading", "stopped", "ready", "preparing", "refused", "downloaded", "admin"].filter(is => { onUpdate({ is, version: "2.0.1" }); return dot.hidden || row.hidden || UP.updateOffered() !== "2.0.1"; });
+  check(!stays.length && UP.updateLater === undefined && store.getItem("eUpdateLater") === null, "u6d the release stays on offer through every part of its way, and nothing puts it off" + stays.join());
   const aboutOff = UP.updateAbout("2.0.0");
   check(aboutOff && aboutOff.lines.join(" | ") === "This version: 2.0.0 | Newest available: 2.0.1" && aboutOff.offer === "2.0.1",
-    "u6g About shows the running and the offered release one above the other, put off or not: " + (aboutOff && aboutOff.lines.join(" | ")));
-  onUpdate({ offer: "", look: "read" });
+    "u6g About shows the running and the offered release one above the other: " + (aboutOff && aboutOff.lines.join(" | ")));
+  onUpdate({ is: "newest", version: "" });
   check(dot.hidden && row.hidden && UP.updateAbout("2.0.0").lines[1] === "This is the newest version.",
     "u6h with nothing newer the dot and the row go, and About says This is the newest version.");
-  onUpdate({ offer: "", look: "older" });
+  onUpdate({ is: "none", version: "" });
   check(dot.hidden && row.hidden && UP.updateAbout("2.0.0").lines[1] === "No version newer than this build has been published.",
     "u6n a build newer than every published note shows nothing, and About says No version newer than this build has been published., not that the check failed");
-  onUpdate({ offer: "", look: "failed" });
+  onUpdate({ is: "unchecked", version: "" });
   const failLine = "Whether a newer version exists could not be checked just now.";
   check(dot.hidden && row.hidden && UP.updateAbout("2.0.0").lines[1] === failLine, "u6i a look that failed shows nothing but About's could-not-check line");
-  onUpdate({ offer: "", look: "" });
+  onUpdate({});
   check(UP.updateAbout("2.0.0").lines[1] === failLine, "u6j before any look ends, About says the same line");
-  onUpdate({ offer: "<b>2</b>", look: "read" });
+  onUpdate({ is: "out", version: "<b>2</b>" });
   check(dot.hidden && row.hidden, "u6k an answer not shaped as a release shows nothing");
   store.setItem("eUiLang", "pl");
-  onUpdate({ offer: "2.0.2", look: "read" });
+  onUpdate({ is: "out", version: "2.0.2" });
   const pl = UP.updateAbout("2.0.0").lines.join(" | ");
   check(els["#menuUpdateT"].textContent === "Dostępna jest nowa wersja Etiudy Desk: 2.0.2" && els["#menuUpdateSee"].textContent === "Co nowego"
-    && els["#menuUpdateLater"].textContent === "Później" && dot.getAttribute("aria-label") === "Dostępna jest nowsza Etiuda Desk: 2.0.2"
+    && dot.getAttribute("aria-label") === "Dostępna jest nowsza Etiuda Desk: 2.0.2"
     && pl === "Ta wersja: 2.0.0 | Najnowsza dostępna: 2.0.2",
     "u6l in Polish the row, the dot and About read the copywriter's words: " + pl);
   store.setItem("eUiLang", "en");
@@ -506,14 +378,14 @@ try {
   /* ---- u7: the markup the page draws into ------------------------------------------------------------------------- */
   const tpl = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
   const menuAt = tpl.indexOf('<div class="menu" id="settingsMenu"'), firstBtn = tpl.indexOf("<button", menuAt), rowAt = tpl.indexOf('id="menuUpdate"', menuAt);
-  check(menuAt > 0 && rowAt > menuAt && rowAt < firstBtn && /<button type="button" role="menuitem" data-act="update-see" data-e-open="update" id="menuUpdateSee"><\/button><button type="button" role="menuitem" data-act="update-later" id="menuUpdateLater"><\/button>/.test(tpl),
-    "u7a the row stands first in the Menu, its two actions ordinary buttons the Menu's keys walk, See what's new marked for the preload");
+  check(menuAt > 0 && rowAt > menuAt && rowAt < firstBtn && /<button type="button" role="menuitem" data-act="update-see" data-e-open="update" id="menuUpdateSee"><\/button><\/div>/.test(tpl) && !/update-later/.test(tpl),
+    "u7a the row stands first in the Menu, its action an ordinary button the Menu's keys walk, marked for the preload");
   check(/id="settingsBtn"[^>]*>(?:(?!<\/button>)[\s\S])*<span class="upd-dot" id="updDot" role="img" data-i18n-skip hidden><\/span><\/button>/.test(tpl),
     "u7b the dot is inside the Menu button, hidden until an offer stands");
   const hm = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
-  check(/act==="update-see"\)\{ closeSettingsMenu\(\); openUpdatePage\(\); \}/.test(hm) && /act==="update-later"\)\{ closeSettingsMenu\(\); updateLater\(\); \}/.test(hm)
+  check(/act==="update-see"\)\{ closeSettingsMenu\(\); openUpdatePage\(\); \}/.test(hm)
     && /function syncSettingsMenu\(\)\{[^}]*syncUpdateOffer\(\);/.test(hm),
-    "u7c the Menu's two actions open the page and put the offer off, and every open of the Menu reads the offer afresh");
+    "u7c the Menu's action opens the page, and every open of the Menu reads the offer afresh");
   const built = fs.readFileSync(path.join(ROOT, "engine", "etiuda.html"), "utf8");
   check(built.indexOf("Whether a newer version exists could not be checked just now.") > 0 && built.indexOf('id="menuUpdateSee"') > 0,
     "u7d the built engine carries the offer's words and markup");
@@ -550,30 +422,17 @@ try {
       lines.splice(at, 1, ...(replacement === undefined ? [] : [replacement]));
       return shellOf(Object.assign({ text: lines.join("\n") }, o || {}));
     };
-    const PO = lifted("plant:note-origin");
-    const fo = serve(note());
-    let reached = false;
-    try { await PO.fetchNote(fo, "http://etiuda.dev/licence/v1/note/desk"); reached = fo.calls.length === 1; } catch { reached = fo.calls.length === 1; }
-    check(reached, "u-plant note-origin lifted sends a request over http");
-    const PR = lifted("plant:note-redirect", '    const res = await fetchFn(u.href, { method: "GET", redirect: "follow", cache: "no-store", credentials: "omit", signal: ctl ? ctl.signal : undefined });');
-    check((await PR.lookForNote(redirector)) === "read" && PR.updateState().offer === "9.0.0", "u-plant note-redirect turned follows the redirect and offers what it found");
-    const PC = lifted("plant:note-cap");
-    let capLifted = false;
-    try { capLifted = (await PC.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(5000), stream: true })), LIVE)).length === 5000; } catch { capLifted = false; }
-    check(capLifted, "u-plant note-cap lifted reads a 5000-byte stream whole");
-    const PU = lifted("plant:update-open-offer", "  if (kept) linkClicked = { href: new URL(notePage(kept)).href, at: Date.now() };");
-    await PU.lookForNote(serve(note({ serial: 5, version: "2.0.0" })));
-    PU.on["etiuda:update-click"]({ engine: true });
-    check(PU.handle["etiuda:update-open"]({ engine: true }) === true && PU.opened.length === 1, "u-plant update-open-offer turned opens a page with no offer standing");
+    const frame = lifted("plant:update-frame", "", { ud: S4.ud }), seen = { engine: false };
+    frame.on["etiuda:update-state"](seen);
+    check(!!seen.returnValue, "u-plant update-frame lifted tells the state to another frame");
+    const PF = lifted("plant:update-act-frame", "", { ud: S4.ud, fetch: async () => { throw new Error("no line"); } });
+    check(await act(PF, false, "download") === "done", "u-plant update-act-frame lifted takes another frame's act");
+    const want = lifted("plant:note-service-follows", '  const service = "live";', { lab: LAB_AT }).noteWant();
+    check(want.url === LIVE, "u-plant note-service-follows turned has a Test Service build ask the live service for its note");
     const rearm = [];
     lifted("plant:look-rearm", undefined, { policyOff: true, policyUnread: true, net: { fetch: () => { throw new Error("reached"); } },
       setTimeout: (fn, ms) => { rearm.push(ms); return { unref() {} }; } }).armNoteLook();
     check(rearm.length === 0, "u-plant look-rearm lifted leaves an unread key's look off for the run: " + JSON.stringify(rearm));
-    const pageSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "update-offer.js"), "utf8");
-    const fnAt = pageSrc.indexOf("function updateInMenu("), fnEnd = pageSrc.indexOf("\n}\n", fnAt) + 2;
-    const fnText = pageSrc.slice(fnAt, fnEnd).split("\n").filter(l => l.indexOf("plant:later-holds") < 0).join("\n");
-    const liftedMenu = new Function(fnText + "\nreturn updateInMenu;")();
-    check(fnAt > 0 && liftedMenu(st, held, T) === "2.0.1", "u-plant later-holds lifted shows the put-off release within its week");
     const metaLines = metaSection(MAIN).split("\n"), mvAt = metaLines.findIndex(l => l.indexOf("plant:engine-version-nocache") >= 0);
     if (mvAt < 0 || metaLines.findIndex((l, i) => i > mvAt && l.indexOf("plant:engine-version-nocache") >= 0) >= 0)
       throw new Error("plant:engine-version-nocache is not in engineVersion once");
@@ -587,32 +446,6 @@ try {
     metaLifted.engineVersion();
     pBody = 'var E_VERSION = "2.0.0";';
     check(metaLifted.engineVersion() === "", "u-plant engine-version-nocache lifted keeps caching empty on a failed read");
-    const PK = (() => {
-      const lines = SEC.split("\n"), at = lines.findIndex(l => l.indexOf("plant:note-known-running") >= 0);
-      if (at < 0 || lines.findIndex((l, i) => i > at && l.indexOf("plant:note-known-running") >= 0) >= 0)
-        throw new Error("plant:note-known-running is not in the section once");
-      lines.splice(at, 1, "    if (got.note) {");
-      return shellOf({ text: lines.join("\n"), running: "" });
-    })();
-    check((await PK.lookForNote(serve(note({ serial: 5, version: "1.0.0" })))) === "read",
-      "u-plant note-known-running turned reads an accepted note as newest when engineVersion is empty");
-    const PW = (() => {
-      const lines = SEC.split("\n"), at = lines.findIndex(l => l.indexOf("plant:note-weigh-before-keep") >= 0);
-      if (at < 0 || lines.findIndex((l, i) => i > at && l.indexOf("plant:note-weigh-before-keep") >= 0) >= 0)
-        throw new Error("plant:note-weigh-before-keep is not in the section once");
-      lines.splice(at, 1, "      if (true) {");
-      return shellOf({ text: lines.join("\n"), running: "2.0.5" });
-    })();
-    await PW.lookForNote(serve(note({ serial: 6, version: "2.0.0" })));
-    check((await PW.lookForNote(serve(note({ serial: 5, version: "2.0.6" })))) === "failed",
-      "u-plant note-weigh-before-keep turned keeps a below-running note and lets it block a later real release");
-    const PRB = lifted("plant:note-released-built", "function noteFreshForBuild() { return true; }");
-    check((await PRB.lookForNote(serve(note({ serial: 4, version: "2.0.1", released: "2020-06-01" })))) === "read"
-      && PRB.updateState().offer === "2.0.1",
-      "u-plant note-released-built turned reads and offers a replayed 2020-06-01 note");
-    const POS = lifted("plant:note-older-said", "      }");
-    check((await POS.lookForNote(serve(note({ serial: 4, version: "2.0.0", released: "2020-06-01" })))) === "failed",
-      "u-plant note-older-said lifted calls a sound note released before this build a failed look");
   }
 } catch (e) {
   check(false, "the leg stopped: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" / ") : String(e)));

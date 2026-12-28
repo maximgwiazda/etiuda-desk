@@ -1031,6 +1031,22 @@ Var etiudaAccount
   ${EndIf}
   !endif
 
+  # AN UPDATE DOWNLOADED FROM INSIDE THE PROGRAM goes with it, whatever is kept: the setup waits in the local folder of the account this runs
+  # as, outside the data step's folders, and never where the uninstall is an update's own (shell/updates/updates.cjs).
+  !ifdef APP_PACKAGE_NAME
+  ${IfNot} ${isUpdated} # plant:updates-cleared
+    ${If} $installMode == "all"
+      SetShellVarContext current
+    ${EndIf}
+    Push "$LOCALAPPDATA\${APP_PACKAGE_NAME}\updates"
+    Call un.etiudaRemoveTree
+    RMDir "$LOCALAPPDATA\${APP_PACKAGE_NAME}"
+    ${If} $installMode == "all"
+      SetShellVarContext all
+    ${EndIf}
+  ${EndIf}
+  !endif
+
   # THE DESK'S OWN DATA STEP. A build with its own Remove my data step (Studio, packaging/installer-pages.nsh
   # un.RemoveUserData, with its own keep list) defines OWN_UNINSTALL_DATA_STEP, so the copy cut from here into its
   # hooks emits none of it: no $RemoveMyData or un.ClearDeskFolder it never declares, and none of the desk's keep rules.

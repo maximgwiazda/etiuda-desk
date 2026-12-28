@@ -576,7 +576,7 @@ try {
   };
   const sf15viaOk = via => via.cat && via.here && !via.modal;
   const sf15see = async url => {
-    const o = await sf15run(url, { offer: "9.9.9", look: "read" });
+    const o = await sf15run(url, { is: "out", version: "9.9.9" });
     return { see: o.first.see, right: o.first.seeAtRight, none: (await sf15run(url)).first.see };
   };
   const sf15seeOk = r => r.see && r.right && !r.none;

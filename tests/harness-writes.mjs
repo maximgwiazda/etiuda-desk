@@ -15,7 +15,7 @@ const MAIN = path.join(ROOT, "shell", "main.js");
 const SHELL_FILES = ["shell/main.js", "shell/preload.js", "shell/tray.cjs", "shell/win-proxy.cjs", "shell/policy-read.cjs", "shell/proxy-net.cjs", "shell/page-watch.cjs",
   "shell/clip-suggest.cjs", "shell/desk-ai.cjs", "shell/desk-reset.cjs", "shell/relay/channel.cjs", "shell/relay/blob.cjs", "shell/sync/store.cjs", "shell/sync/sync.cjs",
   "shell/embed/suggest.cjs", "shell/embed/core.cjs",
-  "shell/embed/worker.cjs", "shell/caret.cs"];
+  "shell/embed/worker.cjs", "shell/updates/note.cjs", "shell/updates/updates.cjs", "shell/caret.cs"];
 let checks = 0, fails = 0;
 const ok = (cond, what) => { checks++; console.log((cond ? "  ok   " : "  FAIL ") + what); if (!cond) fails++; };
 
