@@ -81,17 +81,23 @@ export function licenceProblems(dir) {
 }
 
 /* THE TEST SERVICE BUILD (tools/test-service.cjs) is never sold and never released, preview or customer: refused where its
-   variable is set for the release, where a package's asar carries its fields, and where a file of its name lies beside the asar. */
+   variable is set for the release, where a package's asar carries its fields, and where a file of its name lies beside the asar. So is a
+   build that takes update notes under a stand-in key, or carries a test number (tools/pack-update.cjs). */
 export const TEST_SERVICE_VAR = 'ETIUDA_PACK_TEST_SERVICE';
 export const TEST_SERVICE_FILE = 'test-service.json';
 export function testServiceProblems({ env, resources } = {}) {
   const out = [];
   if (env && typeof env[TEST_SERVICE_VAR] === 'string' && env[TEST_SERVICE_VAR] !== '')
     out.push(TEST_SERVICE_VAR + ' is set, which makes a test service build, and no test service build is released'); /* plant:sell-ts-var */
+  const pack = createRequire(import.meta.url)('./pack-update.cjs');
+  if (env && env[pack.ROOT_VAR]) out.push(pack.ROOT_VAR + ' is set, and no build taking update notes under a stand-in key is released'); /* plant:sell-root-var */
+  if (env && pack.isTest(String(env[pack.VERSION_VAR] || ''))) out.push(pack.VERSION_VAR + ' is a test number, and no build carrying one is released'); /* plant:sell-version-var */
   for (const dir of [].concat(resources || [])) {
     if (existsSync(join(dir, TEST_SERVICE_FILE))) out.push(join(dir, TEST_SERVICE_FILE) + ' is in the package, so it is a test service build, which is never released'); /* plant:sell-ts-file */
     const pkg = createRequire(import.meta.url)('./test-service.cjs').asarPackage(join(dir, 'app.asar'));
     if (pkg && pkg.etiudaTestService !== undefined) out.push(join(dir, 'app.asar') + ' carries the test service fields, so it is a test service build, which is never released'); /* plant:sell-ts-asar */
+    if (pkg && pkg[pack.UPDATE_ROOT_KEY] !== undefined) out.push(join(dir, 'app.asar') + ' takes update notes under a stand-in key, so it is never released'); /* plant:sell-root-asar */
+    if (pkg && pack.isTest(String(pkg.version))) out.push(join(dir, 'app.asar') + ' carries the test number ' + pkg.version + ', so it is never released'); /* plant:sell-version-asar */
   }
   return out;
 }

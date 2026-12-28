@@ -166,11 +166,11 @@ function deskVersion(root) {
   return m[1];
 }
 
-/** The document. Refuses by throwing SbomRefusal. */
-export function sbomOf({ root, app, installer, now }) {
+/** The document. Refuses by throwing SbomRefusal. `version` where the packing was given another than the tree's. */
+export function sbomOf({ root, app, installer, now, version: packedAs }) {
   root = resolve(root || HERE_ROOT);
   const { pkg, direct, comps } = productionPackages(root);
-  const version = deskVersion(root);
+  const version = packedAs || deskVersion(root);
 
   const ePkgFile = join(root, "node_modules", "electron", "package.json");
   if (!existsSync(ePkgFile)) throw new SbomRefusal("no Electron installed at " + ePkgFile + ", so the runtime's version is unknown");

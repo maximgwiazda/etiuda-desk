@@ -200,7 +200,7 @@ try {
         + ' signing only what it copies from a folder: ' + J(lb));
       const keepText = fs.readFileSync(path.join(ROOT, 'tools', 'sellable.mjs'), 'utf8');
       const keepLift = keepText.split('\n').map(l => l.includes('plant:sign-keep') ? '      if (false) { /* plant:sign-keep */' : l).join('\n');
-      for (const f of ['test-service.cjs', 'esigner.cjs']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, f));
+      for (const f of ['test-service.cjs', 'pack-update.cjs', 'esigner.cjs']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, f));
       fs.writeFileSync(path.join(TMP, 'sellable-sign-keep.mjs'), keepLift);
       const pKeep = await import(pathToFileURL(path.join(TMP, 'sellable-sign-keep.mjs')).href);
       pKeep.signIo.read = atSignTime; pKeep.signIo.log = () => {};
@@ -295,7 +295,7 @@ try {
   if (!PLANTS) skip('2h, plant:sign-walk, plant:sign-unread, plant:sign-header, plant:sign-unsigned and plant:sign-publisher lifted (ETIUDA_PLANTS=off)', 1);
   else {
     const sellText = fs.readFileSync(path.join(ROOT, 'tools', 'sellable.mjs'), 'utf8');
-    for (const f of ['test-service.cjs', 'esigner.cjs']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, f));
+    for (const f of ['test-service.cjs', 'pack-update.cjs', 'esigner.cjs']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, f));
     const planted = async (marker, line) => {
       const t = sellText.split('\n').map(l => l.includes('plant:' + marker) ? line + ' /* plant:' + marker + ' */' : l).join('\n');
       if (t === sellText) return null;

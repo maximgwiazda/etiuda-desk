@@ -24,6 +24,7 @@ import { packagedFuseProblems, wantedFuses } from './fuses.mjs';
 import { prepareEmbed } from './model.mjs';
 
 const { signinSecretSummary, given: signinSecretGiven, SIGNIN_SECRET_VAR } = createRequire(import.meta.url)('./signin-secret.cjs');
+const packUpdate = createRequire(import.meta.url)('./pack-update.cjs');
 const { testServiceSummary, given: testServiceGiven, TEST_SERVICE_VAR } = createRequire(import.meta.url)('./test-service.cjs');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = resolve(ROOT, process.env.ETIUDA_DIST || 'dist');
@@ -121,5 +122,9 @@ if (r.status === 0) {
     process.exit(1);
   }
   console.log('npm run package: ' + service);
+  /* THE VERSION AND THE UPDATE KEY, read back out of the asar (tools/pack-update.cjs): the engine and the package say one version. */
+  const back = packUpdate.packUpdateBack(process.env, packUpdate.asarReader(join(DIST, 'win-unpacked', 'resources')));
+  if (back.bad.length) { console.error('npm run package: ' + back.bad.join('; ')); process.exit(1); }
+  console.log('npm run package: ' + back.line);
 }
 process.exit(r.status == null ? 1 : r.status);

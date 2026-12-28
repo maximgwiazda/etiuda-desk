@@ -172,7 +172,7 @@ try {
     for (const d of ['tools', 'src/modules', 'node_modules/.bin', 'shell/embed']) fs.mkdirSync(path.join(LAB, d), { recursive: true });
     /* tools/package.mjs prepares the built-in model first (tools/model.mjs, Prima Vista step 2), so the lab carries what that
        step reads; with no model in the lab it packages the desk without one, as a build without the model does. */
-    for (const f of ['tools/package.mjs', 'tools/fuses.mjs', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/linux-test.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs', 'src/modules/env.js', 'tools/model.mjs',
+    for (const f of ['tools/package.mjs', 'tools/fuses.mjs', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/pack-update.cjs', 'tools/linux-test.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs', 'src/modules/env.js', 'tools/model.mjs',
                      'tools/model-runtime.json', 'shell/embed/core.cjs', 'shell/embed/third-party.txt', 'tools/patch-nsis.mjs', 'tools/patch-nsis.cjs'].filter(f => fs.existsSync(path.join(ROOT, f))))
       fs.copyFileSync(path.join(ROOT, f), path.join(LAB, f));
     fs.writeFileSync(path.join(LAB, 'package.json'),
@@ -198,6 +198,10 @@ try {
     const ASAR_SRC = path.join(TMP, 'asar-src'), ASAR = path.join(TMP, 'lab-app.asar');
     fs.mkdirSync(path.join(ASAR_SRC, 'shell'), { recursive: true });
     fs.writeFileSync(path.join(ASAR_SRC, 'shell', 'etiuda.ico'), 'a stub picture');
+    /* And the version the step reads back twice (tools/pack-update.cjs). */
+    fs.mkdirSync(path.join(ASAR_SRC, 'engine'), { recursive: true });
+    fs.writeFileSync(path.join(ASAR_SRC, 'package.json'), JSON.stringify({ name: 'etiuda', version: '2.0.0-dev' }));
+    fs.writeFileSync(path.join(ASAR_SRC, 'engine', 'etiuda.html'), '<script>\nE_VERSION = "2.0.0-dev";\n</script>\n');
     await require('@electron/asar').createPackage(ASAR_SRC, ASAR);
     /* The lab has no model and an installer is refused without one unless the pack says so (tools/model.mjs), so each pack carries
        the variable but the one that holds the refusal; ETIUDA_PACK_MODEL points at nothing so a model on this machine is never read. */

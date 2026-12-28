@@ -5,9 +5,9 @@
  *
  * THE SHELL'S HALF IS SLICED, as tests/join-policy.mjs slices the policy door: the version note's section of shell/main.js,
  * from its heading to the next section, evaluated with every name it reaches handed in here. The root key is passed in
- * where the reader reads it, by replacing the one constant in the sliced text with a stand-in key this file makes; the
+ * by replacing the one constant in the sliced text with a stand-in key this file makes; the
  * shipped constant is held to relay/core.cjs's ROOT_PUB, and a note under the stand-in is refused under it. The fetch is a
- * stand-in answering from memory, so nothing leaves this machine.
+ * stand-in answering from memory, so nothing leaves this machine. What a note is, field by field, is tests/update-note.mjs's.
  *
  * THE PAGE'S HALF is src/modules/update-offer.js imported over a stand-in window, its storage in memory: the dot, the
  * Menu's row, Settings' About lines, and Later's week.
@@ -30,9 +30,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 20;
+const PLANTS = 11;
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 76 + (PLANTS_OFF ? 0 : PLANTS);
+const EXPECTED = 64 + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -69,11 +69,7 @@ function engineMetaOf(o) {
   const names = Object.keys(env);
   return new Function(...names, text + "\nreturn { engineVersion, engineBuilt, needsNewerEngine };")(...names.map(n => env[n]));
 }
-const SPKI = (() => {
-  const m = /const SPKI_ED25519 = Buffer\.from\("([0-9a-f]+)", "hex"\);/.exec(MAIN);
-  if (!m) throw new Error("no SPKI_ED25519 in shell/main.js");
-  return Buffer.from(m[1], "hex");
-})();
+const req = createRequire(import.meta.url), NOTE = req("../shell/updates/note.cjs");
 const SHIPPED_ROOT = (() => {
   const m = /const NOTE_ROOT = "([0-9a-f]{64})";/.exec(section(MAIN));
   return m ? m[1] : "";
@@ -98,7 +94,8 @@ function shellOf(o) {
   const env = {
     Buffer, crypto, URL, AbortController, clearTimeout, fs, path, console: { error: () => {}, log: () => {} },
     setTimeout: opt.setTimeout || setTimeout,
-    SPKI_ED25519: SPKI,
+    require: req, __dirname: opt.dir || path.join(ROOT, "shell"),
+    testServiceOn: !!opt.lab, testIdentityBuild: () => !!opt.qa, storeServiceAt: r => opt.lab + r, shellWords: () => ({ lang: opt.lang || "en" }),
     app: { getPath: () => ud },
     engineVersion: () => (opt.running === undefined ? "2.0.0" : opt.running),
     engineBuilt: () => (opt.built === undefined ? "2026-11-15" : opt.built),
@@ -116,17 +113,17 @@ function shellOf(o) {
     shell: { openExternal: async u => { opened.push(u); } },
   };
   const names = Object.keys(env);
-  const api = new Function(...names, text + "\nreturn { readNote, keepNote, versionAbove, fetchNote, noteBytes, keptNote, updateState, lookForNote, armNoteLook, NOTE_URL, NOTE_MAX, NOTE_FIRST_MS, NOTE_FILE };")(
+  const api = new Function(...names, text + "\nreturn { noteWant, fetchNote, keptNote, updateState, lookForNote, armNoteLook, NOTE_FIRST_MS, NOTE_FILE };")(
     ...names.map(n => env[n]));
-  return Object.assign(api, { ud, sent, opened, on, handle });
+  return Object.assign(api, { ud, sent, opened, on, handle, readNote: t => NOTE.readNote(t, api.noteWant()) });
 }
 
 /* A note as the signing command would make it, signed by `key`; `body` reshapes the served JSON after signing. */
 function note(fields, key, body) {
-  const n = Object.assign({ kind: "etiuda-update-note", format: 1, app: "desk", serial: 5, version: "2.0.1", released: "2026-12-01",
-    url: "https://etiuda.dev/desk/2.0.1/" }, fields || {});
-  const bytes = Buffer.from(["etiuda-update-note", String(n.format), n.app, String(n.serial), n.version, n.released, n.url].join("\n"), "utf8");
-  n.sig = { alg: "ed25519", keyId: "etiuda-root", value: crypto.sign(null, bytes, (key || root).privateKey).toString("hex") };
+  const n = Object.assign({ kind: "etiuda-update-note", format: 2, app: "desk", service: "live", serial: 5, version: "2.0.1", released: "2026-12-01" }, fields || {});
+  if (!n.page) n.page = "https://etiuda.dev/new/" + n.version.replace(/-.*/, "") + "/";
+  if (!n.files) n.files = [{ for: "win", url: "https://etiuda.dev/" + (n.service === "test" ? "files-staging/" : "files/") + n.app + "/" + n.version + "/setup.exe", size: 9, sha256: "ab".repeat(32) }];
+  n.sig = { alg: "ed25519", keyId: "vendor-root", value: crypto.sign(null, NOTE.noteBytes(n), (key || root).privateKey).toString("hex") };
   return body ? body(n) : JSON.stringify(n);
 }
 /* A fetch from memory: `answer(url, init)` gives {status, body, length?, stream?}, and every call is kept. */
@@ -157,65 +154,24 @@ try {
   const relayRoot = (/const ROOT_PUB = "([0-9a-f]{64})";/.exec(fs.readFileSync(path.join(ROOT, "relay", "core.cjs"), "utf8")) || [])[1];
   check(!!SHIPPED_ROOT && SHIPPED_ROOT === relayRoot, "u1a the shell's root key is relay/core.cjs's ROOT_PUB (" + SHIPPED_ROOT.slice(0, 12) + ")");
   const S0 = shellOf();
-  check(S0.NOTE_URL === "https://etiuda.dev/licence/v1/note/desk" && S0.NOTE_MAX === 1024,
-    "u1b the desk asks the production route, " + S0.NOTE_URL + ", and reads at most " + S0.NOTE_MAX + " bytes");
+  const LIVE = S0.noteWant().url, LAB_AT = "https://etiuda.dev/licence-staging/v1/", STAND_IN = pubHex(other.publicKey);
+  /* A package.json of this leg's own, read where the shell reads its package's. */
+  const packed = fs.mkdtempSync(path.join(LAB, "pkg-"));
+  fs.writeFileSync(path.join(packed, "package.json"), JSON.stringify({ etiudaUpdateRoot: STAND_IN }));
+  fs.cpSync(path.join(ROOT, "shell", "updates"), path.join(packed, "shell", "updates"), { recursive: true });
+  const wants = o => { const w = shellOf(Object.assign({ dir: path.join(packed, "shell") }, o)).noteWant(); return [w.app, w.service, w.root.length, w.root[1] === STAND_IN, w.url].join(" "); };
+  check(wants({}) === "desk live 1 false https://etiuda.dev/licence/v1/note/desk" && wants({ lab: LAB_AT }) === "desk test 2 true " + LAB_AT + "note/desk" && wants({ qa: true }) === "desk test 2 true "
+    && S0.noteWant().root[0] === ROOT_HEX,
+    "u1b an ordinary build takes the live service's notes under the vendor's root alone, whatever its package carries; a Test Service build its own service's test notes, under its stand-in key too; the legs' build has no address");
   const real = shellOf({ root: false });
   check(real.readNote(note()).why === "signature" && S0.readNote(note()).note,
     "u1c a note under the stand-in key holds where the stand-in is passed in, and is refused under the shipped root key");
 
-  /* ---- u2: the reader, one refusal per bound ----------------------------------------------------------------------- */
-  const why = t => { const r = S0.readNote(t); return r.note ? "held" : r.why; };
-  check(why(note()) === "held" && why(Buffer.from(note())) === "held", "u2a a note signed by the root, as a string or as bytes, holds");
-  check(why(note({}, other)) === "signature", "u2b a note signed by another key is refused: " + why(note({}, other)));
-  check(why(note({ app: "studio" })) === "app", "u2c Studio's note is refused by the desk: " + why(note({ app: "studio" })));
-  const urls = ["http://etiuda.dev/desk/2.0.1/", "https://etiuda.dev.example/x", "https://example.com/desk", "https://etiuda.dev:8443/desk",
-    "https://etiuda.dev/desk?x=1", "https://etiuda.dev/desk#x", "https://etiuda.dev/../x", "https://etiuda.dev/", "https://user@etiuda.dev/x",
-    "https://etiuda.dev/a%2Fb"];
-  const urlWhy = urls.map(u => why(note({ url: u })));
-  check(urlWhy.every(w => w === "url"), "u2d an address not https on etiuda.dev, with a port, user, query, fragment, dot or percent segment, or none, is refused: " + urlWhy.join(" "));
-  const big = note({}, root, n => JSON.stringify(n) + " ".repeat(1100));
-  check(Buffer.byteLength(big) > 1024 && why(big) === "size", "u2e a note over 1024 bytes, otherwise whole and signed, is refused: " + why(big));
-  const bad = [["{", "json"], ["[]", "json"], ["null", "json"], [note({}, root, n => JSON.stringify(Object.assign(n, { extra: 1 }))), "fields"],
-    [note({}, root, n => { delete n.released; return JSON.stringify(n); }), "fields"], [note({ kind: "etiuda-relay-grant" }), "kind"],
-    [note({ format: 2 }), "format"], [note({ serial: 0 }), "serial"], [note({ serial: 1.5 }), "serial"], [note({ version: "2.0.1-beta" }), "version"],
-    [note({ version: "02.0.1" }), "version"], [note({ released: "2026-02-30" }), "released"], [note({ released: "2019-12-01" }), "released"],
-    [note({}, root, n => JSON.stringify(n).replace("2.0.1/", "2.0.1/" + String.fromCharCode(0xe9))), "bytes"],
-    [note({}, root, n => { n.sig.alg = "rsa"; return JSON.stringify(n); }), "sig"],
-    [note({}, root, n => { n.sig.value = n.sig.value.toUpperCase(); return JSON.stringify(n); }), "sig"],
-    [note({}, root, n => JSON.stringify(Object.assign(n, { version: "2.0.2" }))), "signature"]];
-  const badGot = bad.map(([t, w]) => why(t) === w ? "" : w + "->" + why(t)).filter(Boolean);
-  check(badGot.length === 0, "u2f malformed, unknown-field, missing-field, wrong-kind, out-of-bound and changed-after-signing notes are each refused by their check"
-    + (badGot.length ? ": " + badGot.join(", ") : ""));
-  const kept0 = S0.readNote(note({ serial: 5 })).note;
-  check(S0.keepNote(S0.readNote(note({ serial: 4, version: "2.0.2" })).note, kept0) === "refused"
-    && S0.keepNote(S0.readNote(note({ serial: 5, version: "2.0.2" })).note, kept0) === "refused"
-    && S0.keepNote(S0.readNote(note({ serial: 5 })).note, kept0) === "same"
-    && S0.keepNote(S0.readNote(note({ serial: 6, version: "2.0.2" })).note, kept0) === "taken"
-    && S0.keepNote(kept0, null) === "taken",
-    "u2g against a kept serial 5: a lower serial and the same serial with other bytes are refused, the same bytes are the same, a higher serial is taken");
-  check(S0.keepNote(S0.readNote(note({ serial: 6, version: "2.0.0" })).note, kept0) === "refused"
-    && S0.keepNote(S0.readNote(note({ serial: 6, version: "2.0.1", url: "https://etiuda.dev/desk/2.0.1-r2/" })).note, kept0) === "taken",
-    "u2j against a kept serial 5 at 2.0.1: a higher serial with a lower release (2.0.0) is refused, while the same release (2.0.1) is taken");
-  check(S0.keepNote(S0.readNote(note({ serial: 6, version: "2.0.2", released: "2026-11-20" })).note, kept0) === "refused"
-    && S0.keepNote(S0.readNote(note({ serial: 6, version: "2.0.2", released: "2026-12-01" })).note, kept0) === "taken",
-    "u2k against a kept note released 2026-12-01: an earlier release date (2026-11-20) at a higher serial is refused, while the same date is taken");
-  check(S0.versionAbove("2.0.1", "2.0.0") && S0.versionAbove("2.10.0", "2.9.9") && !S0.versionAbove("2.0.1", "2.0.1")
-    && !S0.versionAbove("2.0.0", "2.0.1") && !S0.versionAbove("2.0.1", ""), "u2h releases compare as three numbers, an equal one is not above");
-  check(S0.versionAbove("2.0.0", "2.0.0-dev") && !S0.versionAbove("2.0.0-dev", "2.0.0") && !S0.versionAbove("2.0.0-dev", "2.0.0-dev")
-    && S0.versionAbove("2.0.0-beta", "2.0.0-alpha") && S0.versionAbove("2.0.0-alpha.2", "2.0.0-alpha.1")
-    && S0.versionAbove("2.0.0-alpha.1", "2.0.0-alpha") && S0.versionAbove("2.0.0-alpha", "2.0.0-1") && S0.versionAbove("2.0.0-dev", "1.9.9"),
-    "u2l a pre-release sits below its release and compares identifiers under semver");
-  const wrongKeyId = note({}, root, n => { n.sig.keyId = "other-key"; return JSON.stringify(n); });
-  /* sig.keyId lies outside the signed bytes and the format never uses it (finding 7):
-     a correctly signed note is read whatever it names there, so a key file named otherwise never locks the desk out. */
-  check(!!S0.readNote(wrongKeyId).note,
-    "u2i a correctly signed note is read whatever its sig.keyId names, which is outside the signature: " + why(wrongKeyId));
-
   /* ---- u3: the bounded GET ----------------------------------------------------------------------------------------- */
   const f1 = serve(note());
-  const got1 = await S0.fetchNote(f1, S0.NOTE_URL);
+  const got1 = await S0.fetchNote(f1, LIVE);
   const init = f1.calls[0] && f1.calls[0].init;
-  check(f1.calls.length === 1 && f1.calls[0].url === S0.NOTE_URL && init.method === "GET" && init.redirect === "error"
+  check(f1.calls.length === 1 && f1.calls[0].url === LIVE && init.method === "GET" && init.redirect === "error"
     && init.cache === "no-store" && init.credentials === "omit" && init.body === undefined && init.headers === undefined && !!init.signal
     && Buffer.isBuffer(got1) && got1.toString() === note(),
     "u3a one GET to the route, no body and no header of its own, no redirect followed, nothing cached, no cookie, an abort signal, and the bytes as served");
@@ -226,24 +182,29 @@ try {
     try { await S0.fetchNote(f, u); } catch { threw = true; }
     if (!threw || f.calls.length) refusedAt.push(u);
   }
+  /* A test build's own service may stand on this machine, and that one address alone is asked beside etiuda.dev. */
+  const Slab = shellOf({ lab: "http://127.0.0.1:4567/" }), fl = serve(note()), flOther = serve(note());
+  await Slab.fetchNote(fl, "http://127.0.0.1:4567/note/desk");
+  try { await Slab.fetchNote(flOther, "http://127.0.0.1:4568/note/desk"); refusedAt.push("another port"); } catch { /* refused */ }
+  if (fl.calls.length !== 1 || flOther.calls.length) refusedAt.push("the test build's own");
   check(refusedAt.length === 0, "u3b an address not https on etiuda.dev, or with a port or a user, is refused before anything is sent" + (refusedAt.length ? ": " + refusedAt.join(" ") : ""));
   const statuses = [];
   for (const st of [404, 429, 500, 301]) {
     let threw = false;
-    try { await S0.fetchNote(fetchOf(() => ({ status: st, body: note() })), S0.NOTE_URL); } catch { threw = true; }
+    try { await S0.fetchNote(fetchOf(() => ({ status: st, body: note() })), LIVE); } catch { threw = true; }
     statuses.push(st + (threw ? " refused" : " READ"));
   }
   check(statuses.every(s => / refused$/.test(s)), "u3c any answer but 200 is refused: " + statuses.join(", "));
   let capThrew = false, capLen = -1;
-  try { capLen = (await S0.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(5000), stream: true })), S0.NOTE_URL)).length; } catch { capThrew = true; }
-  check(capThrew, "u3d a body streamed past 1024 bytes with no length said is refused while it is read" + (capThrew ? "" : ", got " + capLen));
+  try { capLen = (await S0.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(5000), stream: true })), LIVE)).length; } catch { capThrew = true; }
+  check(capThrew, "u3d a body streamed past 4096 bytes with no length said is refused while it is read" + (capThrew ? "" : ", got " + capLen));
   let edge = -1;
-  try { edge = (await S0.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(1024), stream: true })), S0.NOTE_URL)).length; } catch { edge = -2; }
-  check(edge === 1024, "u3e a body of exactly 1024 bytes is read whole: " + edge);
+  try { edge = (await S0.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(4096), stream: true })), LIVE)).length; } catch { edge = -2; }
+  check(edge === 4096, "u3e a body of exactly 4096 bytes is read whole: " + edge);
   let aborted = false, lateThrew = false;
   const t0 = Date.now();
   try {
-    await S0.fetchNote((u, i) => new Promise(() => { i.signal.addEventListener("abort", () => { aborted = true; }); }), S0.NOTE_URL, 60);
+    await S0.fetchNote((u, i) => new Promise(() => { i.signal.addEventListener("abort", () => { aborted = true; }); }), LIVE, 60);
   } catch { lateThrew = true; }
   check(lateThrew && aborted && Date.now() - t0 < 2000, "u3f a note that does not arrive is given up at the bound and its request aborted (" + (Date.now() - t0) + " ms)");
   const redirector = fetchOf((u, i) => {
@@ -269,8 +230,8 @@ try {
   check(l2b === "failed" && S4.updateState().offer === "2.0.1", "u4d the same serial with another release is refused and gives look \"failed\", the kept note stands");
   const refusals = [];
   for (const [label, text] of [["another key", note({ serial: 7, version: "2.0.7" }, other)], ["Studio's", note({ serial: 7, version: "2.0.7", app: "studio" })],
-    ["off etiuda.dev", note({ serial: 7, version: "2.0.7", url: "https://example.com/x" })], ["http", note({ serial: 7, version: "2.0.7", url: "http://etiuda.dev/x" })],
-    ["oversized", note({ serial: 7, version: "2.0.7" }, root, n => JSON.stringify(n) + " ".repeat(1100))], ["malformed", "{\"kind\":"]]) {
+    ["off etiuda.dev", note({ serial: 7, version: "2.0.7", page: "https://example.com/x" })], ["http", note({ serial: 7, version: "2.0.7", page: "http://etiuda.dev/x" })],
+    ["oversized", note({ serial: 7, version: "2.0.7" }, root, n => JSON.stringify(n) + " ".repeat(4100))], ["malformed", "{\"kind\":"]]) {
     const before = S4.sent.length;
     const l = await S4.lookForNote(serve(text));
     const s = S4.updateState();
@@ -287,11 +248,11 @@ try {
   const S4d = shellOf({ ud: S4.ud, running: "2.0.3" });
   check(S4d.updateState().offer === "", "u4i a running release above the offered one shows nothing");
   const Sbad = shellOf();
-  fs.writeFileSync(path.join(Sbad.ud, Sbad.NOTE_FILE), note({ serial: 5, version: "2.0.1" }).replace("2.0.1/", "2.0.9/"));
+  fs.writeFileSync(path.join(Sbad.ud, Sbad.NOTE_FILE), note({ serial: 5, version: "2.0.1" }).replace("new/2.0.1/", "new/2.0.9/"));
   check(Sbad.updateState().offer === "", "u4j a kept file changed after signing is dropped as though none were kept");
   const S4e = shellOf();
   await S4e.lookForNote(serve(note({ serial: 5, version: "2.0.1" })));
-  await S4e.lookForNote(serve(note({ serial: 6, version: "2.0.2", url: "https://etiuda.dev/desk/2.0.2/" })));
+  await S4e.lookForNote(serve(note({ serial: 6, version: "2.0.2" })));
   check(S4e.updateState().offer === "2.0.2" && S4e.readNote(fs.readFileSync(path.join(S4e.ud, S4e.NOTE_FILE))).note.serial === 6,
     "u4k a higher serial naming 2.0.2 replaces the kept note and is offered");
   const S4fresh = shellOf({ running: "2.0.2" });
@@ -336,7 +297,7 @@ try {
     "u4p with no engine version known, any accepted note gives look \"failed\", no offer, and writes nothing: " + lNoVer);
   /* u4q, u4r (review finding 2): a higher serial with a lower version never replaces the kept note and never sets a floor. */
   const Sdown = shellOf({ running: "2.0.0" });
-  const n5 = note({ serial: 5, version: "2.0.5", url: "https://etiuda.dev/desk/2.0.5/" });
+  const n5 = note({ serial: 5, version: "2.0.5" });
   await Sdown.lookForNote(serve(n5));
   const lDown = await Sdown.lookForNote(serve(note({ serial: 6, version: "2.0.1" })));
   const lAfterDown = await Sdown.lookForNote(serve(n5));
@@ -344,9 +305,9 @@ try {
     && fs.readFileSync(path.join(Sdown.ud, Sdown.NOTE_FILE), "utf8") === n5 && lAfterDown === "read",
     "u4q a higher serial with a lower version leaves the kept 2.0.5 in place and later 2.0.5 still reads: " + [lDown, lAfterDown].join(", "));
   const Sfloor = shellOf({ running: "2.0.5" });
-  const lOldHigh = await Sfloor.lookForNote(serve(note({ serial: 6, version: "2.0.0", url: "https://etiuda.dev/desk/2.0.0/" })));
+  const lOldHigh = await Sfloor.lookForNote(serve(note({ serial: 6, version: "2.0.0" })));
   const oldNotKept = !fs.existsSync(path.join(Sfloor.ud, Sfloor.NOTE_FILE));
-  const lRealLow = await Sfloor.lookForNote(serve(note({ serial: 5, version: "2.0.6", url: "https://etiuda.dev/desk/2.0.6/" })));
+  const lRealLow = await Sfloor.lookForNote(serve(note({ serial: 5, version: "2.0.6" })));
   check(lOldHigh === "failed" && oldNotKept && lRealLow === "read" && Sfloor.updateState().offer === "2.0.6"
     && Sfloor.readNote(fs.readFileSync(path.join(Sfloor.ud, Sfloor.NOTE_FILE))).note.serial === 5,
     "u4r a higher serial below the running version is not kept and never blocks a later real 2.0.6 at serial 5: " + [lOldHigh, oldNotKept, lRealLow].join(", "));
@@ -368,12 +329,12 @@ try {
   check(ebMiss === "" && ebPlaceholder === "" && ebBadDay === "" && ebOk === "2026-11-15" && ebCached === "2026-11-15",
     "u4s a failed or unbuilt read of E_BUILT is not cached as empty, while a real calendar day is cached: " + JSON.stringify([ebMiss, ebPlaceholder, ebBadDay, ebOk, ebCached]));
   const Sreplay = shellOf({ running: "2.0.0", built: "2026-11-15" });
-  const lOldSame = await Sreplay.lookForNote(serve(note({ serial: 4, version: "2.0.0", released: "2020-06-01", url: "https://etiuda.dev/desk/2.0.0/" })));
+  const lOldSame = await Sreplay.lookForNote(serve(note({ serial: 4, version: "2.0.0", released: "2020-06-01" })));
   const noKeepSame = !fs.existsSync(path.join(Sreplay.ud, Sreplay.NOTE_FILE));
-  const lOldOffer = await Sreplay.lookForNote(serve(note({ serial: 4, version: "2.0.1", released: "2020-06-01", url: "https://etiuda.dev/desk/2.0.1/" })));
+  const lOldOffer = await Sreplay.lookForNote(serve(note({ serial: 4, version: "2.0.1", released: "2020-06-01" })));
   const noKeepOffer = !fs.existsSync(path.join(Sreplay.ud, Sreplay.NOTE_FILE));
   const offerOld = Sreplay.updateState().offer;
-  const lSameDay = await Sreplay.lookForNote(serve(note({ serial: 10, version: "2.0.5", released: "2026-11-15", url: "https://etiuda.dev/desk/2.0.5/" })));
+  const lSameDay = await Sreplay.lookForNote(serve(note({ serial: 10, version: "2.0.5", released: "2026-11-15" })));
   check(lOldSame === "older" && noKeepSame && lOldOffer === "older" && noKeepOffer && offerOld === ""
     && lSameDay === "read" && Sreplay.updateState().offer === "2.0.5",
     "u4t a 2020-06-01 note for 2.0.0 or 2.0.1, released before this build, says no newer version has been published, offers nothing and is not kept, while a 2.0.5 note on the build day reads and offers: "
@@ -389,9 +350,9 @@ try {
     && treeMeta.needsNewerEngine({ minEngine: "2.0.1" }) === "2.0.1",
     "u4v the built engine's version preserves -dev while catalog minEngine still judges the three release numbers: " + treeMeta.engineVersion());
   const Sdev = shellOf({ running: "2.0.0-dev" });
-  const lDevOlder = await Sdev.lookForNote(serve(note({ serial: 4, version: "1.9.9", url: "https://etiuda.dev/desk/1.9.9/" })));
+  const lDevOlder = await Sdev.lookForNote(serve(note({ serial: 4, version: "1.9.9" })));
   const devNoKeep = !fs.existsSync(path.join(Sdev.ud, Sdev.NOTE_FILE));
-  const lDevRel = await Sdev.lookForNote(serve(note({ serial: 5, version: "2.0.0", url: "https://etiuda.dev/desk/2.0.0/" })));
+  const lDevRel = await Sdev.lookForNote(serve(note({ serial: 5, version: "2.0.0" })));
   check(lDevOlder === "failed" && devNoKeep && lDevRel === "read" && Sdev.updateState().offer === "2.0.0",
     "u4w a 2.0.0-dev build refuses 1.9.9 and is offered 2.0.0 when served: " + JSON.stringify([lDevOlder, devNoKeep, lDevRel, Sdev.updateState().offer]));
 
@@ -405,7 +366,7 @@ try {
   const okOpen = open({ engine: true });
   const spent = open({ engine: true });
   check(unclicked === false && openedBefore === 0 && otherFrameClick === false && openedOther === 0 && notEngine === false
-    && okOpen === true && spent === false && S4e.opened.length === 1 && S4e.opened[0] === "https://etiuda.dev/desk/2.0.2/",
+    && okOpen === true && spent === false && S4e.opened.length === 1 && S4e.opened[0] === "https://etiuda.dev/new/2.0.2/?lang=en",
     "u5a the release page leaves for a click on its button alone, from the engine's own frame, once a click, at the kept note's address: "
     + JSON.stringify(S4e.opened));
   const S5 = shellOf({ running: "2.0.1" });
@@ -589,16 +550,6 @@ try {
       lines.splice(at, 1, ...(replacement === undefined ? [] : [replacement]));
       return shellOf(Object.assign({ text: lines.join("\n") }, o || {}));
     };
-    const P = lifted("plant:note-size");
-    check(!!P.readNote(big).note, "u-plant note-size lifted lets the 1100-byte note through");
-    check(!!lifted("plant:note-app").readNote(note({ app: "studio" })).note, "u-plant note-app lifted lets Studio's note through");
-    check(!!lifted("plant:note-url").readNote(note({ url: "https://example.com/x" })).note, "u-plant note-url lifted lets an address off etiuda.dev through");
-    check(!!lifted("plant:note-sig").readNote(note({}, other)).note, "u-plant note-sig lifted lets another key's note through");
-    const PS = lifted("plant:note-serial");
-    check(PS.keepNote(PS.readNote(note({ serial: 4, version: "2.0.2" })).note, PS.readNote(note({ serial: 5 })).note) === "taken",
-      "u-plant note-serial lifted takes a lower serial");
-    const PE = lifted("plant:note-equal", "  return true;");
-    check(PE.versionAbove("2.0.1", "2.0.1") === true, "u-plant note-equal turned counts the running release as above itself");
     const PO = lifted("plant:note-origin");
     const fo = serve(note());
     let reached = false;
@@ -608,9 +559,9 @@ try {
     check((await PR.lookForNote(redirector)) === "read" && PR.updateState().offer === "9.0.0", "u-plant note-redirect turned follows the redirect and offers what it found");
     const PC = lifted("plant:note-cap");
     let capLifted = false;
-    try { capLifted = (await PC.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(5000), stream: true })), PC.NOTE_URL)).length === 5000; } catch { capLifted = false; }
+    try { capLifted = (await PC.fetchNote(fetchOf(() => ({ status: 200, body: "x".repeat(5000), stream: true })), LIVE)).length === 5000; } catch { capLifted = false; }
     check(capLifted, "u-plant note-cap lifted reads a 5000-byte stream whole");
-    const PU = lifted("plant:update-open-offer", "  if (kept) linkClicked = { href: new URL(kept.url).href, at: Date.now() };");
+    const PU = lifted("plant:update-open-offer", "  if (kept) linkClicked = { href: new URL(notePage(kept)).href, at: Date.now() };");
     await PU.lookForNote(serve(note({ serial: 5, version: "2.0.0" })));
     PU.on["etiuda:update-click"]({ engine: true });
     check(PU.handle["etiuda:update-open"]({ engine: true }) === true && PU.opened.length === 1, "u-plant update-open-offer turned opens a page with no offer standing");
@@ -645,9 +596,6 @@ try {
     })();
     check((await PK.lookForNote(serve(note({ serial: 5, version: "1.0.0" })))) === "read",
       "u-plant note-known-running turned reads an accepted note as newest when engineVersion is empty");
-    const PD = lifted("plant:note-downgrade");
-    check(PD.keepNote(PD.readNote(note({ serial: 6, version: "2.0.0" })).note, kept0) === "taken",
-      "u-plant note-downgrade lifted takes a higher serial whose version is below the kept note");
     const PW = (() => {
       const lines = SEC.split("\n"), at = lines.findIndex(l => l.indexOf("plant:note-weigh-before-keep") >= 0);
       if (at < 0 || lines.findIndex((l, i) => i > at && l.indexOf("plant:note-weigh-before-keep") >= 0) >= 0)
@@ -655,22 +603,16 @@ try {
       lines.splice(at, 1, "      if (true) {");
       return shellOf({ text: lines.join("\n"), running: "2.0.5" });
     })();
-    await PW.lookForNote(serve(note({ serial: 6, version: "2.0.0", url: "https://etiuda.dev/desk/2.0.0/" })));
-    check((await PW.lookForNote(serve(note({ serial: 5, version: "2.0.6", url: "https://etiuda.dev/desk/2.0.6/" })))) === "failed",
+    await PW.lookForNote(serve(note({ serial: 6, version: "2.0.0" })));
+    check((await PW.lookForNote(serve(note({ serial: 5, version: "2.0.6" })))) === "failed",
       "u-plant note-weigh-before-keep turned keeps a below-running note and lets it block a later real release");
-    const PRO = lifted("plant:note-released-older");
-    check(PRO.keepNote(PRO.readNote(note({ serial: 6, version: "2.0.2", released: "2026-11-20" })).note, kept0) === "taken",
-      "u-plant note-released-older lifted takes a higher serial with an earlier release date");
     const PRB = lifted("plant:note-released-built", "function noteFreshForBuild() { return true; }");
-    check((await PRB.lookForNote(serve(note({ serial: 4, version: "2.0.1", released: "2020-06-01", url: "https://etiuda.dev/desk/2.0.1/" })))) === "read"
+    check((await PRB.lookForNote(serve(note({ serial: 4, version: "2.0.1", released: "2020-06-01" })))) === "read"
       && PRB.updateState().offer === "2.0.1",
       "u-plant note-released-built turned reads and offers a replayed 2020-06-01 note");
     const POS = lifted("plant:note-older-said", "      }");
-    check((await POS.lookForNote(serve(note({ serial: 4, version: "2.0.0", released: "2020-06-01", url: "https://etiuda.dev/desk/2.0.0/" })))) === "failed",
+    check((await POS.lookForNote(serve(note({ serial: 4, version: "2.0.0", released: "2020-06-01" })))) === "failed",
       "u-plant note-older-said lifted calls a sound note released before this build a failed look");
-    const PPR = lifted("plant:note-prerelease");
-    check(PPR.versionAbove("2.0.0", "2.0.0-dev") === false,
-      "u-plant note-prerelease lifted treats 2.0.0 as not above 2.0.0-dev");
   }
 } catch (e) {
   check(false, "the leg stopped: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" / ") : String(e)));
