@@ -1078,6 +1078,15 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     const round = JSON.parse(lib.layerText(lib.localItems({ [LK]: JSON.stringify({ overrides: { "c-a": { en: "y" } }, editOver: { "c-a": record } }) }), LK)).editOver["c-a"];
     return [stands, said, await overOf(), kept && waits.length === 0 && JSON.stringify(round) === JSON.stringify(record)];
   };
+  /* Two edits with their records, held from the sign-in to the first merge: the second hash an item is held under is no item of its own. */
+  const firstEntries = lib => {
+    const rows = lib.localItems({ [LK]: JSON.stringify({ overrides: { "c-a": { en: "y" }, "c-b": { en: "z" } }, editOver: { "c-a": { r: 4, was: { en: "x" } }, "c-b": { r: 4, was: { en: "x" } } } }) });
+    const before = {}; Object.keys(rows).forEach(i => { before[i] = lib.sha(rows[i]); lib.countHashes(before, i, rows[i]); });
+    const r = lib.mergeOnce({ me: MA, now: 100, state: { ledger: {}, kept: [], before }, local: rows, theirs: [] });
+    return [Object.keys(before).length > Object.keys(rows).length, Object.keys(r.state.ledger).length - Object.keys(rows).length].join();
+  };
+  const got64 = firstEntries(SY);
+  check("64 a first merge writes one entry for each item held, and no removal for the second hash an edit is held under", got64 === "true,0", got64);
   const got60 = await parted(SY);
   const want60 = ["Second words.,mending again", JSON.stringify({ cards: { "c-a": { r: 4, was: { "body.en": "It costs 14." } } }, tags: { "t-rep": { r: 4, was: { "clause.en": "repair 14" } } } }),
     JSON.stringify({ cards: { "c-a": { r: null, was: { "body.en": null } } } })];

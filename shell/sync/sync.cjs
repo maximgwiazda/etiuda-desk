@@ -331,8 +331,9 @@ function mergeOnce(o) {
   /* A catalog file found in a catalog folder just changed to (o.moved, and state.moved while one waits on its bytes) that differs from
      its entry is no edit made here: it is judged as a joining computer's file is, the store's version put in place and this one kept. */
   const moved = new Set((Array.isArray(o.moved) ? o.moved : []).concat(Array.isArray(st.moved) ? st.moved : []).filter(i => typeof i === "string" && i.startsWith("f:")));
-  /* This computer's own changes first: an item whose value is not the one its entry names was changed here. */
-  for (const item of new Set(Object.keys(ledger).concat(Object.keys(local), untouched, gone, first && before ? Object.keys(before) : []))) {
+  /* This computer's own changes first: an item whose value is not the one its entry names was changed here.
+     The second hash an item is held under (countHashes) is no item of its own. */
+  for (const item of new Set(Object.keys(ledger).concat(Object.keys(local), untouched, gone, first && before ? Object.keys(before).filter(i => !i.endsWith(BARE)) : []))) {
     const was = ledger[item], h = has(local, item) ? sha(local[item]) : null;
     if (h === null && heldBy(held, item)) continue; /* plant:held-kept */
     if (!was && gone.indexOf(item) >= 0) {
