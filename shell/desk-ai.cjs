@@ -297,7 +297,10 @@ function rewordAnswer(provider, status, bytes) {
   if (said === null) return null;
   /* A code fence round the object is the only thing taken off it: anything else said beside it is no result. */
   let doc = null;
-  try { doc = JSON.parse(said.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1")); } catch { return null; }
+  /* A line break or a tab left raw inside one of its strings is escaped, as JSON asks. */
+  const sound = said.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1")
+    .replace(/"(?:[^"\\]|\\[\s\S])*"/g, q => q.replace(/\r\n?|\n/g, "\\n").replace(/\t/g, "\\t")); /* plant:reword-breaks */
+  try { doc = JSON.parse(sound); } catch { return null; }
   return doc && typeof doc.text === "string" ? rewordClean(doc.text, REWORD_ANSWER_CHARS) : null; /* plant:reword-object */
 }
 /* THE NUMBERS OF TWO TEXTS IN ONE LANGUAGE, the original and the model's: digits, clock times and number words in English and

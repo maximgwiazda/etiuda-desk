@@ -38,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 110;
+const EXPECTED = 112;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -1785,6 +1785,25 @@ await block(async () => {
   else {
     const red = await numbersLine("One hundred and twenty days.", "120 days.", aiFrom(edited(AI_SRC, "part += n; /* plant:reword-compound */", "break; /* plant:reword-compound */")));
     check(red !== "", "dw15p with a compound not added up, the same number reads as changed and dw15 fails: " + JSON.stringify(red));
+  }
+});
+
+/* dw16: A RAW LINE BREAK INSIDE THE OBJECT'S TEXT is the answer's line break, not a failed answer, and pauses nothing. */
+await block(async () => {
+  const RAW = '{\n  "text": "Hello \\"Ada\\",\n\tyour order left."\n}';
+  const via = async lib => {
+    const rw = (lib || AI).createReword({ config: () => CONFIG, fetch: fetchOf(() => ({ status: 200, text: chatSaying(RAW) })) });
+    const all = [];
+    for (let i = 0; i < 4; i++) all.push(await rw.ask({ act: "shorter", words: "Hello, your order left." }));
+    return all;
+  };
+  const got = await via();
+  check(got.every(r => r.ok && r.text === 'Hello "Ada",\n\tyour order left.'),
+    "dw16 an answer with raw line breaks inside its JSON is shown with them, four times running: " + JSON.stringify(got[3]));
+  if (PLANTS_OFF) skipPlant("dw16p the raw breaks left as they came (ETIUDA_PLANTS=off)");
+  else {
+    const red = await via(aiFrom(edited(AI_SRC, "q => q.replace(/\\r\\n?|\\n/g, ", "q => String(q).replace(/(?!)/g, ")));
+    check(red[0].ok === false && red[3].why === "paused", "dw16p with the breaks left raw, the answer is no result and three of them pause: " + JSON.stringify(red[3]));
   }
 });
 
