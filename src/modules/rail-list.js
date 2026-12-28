@@ -2,11 +2,12 @@ import { isAlwaysCat } from "./cat-roles.js";
 import { intentCount } from "./content-model.js";
 import { markCut, scheduleCutScan } from "./cut-text.js";
 import { ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_EDIT, ICON_STAR_ON, ICON_STAR_OFF } from "./icons.js";
-import { intentPickedLine, intentRows, fill } from "./intent-text.js";
+import { intentPickedLine, intentRows, intentRowText, fill } from "./intent-text.js";
 import { mgReduceMotion, E_EASE, M_MS } from "./motion.js";
 import { scheduleTabSave, activeHeard } from "./tabs.js";
 import { t, toast, toastUnsaved } from "./ui-lang.js";
-import { foldDiacritics, joinHyphens, splitWords, withJoined, wordMatchesTerm } from "./words.js";
+import { splitWords, wordMatchesTerm } from "./words.js";
+import { cardSearchTerms } from "./spell.js";
 import { isIntentFavourite, ePackEpoch, pack, saveStats } from "./pack.js";
 import { bumpMiss } from "./desk-stats.js";
 import { railLocked, applyRailPeek, updateModifierPeek, toggleRailLock } from "./rail-panel.js";
@@ -128,8 +129,7 @@ function railBand(r){
    vocabulary: the display fields, every language's words among them, plus the rare-keyword
    lane. Every term must land somewhere or the row scores 0. */
 function railScore(r, terms){
-  const hay=withJoined(foldDiacritics((String(r.t||"")+" "+String(r.clause||"")+" "
-    +String(r.alt||"")+" "+String(r.also||"")+" "+String(r.more||"")).toLowerCase()));
+  const hay=intentRowText(r);
   const words=splitWords(hay);
   let s=0;
   for(const t of terms){
@@ -149,7 +149,7 @@ function displayIntentRows(){
   /* Match tier BEFORE band: a selected category must not push matches under its bracketed
      rows. Bands still pin picked and sink hidden, brackets still group - inside a tier.
      With no query the tier collapses and this is exactly the old order. */
-  const terms=railQuery()?splitWords(joinHyphens(railQuery())):[];
+  const terms=railQuery()?cardSearchTerms().flatMap(splitWords):[]; /* plant:rail-corrected */
   const scored=rows
     // picked and favourite rows take no colour-group key: their bands are their whole story
     .map((r,i)=>({r, i, b:railBand(r), g:(r.picked||r.fav)?"":(railRelGroup[r.idx]||""),

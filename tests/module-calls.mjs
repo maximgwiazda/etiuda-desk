@@ -1063,6 +1063,16 @@ const CARD_B = {
     if (!PLANTS_ON) { skipped++; console.log("  SKIP spell.js: lifting plant:bare-word turns the signs leg red (ETIUDA_PLANTS=off)"); }
     else await check("spell.js", "lifting plant:bare-word keeps the quotation marks, so the signs leg goes red",
       () => withPlanted("spell.js", "bare-word", "const bareWord=term=>term;", spell => signs(spell) !== true));
+    // [16-7]
+    const mistyped = rail => {
+      scenarios(["Glaze cracks", "Zorble question"]);
+      catalog([reply("g", "The glaze is food safe.")]);
+      return eq([matched(box, "galze", rail), matched(box, "zorbel", rail)].join("|"), "0|1");
+    };
+    check("rail-list.js", "a typing error is mended for scenarios too, a word only a scenario has among them", () => mistyped(RL));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:rail-corrected turns the mistyped leg red (ETIUDA_PLANTS=off)"); }
+    else await check("rail-list.js", "lifting plant:rail-corrected scores the scenarios by the raw words, so the mistyped leg goes red",
+      () => withPlanted("rail-list.js", "rail-corrected", "  const terms=railQuery()?splitWords(railQuery()):[];", rail => mistyped(rail) !== true));
     // [16-end]
     box.value = "";
   } finally {

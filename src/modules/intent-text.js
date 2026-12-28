@@ -654,6 +654,11 @@ function intentRows(includeHidden){
     .map(o=>o.r);
 }
 
+/* Everything a scenario row is searched by, folded. */
+function intentRowText(r){
+  return withJoined(foldDiacritics([r.t,r.clause,r.alt,r.also,r.more].map(x=>String(x||"")).join(" ").toLowerCase()));
+}
+
 /* A CARD KEYWORD REACHES ITS INTENTS ONLY IF IT IS RARE. The median intent inherits 40 of
    them, so handing over all of them matched 62 of 73 rows on two letters. Rarity is counted in
    INTENTS REACHED, the thing the list narrows: a word reaching twenty cannot narrow it, one
@@ -702,6 +707,7 @@ export {
   escFilled,
   expandSearchPlaceholders,
   intentRows,
+  intentRowText,
   FILL_A,
   FILL_B,
   FILL_M_A,

@@ -1,5 +1,6 @@
 import { cardSearchIndex } from "./card-search.js";
-import { foldDiacritics, joinHyphens, wordMatchesTerm } from "./words.js";
+import { foldDiacritics, joinHyphens, splitWords, wordMatchesTerm } from "./words.js";
+import { intentRows, intentRowText } from "./intent-text.js";
 import { intentEl } from "./dom.js";
 import { cards } from "./app-state.js";
 
@@ -10,7 +11,7 @@ import { cards } from "./app-state.js";
    eSpellFix records the substitution for the UI to own up to. Length floor 5: under it,
    distance 1 means a different word, not a typo. */
 const TYPO_MIN_LEN=5;
-let eVocab=null;          // every distinct word in the catalog; cleared by recountMacros
+let eVocab=null;          // every distinct word of the replies and scenarios; cleared by recountMacros
 let eTypoFix=new Map();   // raw term -> corrected term or "" ; same lifetime
 let eSpellFix=[];         // [{from,to}] for the last cardSearchTerms() call - read by the UI
 /* A vocabulary under construction, {v, i}: built a slice at a time while the desk is idle, so the
@@ -22,6 +23,12 @@ function dropCatalogVocab(){
   eVocab=null; eTypoFix.clear(); eVocabPart=null;
   clearTimeout(eVocabT); eVocabT=setTimeout(vocabSlice, 400);
 }
+/* A scenario's word that no reply has counts once, so it never outbids a reply's word. */
+function addScenarioWords(v){
+  intentRows(false).forEach(r=>splitWords(intentRowText(r)).forEach(w=>{
+    if(w.length>=TYPO_MIN_LEN-1 && !v.has(w)) v.set(w,1);
+  }));
+}
 function vocabAdd(n){
   const p=eVocabPart||(eVocabPart={v:new Map(), i:0});   // word -> how many cards contain it
   const list=cards||[], end=Math.min(list.length, p.i+n);
@@ -31,7 +38,7 @@ function vocabAdd(n){
     const seen=new Set(cardSearchIndex(m).allWords);
     seen.forEach(w=>{ if(w.length>=TYPO_MIN_LEN-1) p.v.set(w,(p.v.get(w)||0)+1); });
   }
-  if(p.i>=list.length){ eVocab=p.v; eVocabPart=null; }
+  if(p.i>=list.length){ addScenarioWords(p.v); eVocab=p.v; eVocabPart=null; }
 }
 function vocabSlice(){
   eVocabT=0;

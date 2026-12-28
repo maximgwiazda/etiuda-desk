@@ -5,6 +5,7 @@ import { INTENT_TEXT_FIELDS, CONTENT_LANGS, intentFieldKey, INTENT_BLANK_CLEARS,
 import { syncIntentInput } from "./intent-clear.js";
 import { drawPills } from "./tabs.js";
 import { applyCatsToGlobal } from "./cat-set.js";
+import { dropCatalogVocab } from "./spell.js";
 import { setIntentIdxs, intentIdxs, setCards, cards, setCatOrder, catOrder, setCats, cats } from "./app-state.js";
 import { hooks } from "./hooks.js";
 
@@ -38,6 +39,7 @@ function rebuildIntents(){
 }
 function refreshAfterIntents(){
   rebuildIntents();
+  dropCatalogVocab();   // a scenario's words are part of it
   drawPills();
   hooks.render();
 }

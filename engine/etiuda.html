@@ -14941,6 +14941,7 @@ What is typed here stays in this browser.`;
     intentKeywords: () => intentKeywords,
     intentNavName: () => intentNavName,
     intentPickedLine: () => intentPickedLine,
+    intentRowText: () => intentRowText,
     intentRows: () => intentRows,
     topicAt: () => topicAt,
     varMark: () => varMark
@@ -19041,6 +19042,9 @@ What is typed here stays in this browser.`;
       fav: isIntentFavourite(intentIdAt(i))
     })).filter((r) => r.t);
     return rows.map((r, i) => ({ r, i })).sort((a, b) => (a.r.hidden ? 1 : 0) - (b.r.hidden ? 1 : 0) || (a.r.fav ? 0 : 1) - (b.r.fav ? 0 : 1) || a.i - b.i).map((o) => o.r);
+  }
+  function intentRowText(r) {
+    return withJoined(foldDiacritics([r.t, r.clause, r.alt, r.also, r.more].map((x) => String(x || "")).join(" ").toLowerCase()));
   }
   var INTENT_KW_REACH_MAX = 2;
   var eIntentKw = null;
@@ -24214,6 +24218,11 @@ What is typed here stays in this browser.`;
     clearTimeout(eVocabT);
     eVocabT = setTimeout(vocabSlice, 400);
   }
+  function addScenarioWords(v) {
+    intentRows(false).forEach((r) => splitWords(intentRowText(r)).forEach((w) => {
+      if (w.length >= TYPO_MIN_LEN - 1 && !v.has(w)) v.set(w, 1);
+    }));
+  }
   function vocabAdd(n) {
     const p = eVocabPart || (eVocabPart = { v: /* @__PURE__ */ new Map(), i: 0 });
     const list2 = cards || [], end = Math.min(list2.length, p.i + n);
@@ -24226,6 +24235,7 @@ What is typed here stays in this browser.`;
       });
     }
     if (p.i >= list2.length) {
+      addScenarioWords(p.v);
       eVocab = p.v;
       eVocabPart = null;
     }
@@ -31666,7 +31676,7 @@ What is typed here stays in this browser.`;
     return 4;
   }
   function railScore(r, terms) {
-    const hay = withJoined(foldDiacritics((String(r.t || "") + " " + String(r.clause || "") + " " + String(r.alt || "") + " " + String(r.also || "") + " " + String(r.more || "")).toLowerCase()));
+    const hay = intentRowText(r);
     const words = splitWords(hay);
     let s = 0;
     for (const t2 of terms) {
@@ -31683,7 +31693,7 @@ What is typed here stays in this browser.`;
   function displayIntentRows() {
     railRelRefresh();
     const rows = intentRows(true);
-    const terms = railQuery() ? splitWords(joinHyphens(railQuery())) : [];
+    const terms = railQuery() ? cardSearchTerms().flatMap(splitWords) : [];
     const scored = rows.map((r, i) => ({
       r,
       i,
@@ -32292,6 +32302,7 @@ What is typed here stays in this browser.`;
   }
   function refreshAfterIntents() {
     rebuildIntents();
+    dropCatalogVocab();
     drawPills();
     hooks.render();
   }

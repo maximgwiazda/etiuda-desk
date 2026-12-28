@@ -6758,7 +6758,8 @@ function searchFns() {
      the array it replaced. setIntents empties and refills, as the engine does. */
   const head = "let CATS={}, FAVS=new Set(), cards=[], intentIdxs=[];\n"
              + "const SW_EN=[], SW_PL=[], SW_CMT=[], SW_CMT_PL=[], SW_TOPIC=[], SW_TOPIC_PL=[];\n"
-             + "function isFavourite(id){ return FAVS.has(id); }\n";
+             + "function isFavourite(id){ return FAVS.has(id); }\n"
+             + "function addScenarioWords(){}\n";
   const glue = `
     const FOLD_RE=new RegExp("["+Object.keys(FOLD).join("")+"]","g");
     return { setCats(c){ CATS=c||{}; }, setFavs(ids){ FAVS=new Set(ids||[]); },
