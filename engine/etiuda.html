@@ -53712,6 +53712,15 @@ What is typed here stays in this browser.`;
 
   // src/modules/clip-suggest.js
   var SHARE_MIN_SCENARIOS = 9;
+  var LITTLE_STOP = new Set([
+    "a an the this that these those i me my mine we us our you your he him his she her it its they them their",
+    "am is are was were be been being do does did done have has had will would can could may might shall should must",
+    "to of in on at by for from with into about as and or but if so than then there here just also too very yes okay now not no never",
+    "a i o u w we z ze za na po do od ku przy przez dla bez nad pod",
+    "ja ty on ona ono my wy oni one mi mnie ciebie cię ci go mu jej ich im nas nam was wam pan pana pani panu panią się",
+    "to ta ten tej te tym tego tę tą że bo lub albo oraz ale by jest są być był była było będzie będę jestem mam ma masz mamy mają",
+    "czy już jeszcze też tylko tak no tu tam ze mną nie nigdy"
+  ].join(" ").split(" ").map((w) => foldDiacritics(w)));
   var BUILT_IN_WORD_LANGS = ["en", "pl"];
   function ownPhrases(map) {
     const out = [];

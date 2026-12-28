@@ -198,6 +198,15 @@ var POLITE_STOP = /* @__PURE__ */ new Set([
   "potrzebuje"
 ]);
 var GREET_STOP = /* @__PURE__ */ new Set(["hello", "hi", "hey", "witam", "czesc", "dzieki", "thanks", "thank"]);
+var LITTLE_STOP = new Set([
+  "a an the this that these those i me my mine we us our you your he him his she her it its they them their",
+  "am is are was were be been being do does did done have has had will would can could may might shall should must",
+  "to of in on at by for from with into about as and or but if so than then there here just also too very yes okay now not no never",
+  "a i o u w we z ze za na po do od ku przy przez dla bez nad pod",
+  "ja ty on ona ono my wy oni one mi mnie ciebie ci\u0119 ci go mu jej ich im nas nam was wam pan pana pani panu pani\u0105 si\u0119",
+  "to ta ten tej te tym tego t\u0119 t\u0105 \u017Ce bo lub albo oraz ale by jest s\u0105 by\u0107 by\u0142 by\u0142a by\u0142o b\u0119dzie b\u0119d\u0119 jestem mam ma masz mamy maj\u0105",
+  "czy ju\u017C jeszcze te\u017C tylko tak no tu tam ze mn\u0105 nie nigdy"
+].join(" ").split(" ").map((w) => foldDiacritics(w)));
 var PL_TRANS = /[,;]?\s+(?:a\s+do\s+tego|a\s+także|a\s+takz[e]|oraz\s+czy|a\s+przy\s+okazji|dodatkowo|ponadto|i\s+jeszcze\s+jedno|mam\s+też\s+pytanie|mam\s+te[z]\s+pytanie|chciał(?:a)?bym\s+też|chcial(?:a)?bym\s+te[z]|czy\s+mogę\s+też|czy\s+moge\s+te[z]|a\s+co\s+z|i\s+jak\s+wygląda|i\s+jak\s+wyglada|a\s+druga)\b/i;
 var EN_TRANS = /[,;]?\s+(?:and\s+also|and\s+I\s+also|also\s+can|plus\s+can|by\s+the\s+way|additionally|another\s+question|and\s+what\s+about|and\s+how\s+do\s+i)\b/i;
 var BUILT_IN_WORD_LANGS = ["en", "pl"];
@@ -217,6 +226,7 @@ function withoutGreeting(seg, greet) {
 }
 function isStopWord(w, own) {
   const folded = foldDiacritics(String(w || "").toLowerCase());
+  if (LITTLE_STOP.has(folded)) return true;
   return AFFINITY_STOP.has(folded) || POLITE_STOP.has(folded) || GREET_STOP.has(folded) || !!(own && own.has(folded));
 }
 function suggestEditDistance1(a, b) {

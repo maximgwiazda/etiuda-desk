@@ -23,6 +23,17 @@ const POLITE_STOP = new Set([
 /* A short greeting, folded. For these two the catalog's own greeting list is not read: that list can be edited. */
 const GREET_STOP = new Set(["hello", "hi", "hey", "witam", "czesc", "dzieki", "thanks", "thank"]);
 
+/* Little words of both languages in one list, each carrying no subject in either. Question words are left to score. */
+const LITTLE_STOP = new Set([
+  "a an the this that these those i me my mine we us our you your he him his she her it its they them their",
+  "am is are was were be been being do does did done have has had will would can could may might shall should must",
+  "to of in on at by for from with into about as and or but if so than then there here just also too very yes okay now not no never",
+  "a i o u w we z ze za na po do od ku przy przez dla bez nad pod",
+  "ja ty on ona ono my wy oni one mi mnie ciebie cię ci go mu jej ich im nas nam was wam pan pana pani panu panią się",
+  "to ta ten tej te tym tego tę tą że bo lub albo oraz ale by jest są być był była było będzie będę jestem mam ma masz mamy mają",
+  "czy już jeszcze też tylko tak no tu tam ze mną nie nigdy"
+].join(" ").split(" ").map(w => foldDiacritics(w)));
+
 /* Generic clause breaks. Phrases fitted to one benchmark's messages are not here.
    The classes keep three bare folds from reading as whole words to the diacritics scan. */
 const PL_TRANS = /[,;]?\s+(?:a\s+do\s+tego|a\s+także|a\s+takz[e]|oraz\s+czy|a\s+przy\s+okazji|dodatkowo|ponadto|i\s+jeszcze\s+jedno|mam\s+też\s+pytanie|mam\s+te[z]\s+pytanie|chciał(?:a)?bym\s+też|chcial(?:a)?bym\s+te[z]|czy\s+mogę\s+też|czy\s+moge\s+te[z]|a\s+co\s+z|i\s+jak\s+wygląda|i\s+jak\s+wyglada|a\s+druga)\b/i;
@@ -51,6 +62,7 @@ function withoutGreeting(seg, greet) {
 
 function isStopWord(w, own) {
   const folded = foldDiacritics(String(w || "").toLowerCase());
+  if (LITTLE_STOP.has(folded)) return true; /* plant:clip-stop-little */
   return AFFINITY_STOP.has(folded) || POLITE_STOP.has(folded) || GREET_STOP.has(folded) || !!(own && own.has(folded));
 }
 
