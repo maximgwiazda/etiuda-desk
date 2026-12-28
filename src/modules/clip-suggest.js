@@ -9,6 +9,8 @@ const SUGGEST_SCORE_FLOOR = 2.5;
 const SUGGEST_LIMIT = 5;
 /* Only this much of a selection is ever read, so a huge one costs no more than a long message. */
 const MESSAGE_MAX_CHARS = 1500;
+/* Below this many scenarios, the share of them a word stands in says nothing about the word. */
+const SHARE_MIN_SCENARIOS = 9;
 
 const AFFINITY_STOP = new Set([
   "your", "with", "from", "this", "that", "they", "have", "been", "when", "what",
@@ -153,6 +155,29 @@ function intentName(tag) {
   return String(Object.values(n).find(Boolean) || "");
 }
 
+/* A word under three letters matches a whole word only: as a beginning it names almost anything. */
+function meets(word, term) {
+  return term.length < 3 ? word === term : wordMatchesTerm(word, term); /* plant:clip-little-word */
+}
+
+/* A scenario's own words, in every language it has: its topic, clause and action. */
+function fieldWords(req, f) {
+  const texts = (req[f] && typeof req[f] === "object") ? Object.values(req[f]) : (typeof req[f] === "string" ? [req[f]] : []);
+  return texts.flatMap(txt => (txt ? splitWords(txt) : []));
+}
+
+/* The words among the own words of more than a third of the scenarios: they tell no scenario from another. */
+function sharedWords(tags) {
+  const out = new Set();
+  if (tags.length < SHARE_MIN_SCENARIOS) return out;
+  const df = new Map();
+  for (const req of tags) {
+    for (const w of new Set(["topic", "clause", "action"].flatMap(f => fieldWords(req, f)))) df.set(w, (df.get(w) || 0) + 1);
+  }
+  for (const [w, n] of df) if (n * 3 > tags.length) out.add(w); /* plant:clip-shared-word */
+  return out;
+}
+
 function buildProfiles(catalog) {
   const cards = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
   const tags = (Array.isArray(catalog && catalog.tags) ? catalog.tags : []).filter(t => t && t.kind === "request");
@@ -179,6 +204,7 @@ function buildProfiles(catalog) {
       }
     }
   }
+  const shared = sharedWords(tags);
   const profiles = [];
   for (const req of tags) {
     const id = String(req.id || "");
@@ -189,14 +215,11 @@ function buildProfiles(catalog) {
     const topicWords = [];
     const clauseWords = [];
     for (const f of ["topic", "clause", "action"]) {
-      const texts = (req[f] && typeof req[f] === "object") ? Object.values(req[f]) : (typeof req[f] === "string" ? [req[f]] : []);
-      for (const txt of texts) {
-        if (!txt) continue;
-        for (const w of splitWords(txt)) {
-          tier1.add(w);
-          if (f === "topic") topicWords.push(w);
-          else if (f === "clause") clauseWords.push(w);
-        }
+      for (const w of fieldWords(req, f)) {
+        if (shared.has(w)) continue;
+        tier1.add(w);
+        if (f === "topic") topicWords.push(w);
+        else if (f === "clause") clauseWords.push(w);
       }
     }
     const linked = cards.filter(m => m.requests !== true && (m.requests || []).map(String).indexOf(id) > -1);
@@ -212,7 +235,7 @@ function buildProfiles(catalog) {
         if (!title) continue;
         for (const w of splitWords(title)) {
           const reach = titleIntents.get(w) ? titleIntents.get(w).size : 0;
-          if (reach <= 3 && !tier1.has(w)) tier2.add(w);
+          if (reach <= 3 && !tier1.has(w) && !shared.has(w)) tier2.add(w);
         }
       }
       if ((m.requests || []).length <= 2) {
@@ -220,7 +243,7 @@ function buildProfiles(catalog) {
         for (const body of bodies) {
           if (!body) continue;
           for (const w of splitWords(body)) {
-            if (tier1.has(w) || tier2.has(w)) continue;
+            if (tier1.has(w) || tier2.has(w) || shared.has(w)) continue;
             tier3.set(w, Math.max(tier3.get(w) || 0, 1));
           }
         }
@@ -396,9 +419,9 @@ function scoreSegment(segText, profiles, vocab, weightOf, cache, own) {
       else if (p.tier2.has(term)) { base = 2.5; tier = 2; }
       else if (p.tier3.has(term)) { base = 1 * p.tier3.get(term); tier = 3; }
       else {
-        for (const w of p.tier1) if (wordMatchesTerm(w, term)) { base = 2.8; tier = 1; break; }
-        if (!base) for (const w of p.tier2) if (wordMatchesTerm(w, term)) { base = 1.8; tier = 2; break; }
-        if (!base) for (const [w, mult] of p.tier3.entries()) if (wordMatchesTerm(w, term)) { base = 0.7 * mult; tier = 3; break; }
+        for (const w of p.tier1) if (meets(w, term)) { base = 2.8; tier = 1; break; }
+        if (!base) for (const w of p.tier2) if (meets(w, term)) { base = 1.8; tier = 2; break; }
+        if (!base) for (const [w, mult] of p.tier3.entries()) if (meets(w, term)) { base = 0.7 * mult; tier = 3; break; }
       }
       if (base > 0) {
         const weight = (tier === 3 && weightOf.has(term)) ? weightOf.get(term) : 1;
@@ -411,8 +434,8 @@ function scoreSegment(segText, profiles, vocab, weightOf, cache, own) {
     let sum = 0;
     for (let k = 0; k < Math.min(3, termMatches.length); k++) sum += termMatches[k].score;
     let topicHits = 0, clauseHits = 0;
-    for (const tw of p.topicWords) if (matched.has(tw) || [...matched].some(m => wordMatchesTerm(tw, m))) topicHits++;
-    for (const cw of p.clauseWords) if (matched.has(cw) || [...matched].some(m => wordMatchesTerm(cw, m))) clauseHits++;
+    for (const tw of p.topicWords) if (matched.has(tw) || [...matched].some(m => meets(tw, m))) topicHits++;
+    for (const cw of p.clauseWords) if (matched.has(cw) || [...matched].some(m => meets(cw, m))) clauseHits++;
     if (topicHits >= 2 || clauseHits >= 2) sum += 1.5;
     results.push({ id, score: Number(sum.toFixed(4)) });
   }

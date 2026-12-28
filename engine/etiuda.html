@@ -53711,6 +53711,7 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/clip-suggest.js
+  var SHARE_MIN_SCENARIOS = 9;
   var BUILT_IN_WORD_LANGS = ["en", "pl"];
   function ownPhrases(map) {
     const out = [];
@@ -53788,6 +53789,20 @@ What is typed here stays in this browser.`;
     const n = tag.name || {};
     return String(Object.values(n).find(Boolean) || "");
   }
+  function fieldWords(req, f) {
+    const texts = req[f] && typeof req[f] === "object" ? Object.values(req[f]) : typeof req[f] === "string" ? [req[f]] : [];
+    return texts.flatMap((txt) => txt ? splitWords(txt) : []);
+  }
+  function sharedWords(tags) {
+    const out = /* @__PURE__ */ new Set();
+    if (tags.length < SHARE_MIN_SCENARIOS) return out;
+    const df = /* @__PURE__ */ new Map();
+    for (const req of tags) {
+      for (const w of new Set(["topic", "clause", "action"].flatMap((f) => fieldWords(req, f)))) df.set(w, (df.get(w) || 0) + 1);
+    }
+    for (const [w, n] of df) if (n * 3 > tags.length) out.add(w);
+    return out;
+  }
   function buildProfiles(catalog) {
     const cards2 = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
     const tags = (Array.isArray(catalog && catalog.tags) ? catalog.tags : []).filter((t2) => t2 && t2.kind === "request");
@@ -53820,6 +53835,7 @@ What is typed here stays in this browser.`;
         }
       }
     }
+    const shared = sharedWords(tags);
     const profiles = [];
     for (const req of tags) {
       const id = String(req.id || "");
@@ -53830,14 +53846,11 @@ What is typed here stays in this browser.`;
       const topicWords = [];
       const clauseWords = [];
       for (const f of ["topic", "clause", "action"]) {
-        const texts = req[f] && typeof req[f] === "object" ? Object.values(req[f]) : typeof req[f] === "string" ? [req[f]] : [];
-        for (const txt of texts) {
-          if (!txt) continue;
-          for (const w of splitWords(txt)) {
-            tier1.add(w);
-            if (f === "topic") topicWords.push(w);
-            else if (f === "clause") clauseWords.push(w);
-          }
+        for (const w of fieldWords(req, f)) {
+          if (shared.has(w)) continue;
+          tier1.add(w);
+          if (f === "topic") topicWords.push(w);
+          else if (f === "clause") clauseWords.push(w);
         }
       }
       const linked = cards2.filter((m) => m.requests !== true && (m.requests || []).map(String).indexOf(id) > -1);
@@ -53853,7 +53866,7 @@ What is typed here stays in this browser.`;
           if (!title) continue;
           for (const w of splitWords(title)) {
             const reach = titleIntents.get(w) ? titleIntents.get(w).size : 0;
-            if (reach <= 3 && !tier1.has(w)) tier2.add(w);
+            if (reach <= 3 && !tier1.has(w) && !shared.has(w)) tier2.add(w);
           }
         }
         if ((m.requests || []).length <= 2) {
@@ -53861,7 +53874,7 @@ What is typed here stays in this browser.`;
           for (const body of bodies) {
             if (!body) continue;
             for (const w of splitWords(body)) {
-              if (tier1.has(w) || tier2.has(w)) continue;
+              if (tier1.has(w) || tier2.has(w) || shared.has(w)) continue;
               tier3.set(w, Math.max(tier3.get(w) || 0, 1));
             }
           }
