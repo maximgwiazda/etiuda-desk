@@ -213,7 +213,8 @@ function normaliseCatalog(data){
   if(!cardsOut.length) throw Object.assign(new Error("no cards in file"), {reason:{code:"no-replies"}});
   const cat={ format:1, kind:"playbook-catalog",
               categories:{}, intents:null, cards:cardsOut,
-              facts:(data&&typeof data.facts==="string")?data.facts:"" };
+              // Absent stays absent: Quick facts emptied on purpose are not Quick facts never written.
+              facts:(data&&typeof data.facts==="string")?data.facts:undefined };
   /* Carried when declared, like roles and who (remember: this object is a WHITELIST - see
      the note below). An edition number the author stamps on the file; the offer dialog and
      Manage show it, so a maintainer can tell at a glance which edition a desk is running. */
