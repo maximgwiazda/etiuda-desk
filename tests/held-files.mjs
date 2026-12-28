@@ -716,6 +716,79 @@ async function tabsLeg() {
     const yes = S.T.shut();
     release();
     check(shut1(yes), "with nothing typed an update close goes on at once: " + brief({ yes })); }
+  /* The setup asks, then closes the window as Windows does. */
+  const asking = closing + " const sent = [], win = { closes: 0, hides: 0, webContents: { id: 7, send: ch => sent.push(ch) }, isDestroyed: () => false, close() { this.closes++; }, hide() { this.hides++; } };"
+    + " __test.T.setup = () => { theWindow = win; onSecondInstance([\"--update-close\"]); }; __test.T.win = () => ({ closes: win.closes, asked: sent.filter(c => c === \"etiuda:say-session\").length });"
+    + " __test.T.press = (over, quits) => { setQuitOnClose(!!quits); const w = Object.assign({ hides: 0, sent: [], webContents: { id: 9, send: ch => w.sent.push(ch) }, isDestroyed: () => false, hide() { this.hides++; }, close() {} }, over),"
+    + " e = { prevented: false, preventDefault() { this.prevented = true; } }, held = closeHeld(w, e); clearTimeout(w.etiudaCloseWait); return { held, hid: w.hides, asks: w.sent.filter(c => c === \"etiuda:ask-close\").length }; };"
+    + " __test.T.confirm = () => typeof confirmUpdateLoss === \"function\" && confirmUpdateLoss(); __test.T.forgetLoss = () => typeof forgetUpdateLoss === \"function\" && forgetUpdateLoss(); __test.T.tell = () => tellSignin();";
+  const setup = (ud, works = true, main) => { const S = boot(ud, { main, tail: asking }); S.ask("etiuda:desk"); S.T.seated(works); S.T.whose(works ? WHO_A : ""); S.ask("etiuda:session", "get", "eSessionTabs"); S.T.typingBack(); return S; };
+  /* The page's answer to being asked for its session; a shell that asked nothing has no handler for it. */
+  const pageSaid = S => { try { S.ask("etiuda:session-said"); } catch { /* nothing asked */ } };
+  const answered = S => { S.T.setup(); pageSaid(S); return S.T.win(); };
+  const still = r => r.held === true && r.hid === 0 && r.asks === 0;
+  const typingHeld = ud => { const at = path.join(ud, "typing.json"); fs.writeFileSync(at, "held"); hold(at); return at; };
+  { const ud = scratch("tabs");
+    typingHeld(ud);
+    const S = setup(ud, true, MAIN.replace("const UPDATE_HELD_MS = 5000", "const UPDATE_HELD_MS = 300"));
+    says(S, { one: "typed" }, "t1");
+    S.T.setup();
+    const during = S.T.press({});
+    pageSaid(S);
+    const no = S.T.win(), after = S.T.press({}), asks = S.T.press({}, true);
+    const quit = S.T.press({ etiudaQuitAsked: true }), ending = S.T.press({ etiudaSessionEnd: true }, true);
+    await rest(400);
+    const later = S.T.press({});
+    release();
+    check(no.closes === 0 && still(during) && still(after) && still(asks) && quit.asks === 1 && ending.held === false && later.hid === 1,
+      "after a refusal the setup's close of the window neither hides it nor asks, for a while: " + brief({ no, during, after, quit, ending, later })); }
+  { const S = setup(scratch("tabs"));
+    says(S, { one: "typed" });
+    S.T.setup();
+    const before = S.T.win();
+    says(S, { one: "typed", two: "last" });
+    pageSaid(S);
+    const after = S.T.win(), S2 = setup(scratch("tabs"));
+    says(S2, { one: "typed" });
+    S2.T.setup();
+    const silent = await until(() => S2.T.win().closes === 1, 2000);
+    check(before.asked === 1 && before.closes === 0 && after.closes === 1 && silent,
+      "an update close asks the page for its session first, and does not wait long for a silent one: " + brief({ before, after, silent })); }
+  { const brief1 = MAIN.replace("UPDATE_LOSS_MS = 30 * 60 * 1000", "UPDATE_LOSS_MS = 200"), S = setup(scratch("tabs"), true, brief1);
+    says(S, { one: "typed" }, "t1");
+    S.T.unseal();
+    const no = answered(S), question = S.T.press({}, true);
+    S.T.confirm();
+    const quiet = S.T.press({}, true);
+    S.T.forgetLoss();
+    const again = S.T.press({}, true);
+    S.T.confirm();
+    await rest(300);
+    const late = answered(S);
+    S.T.confirm();
+    const yes = answered(S);
+    check(brief1 !== MAIN && no.closes === 0 && question.asks === 1 && quiet.held === false && quiet.asks === 0 && again.asks === 1 && late.closes === 0 && yes.closes === 1,
+      "the word given for one update is read by the setup's request and the window's close, until it is taken back or grows old: " + brief({ no, question, quiet, again, late, yes })); }
+  /* Signed in with no page load, typing that waited is given back to its owner and put by for anyone else. */
+  { const waiting = who => Buffer.from(Buffer.from(JSON.stringify({ v: 1, who, typing: { editors: [], facts: { one: "earlier" } } })).map(b => b ^ 0x5a));
+    const seatedLater = who => { const ud = scratch("tabs"); fs.writeFileSync(path.join(ud, "typing.json"), waiting(who));
+      const S = setup(ud, false); S.T.seated(true); S.T.tell(); says(S, { two: "since" }); S.T.typingWrite(); return { ud, kept: inTyping(ud) }; };
+    const own = seatedLater(WHO_A), other = seatedLater(WHO_B), by = (unsealed(path.join(other.ud, "typing.unread.json")) || {}).who;
+    check(own.kept === "one,two" && other.kept === "two" && by === WHO_B, "a desk started signed out keeps what is typed once someone signs in, the waiting typing theirs or put by: " + brief({ own: own.kept, other: other.kept, by: by === WHO_B })); }
+  /* What was sealed at the last close and is still being given back. */
+  { const sealedTyping = ud => { const f = path.join(ud, "tabs.json"); fs.writeFileSync(f, Buffer.from(Buffer.from(JSON.stringify({ v: 1, windows: [{ id: 1, tabs: [{ id: "t1", pax: "x" }], activeTabId: "t1", typing: { editors: [], facts: { one: "typed" } } }] })).map(b => b ^ 0x5a))); return f; };
+    const factsIn = f => Object.keys((((unsealed(f) || {}).windows || [{}]).map(w => w.typing).find(Boolean) || {}).facts || {}).join();
+    const ud = scratch("tabs"), at = sealedTyping(ud);
+    hold(at);
+    const S = desk(ud);
+    release();
+    const yes = S.T.shut(), late = factsIn(at);
+    const ud2 = scratch("tabs"), at2 = sealedTyping(ud2), was = bytesOf(at2);
+    typingHeld(ud2);
+    const no = desk(ud2).T.shut(), whole = bytesOf(at2) === was;
+    release();
+    check(shut1(yes) && late === "one", "typing read late from the tabs' file is not sealed out of it: " + brief({ yes, late }));
+    check(open1(no) && no.cause === "typing" && whole, "typing the tabs' file alone holds is not written over before typing.json has it: " + brief({ no, whole })); }
   /* The person's word that what cannot be sealed may be lost. */
   { const S = desk(scratch("tabs"));
     says(S, { one: "typed" }, "t1");
@@ -1012,6 +1085,11 @@ async function plantLegs() {
     ["tabs-owed-seal", "tabs", "tabsOwed = null;", "", "a seal written before the page has spoken"],
     ["close-typing-kept", "tabs", "!typingOnDisk(typed, saved)", "false", "an update close leaves the desk open where the typing is not written"],
     ["close-may-lose", "tabs", "mayLose === true && !sealable", "mayLose === true", "that word does not pass over conversations"],
+    ["update-holds", "tabs", "updateHolds(win)", "false", "after a refusal the setup's close of the window"],
+    ["update-says", "tabs", "!wc ||", "true ||", "an update close asks the page for its session first"],
+    ["update-loss", "tabs", "Date.now() < updateLossUntil", "false", "the word given for one update is read"],
+    ["typing-seated", "tabs", "typingBack([...sessionHeld.keys()].pop(), true)", "void 0", "a desk started signed out keeps what is typed"],
+    ["tabs-late-typed", "tabs", "tabsTyped(late) ? { typing: late.typing } : {}", "typingOf(late)", "typing read late from the tabs' file is not sealed out of it"],
     ["tabs-unmark", "tabs", "if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false;", "", "a quit keeps what is open over conversations read and not removed"],
     ["tabs-note-stays", "tabs", "if (!tabsSpend()) return;", "tabsSpend();", "the note saying whose copy it is goes only once"],
     ["reset-mark-again", "reset", "if (resetNotice && ", "if (false && ", "a Reset whose marker was held at the start waits"],

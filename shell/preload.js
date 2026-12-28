@@ -85,6 +85,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   /* The shell asks before the window closes, and the page answers: "none", "asked", then "close" or "stay". */
   onAskClose: (fn) => ipcRenderer.on("etiuda:ask-close", (_e, how) => fn(how)),
   closeAnswer: (a) => ipcRenderer.send("etiuda:close-answer", String(a || "")),
+  /* Before an update closes the window: the page says its session, then says that it has. */
+  onSaySession: (fn) => ipcRenderer.on("etiuda:say-session", () => { try { fn(); } finally { ipcRenderer.send("etiuda:session-said"); } }),
   onMaximized: (fn) => ipcRenderer.on("etiuda:maximized", (_e, v) => fn(!!v)),
   /* Whether the window was on screen when this load asked, and the word that it is now. */
   shown: !!host.shown,

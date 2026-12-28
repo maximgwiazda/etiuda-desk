@@ -2063,9 +2063,12 @@ function initTabs(){
   wireTypingSave();
 }
 let tabSaveWired=false;
+/* Asked by the shell before an update closes the window. Nothing before the conversations are in the page, or it would say none. */
+function sayTabSession(){ if(tabSaveWired) saveTabSession(); }
 
 export {
   saveTabSession,
+  sayTabSession,
   giveTypingDue,
   dropTyping,
   tabSessionPayload,
