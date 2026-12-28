@@ -2584,6 +2584,7 @@ try {
       get: (t, k) => (
         k === "readyState" ? "complete"
         : k === "visibilityState" ? "visible"
+        : k === "hasFocus" ? () => false
         : (k === "addEventListener" || k === "removeEventListener") ? noop
         : k === "getElementById" ? () => null
         : k === "body" ? { appendChild: noop, removeChild: noop, classList: { contains: () => false, add: noop, remove: noop, toggle: noop } }
@@ -2629,7 +2630,8 @@ try {
     d7Unsigned = madeNotes.length === notesBeforeUnsigned;
     if (!d7Unsigned) d7UnsignedWhy = JSON.stringify({ notesAdded: madeNotes.length - notesBeforeUnsigned });
 
-    // 4. New team catalog in listing toasts once
+    // 4. New team catalog in listing toasts once; the team's first listing, empty here, announces nothing
+    if (typeof CO.onCatalogListing === "function") CO.onCatalogListing([]);
     const notesBeforeListing = madeNotes.length;
     const newListing = [{ name: "catalog-gamma.ec", id: "k-team-gamma", sha: "sha-gamma-1", rev: 1, mtime: Date.now(), leadSigned: true }];
     if (typeof CO.onCatalogListing === "function") {

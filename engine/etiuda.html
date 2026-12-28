@@ -46978,7 +46978,8 @@ What is typed here stays in this browser.`;
   }
   var offerStanding = null;
   var offerShown = null;
-  var listingNotified = /* @__PURE__ */ new Set();
+  var TOLD_KEY = "eCatalogTold";
+  var heardRows = null;
   function eOfferCatalogDialog(c, src) {
     const sig2 = eCatalogSignature(c);
     const active = storedCatalog();
@@ -47407,6 +47408,7 @@ What is typed here stays in this browser.`;
   onJoinPainted(() => {
     paintCatNow();
     paintCatalogList();
+    tellNewCatalogs();
   });
   var pickStanding = false;
   function setPickStanding(on) {
@@ -47807,6 +47809,33 @@ What is typed here stays in this browser.`;
   function listingNoticeFiles(all, held3) {
     return (all || []).filter((f) => !f.desk && !f.builtIn && !f.sample && f.id && !(held3 && held3.id === f.id)).filter((f) => f.leadSigned === true);
   }
+  function tellNewCatalogs() {
+    const l = teamLeads().filter((x) => x && !x.removed)[0];
+    if (!l || !heardRows) return;
+    let told2;
+    try {
+      told2 = JSON.parse(lsGet(TOLD_KEY) || "{}");
+    } catch (e) {
+      told2 = null;
+    }
+    if (!told2 || typeof told2 !== "object" || Array.isArray(told2)) told2 = {};
+    const first = !Array.isArray(told2[l.team]), known = new Set(first ? [] : told2[l.team]);
+    const fresh = listingNoticeFiles(heardRows, storedCatalog()).filter((f) => !known.has(String(f.id)));
+    const size = known.size;
+    listingNoticeFiles(heardRows, null).forEach((f) => known.add(String(f.id)));
+    if (first || known.size !== size) {
+      told2[l.team] = Array.from(known);
+      lsSet(TOLD_KEY, JSON.stringify(told2));
+    }
+    if (first || lsGet("eNotifyCatalogOff") === "1" || teamOrder() || arriving) return;
+    for (const f of fresh) {
+      const lead = l.lead || "";
+      const title = lead ? t("A new catalog from {LEAD}").split("{LEAD}").join(lead) : t("A new catalog from the team leader");
+      const body = t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catalogShownName(f.name));
+      if (document.hasFocus && document.hasFocus()) toast(title + ". " + body);
+      else eNotify({ title, body, target: "library" });
+    }
+  }
   var pendingListing = null;
   function replayPendingListing() {
     const all = pendingListing;
@@ -47832,22 +47861,8 @@ What is typed here stays in this browser.`;
     paintCatalogList();
     libraryTell(all);
     const adoptedIds = checkAdopted(all);
-    if (lsGet("eNotifyCatalogOff") !== "1") {
-      const tLeads = teamLeads().filter((l) => l && !l.removed);
-      if (tLeads.length > 0) {
-        const leadName = tLeads[0] && tLeads[0].lead || "";
-        for (const f of teamOrder() || arriving ? [] : listingNoticeFiles(all, storedCatalog())) {
-          const key = f.id || f.name;
-          if (key && !listingNotified.has(key)) {
-            listingNotified.add(key);
-            const catName = catalogShownName(f.name);
-            const title = leadName ? t("A new catalog from {LEAD}").split("{LEAD}").join(leadName) : t("A new catalog from the team leader");
-            const body = t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catName);
-            eNotify({ title, body, target: "library" });
-          }
-        }
-      }
-    }
+    heardRows = all;
+    tellNewCatalogs();
     dropOffersLeft(all);
     const held3 = storedCatalog();
     if (!held3 && !catalogLoaded()) {

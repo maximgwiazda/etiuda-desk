@@ -26,6 +26,7 @@
  *   op16 the question comes again for a team left and joined again
  *   op17 its Yes loads the file as it stands
  *   op18 an untouched sample is not kept on the list, an edited one is
+ *   op22 a team catalog is announced once, those of the first listing not at all, and with the window in front by a toast
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -87,6 +88,7 @@ const host = init => {
     catalogFiles: () => Promise.resolve(st.files), catalogLeads: () => Promise.resolve(st.keys),
     readCatalogFile: name => { ask("read " + name); return Promise.resolve(st.texts[name] ? { name, text: st.texts[name] } : { name, text: "" }); },
     onCatalogListing: f => { heard.list.push(f); }, onCatalogFile: () => {}, onTeamJoin: f => { heard.join.push(f); },
+    notify: o => ask("notify " + o.title + " | " + o.body),
     teamJoin: (op, a) => {
       if (op === "content") return Promise.resolve({ team: "", private: [], listed: [], teamCatalogPins: [] });
       if (op !== "state" && op !== "leads" && op !== "library") ask(op + " " + a);
@@ -586,6 +588,28 @@ legs.op18 = async () => {
   check(untouched.use === "claims-porto" && untouched.rows === 1 && edited.use === "claims-porto" && edited.rows === 2,
     "op18 an untouched sample leaves the list of a team's folder as before, and an edited one stays", { untouched, edited });
 };
+/* A second catalog of the new team, and the desk as the shell tells it once let in: no file named, since there are two. */
+const CAT_TWO = catalogOf(NEW, "claims-faro", 1);
+legs.op22 = async () => {
+  const three = Object.assign({}, CAT_TWO.row, { name: "claims-faro.ec" }), four = Object.assign({}, CAT_TWO.row, { name: "claims-braga.ec", id: "claims-braga", sha: "sha256:" + "4".repeat(64) });
+  const page = await desk(base({ view: { sealed: null, join: null, joined: null, leads: [row(NEW)] }, files: [CAT_NEW.row], keys: [{ keyId: NEW.keyId, public: NEW.pub }] }));
+  const focus = on => page.evaluate(v => { document.hasFocus = () => v; }, on);
+  const notes = async () => (await asked(page)).filter(x => x.indexOf("notify ") === 0).map(x => x.slice(7));
+  await sleep(600);
+  await again(page); await focus(false); await set(page, {});
+  const first = await notes();
+  await set(page, { files: [CAT_NEW.row, three] });
+  const second = await notes();
+  await again(page); await focus(false); await set(page, {});
+  const restarted = await notes();
+  await focus(true);
+  await set(page, { files: [CAT_NEW.row, three, four] });
+  const front = await notes(), toast = await page.evaluate(() => document.querySelector("#toast").textContent);
+  const line = "A new catalog from Marta Lis | claims-faro.ec is in the Library, ready to open.";
+  check(first.length === 0 && second.join() === line && restarted.join() === line && front.join() === line && /^A new catalog from Marta Lis\. claims-braga(\.ec)? is in the Library, ready to open\.$/.test(toast),
+    "op22 the first listing's catalogs are not announced, a new one once across restarts, and with the window in front by a toast", { first, second, restarted, front, toast });
+  await page.close();
+};
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   for (const k of Object.keys(legs)) if (!process.argv[2] || process.argv.slice(2).indexOf(k) >= 0) {
@@ -595,7 +619,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 30;
+const EXPECTED = 31;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");

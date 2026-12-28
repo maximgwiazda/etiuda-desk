@@ -799,7 +799,9 @@ function offerEditionHtml(name){
    Returns whether anything was actually put on screen, which is how an explicit check
    knows to say the file matched. */
 let offerStanding=null, offerShown=null;
-const listingNotified = new Set();
+/* The team's catalogs already told of, {team: [ids]}, kept with the desk so a start says none twice. */
+const TOLD_KEY="eCatalogTold";
+let heardRows=null;
 /* A BUBBLE HANGING FROM THE TOP BAR'S CATALOG NAME, never a window: the desk stays usable under it,
    and a click anywhere else leaves it standing until it is answered. */
 function eOfferCatalogDialog(c,src){
@@ -1215,7 +1217,7 @@ function askTeamCatalog(){
 }
 onTeamComes(teamCatalogComes);
 onHeldOff(heldOff,heldPrintKnown);
-onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); });
+onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); tellNewCatalogs(); });
 /* The picker standing, as the shell says: a copy from it names a reply by its id alone, so a revision loaded under it would paste words
    it never showed. Its going down looks for the gap at once. */
 let pickStanding=false;
@@ -1615,6 +1617,29 @@ function listingNoticeFiles(all,held){
   return (all||[]).filter(f=>!f.desk && !f.builtIn && !f.sample && f.id && !(held && held.id===f.id))
     .filter(f=>f.leadSigned===true); /* plant:listing-lead-signed */
 }
+/* A team catalog this desk has not told of: a notification, or where the window is in front, which the shell's notification
+   passes over, the same words as a toast. Those of the first listing for a team count as told. */
+function tellNewCatalogs(){
+  const l=teamLeads().filter(x=>x&&!x.removed)[0];
+  if(!l || !heardRows) return;
+  let told;
+  try{ told=JSON.parse(lsGet(TOLD_KEY)||"{}"); }catch(e){ told=null; }
+  if(!told || typeof told!=="object" || Array.isArray(told)) told={};
+  const first=!Array.isArray(told[l.team]), known=new Set(first ? [] : told[l.team]); /* plant:first-listing-told */
+  const fresh=listingNoticeFiles(heardRows,storedCatalog()).filter(f=>!known.has(String(f.id)));
+  const size=known.size;
+  listingNoticeFiles(heardRows,null).forEach(f=>known.add(String(f.id)));
+  if(first || known.size!==size){ told[l.team]=Array.from(known); lsSet(TOLD_KEY,JSON.stringify(told)); } /* plant:told-kept */
+  /* The catalog an order brings loads by itself and has its own bubble. */
+  if(first || lsGet("eNotifyCatalogOff")==="1" || teamOrder() || arriving) return;
+  for(const f of fresh){
+    const lead=l.lead||"";
+    const title=lead?t("A new catalog from {LEAD}").split("{LEAD}").join(lead):t("A new catalog from the team leader");
+    const body=t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catalogShownName(f.name));
+    if(document.hasFocus && document.hasFocus()) toast(title+". "+body); /* plant:told-in-front */
+    else eNotify({ title, body, target: "library" });
+  }
+}
 let pendingListing=null;
 function replayPendingListing(){
   const all=pendingListing; pendingListing=null;
@@ -1633,23 +1658,8 @@ function onCatalogListing(all){
   paintCatalogList();
   libraryTell(all);
   const adoptedIds=checkAdopted(all);
-  if(lsGet("eNotifyCatalogOff")!=="1"){
-    const tLeads=teamLeads().filter(l=>l&&!l.removed);
-    if(tLeads.length>0){
-      const leadName=(tLeads[0]&&tLeads[0].lead)||"";
-      /* The catalog an order brings loads by itself and has its own bubble. */
-      for(const f of teamOrder()||arriving ? [] : listingNoticeFiles(all,storedCatalog())){
-        const key=f.id||f.name;
-        if(key && !listingNotified.has(key)){
-          listingNotified.add(key);
-          const catName=catalogShownName(f.name);
-          const title=leadName?t("A new catalog from {LEAD}").split("{LEAD}").join(leadName):t("A new catalog from the team leader");
-          const body=t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catName);
-          eNotify({ title, body, target: "library" });
-        }
-      }
-    }
-  }
+  heardRows=all;
+  tellNewCatalogs();
   dropOffersLeft(all);
   const held=storedCatalog();
   if(!held && !catalogLoaded()){ offerToLooseAuthor(all,adoptedIds); return; }
