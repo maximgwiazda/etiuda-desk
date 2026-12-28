@@ -16177,7 +16177,7 @@ function updates() {
     program: process.env.APPIMAGE || process.execPath, programArgs: ["--after-update"], installKey: updateCore.installKey(deskAppId()), helper: updateHelper(),
     version: engineVersion, built: engineBuilt, lookOff: updateLookOff, nonPersistent: () => managedPolicy().nonPersistent === true,
     /* Typed work alone counts: a conversation is a scratchpad, and nothing asks on its account. */
-    wouldLose: () => typeof updateWouldLose === "function" && updateWouldLose() === true,
+    wouldLose: updateWouldLose,
     mayLose: yes => { if (yes) confirmUpdateLoss(); else forgetUpdateLoss(); },
     fetch: deskFetch, ask: updateAsk, spawn, words: updateBoxWords, read: f => readOwn(f, "utf8"), write: writeReplacing,
     showFolder: f => shell.showItemInFolder(f),
