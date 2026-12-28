@@ -22923,6 +22923,8 @@ What is typed here stays in this browser.`;
     const theirs = String(base[key] == null ? "" : base[key]), over = String(rec.was[key]);
     if (theirs === String(o[key])) return null;
     if (theirs === over) return null;
+    const rev = revOf(storedCatalog());
+    if (rev != null && rec.r != null && rec.r > rev) return null;
     return { key, was: over, now: theirs, base, r: rec.r };
   }
   function hasChoice(id) {

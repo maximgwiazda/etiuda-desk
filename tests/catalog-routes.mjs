@@ -1235,6 +1235,22 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   if (!PLANTS_ON) console.log("  SKIP 68p lifting plant:behind-keeps-held turns 68 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("card-model.js", "behind-keeps-held", "", M => backScene(M));
     check("68p lifting plant:behind-keeps-held drops the English, so 68 goes red", r !== got68, String(r)); }
+  const offerScene = M => {
+    const [a, b] = seats(r1, r2);
+    at(a, () => reword(CMD, { en: "Mine." }));
+    over(a, b);
+    at(a, null, r3);
+    over(a, b);
+    const offered = () => { const c = M.choiceOf(CMD.findCard("c-a"), "en"); return c ? c.r + " " + c.now : "none"; };
+    let behind, ahead; at(b, () => { behind = offered(); }); at(a, () => { ahead = offered(); });
+    return [behind, ahead].join(" // ");
+  };
+  const got69 = offerScene(CH);
+  check("69 a computer behind the question offers no text as the revision's new one, and the computer it was asked on does",
+    got69 === "none // 3 It costs 21.", got69);
+  if (!PLANTS_ON) console.log("  SKIP 69p lifting plant:ahead-offers-nothing turns 69 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("choices.js", "ahead-offers-nothing", "", M => offerScene(M));
+    check("69p lifting plant:ahead-offers-nothing offers revision 2's text as revision 3's, so 69 goes red", r !== got69, String(r)); }
   delete HK.hooks.storedCatalog;
   /* A reply made here, filed under a scenario and given a next reply after it was sent, before the revision that takes it. */
   const sentThen = async (carry, own, theirs) => {

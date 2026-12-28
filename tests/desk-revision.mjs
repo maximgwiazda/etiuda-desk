@@ -467,7 +467,7 @@ const PLANTS = [
   ["t6", "if (intentIdxFromId(id) < 0) out.splice(at, 0, id);", "void 0;"],
   ["t7", "left = left.filter((k) => seen[k] !== teamTextHash(m[k]));", "void 0;"],
   ["t8", "if (rev != null) next.kept = Math.max(rec.kept == null ? rev : rec.kept, rev);", "void 0;"],
-  ["t9", "if (theirs === over) return null;", "void 0;"]
+  ["t9", "if (theirs === over) return null;\n    const rev = revOf(storedCatalog());\n    if (rev != null && rec.r != null && rec.r > rev) return null;", "void 0;"]
 ];
 async function twoRuns() {
   const seen = new Map();

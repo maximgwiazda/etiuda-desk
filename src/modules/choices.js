@@ -18,7 +18,7 @@ import { cssEsc } from "./css-esc.js";
 import { hooks } from "./hooks.js";
 
 /** The open question for reply `m` in language `L`, or null: only while their words differ from the catalog's, and the catalog's
- *  from the text they were written over. A computer behind the question holds that older text. */
+ *  from the text they were written over. A computer behind the question holds an older text, and offers none. */
 function choiceOf(m,L){
   const key=cardFieldKey("body",L), rec=(pack.unanswered||{})[m && m.id], o=(pack.overrides||{})[m && m.id];
   if(!key || !rec || !rec.was || !(key in rec.was) || !o || o[key]==null) return null;
@@ -27,6 +27,8 @@ function choiceOf(m,L){
   const theirs=String(base[key]==null?"":base[key]), over=String(rec.was[key]);
   if(theirs===String(o[key])) return null;
   if(theirs===over) return null; /* plant:older-offers-nothing */
+  const rev=revOf(storedCatalog());
+  if(rev!=null && rec.r!=null && rec.r>rev) return null; /* plant:ahead-offers-nothing */
   return {key:key, was:over, now:theirs, base:base, r:rec.r};
 }
 function hasChoice(id){
