@@ -8706,7 +8706,7 @@ let quitting = false;
    such a request holds it, that close neither hides the window nor asks; a quit, the tray's or the Menu's, and the session's end go on. */
 const UPDATE_HELD_MS = 5000, UPDATE_SAY_MS = 500, UPDATE_LOSS_MS = 30 * 60 * 1000;
 let updateHeldUntil = 0, updateLossUntil = 0, updateAsking = null;
-const updateHolds = win => Date.now() < updateHeldUntil && !quitting && !PLACED_ASIDE
+const updateHolds = win => Date.now() < updateHeldUntil && !quitting
   && !(win && (win.etiudaSessionEnd || win.etiudaQuitAsked || win.etiudaCloseOk || win.etiudaInstallerClose));
 /* The Restart's word, for one update, that what cannot be sealed may be lost: it takes it back where the update ends with the desk open. */
 function confirmUpdateLoss() { updateLossUntil = Date.now() + UPDATE_LOSS_MS; }
