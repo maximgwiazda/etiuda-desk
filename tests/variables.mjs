@@ -216,7 +216,8 @@ try {
 
   /* ---- 5. a gender read from a first name ---------------------------------------------------- */
   const want = { "Anna": "f", "Kuba": "m", "Kim": "n", "": "n", "Józef": "m", "Mary-Jane": "f", "Jerzy": "m",
-    "Noemi": "f", "Nikola": "f", "Tomasz": "m", "Grzesiek": "m", "ola": "f", "Jean-Pierre": "m", "Zoe": "f" };
+    "Noemi": "f", "Nikola": "f", "Tomasz": "m", "Grzesiek": "m", "ola": "f", "Jean-Pierre": "m", "Zoe": "f",
+    "Mykola": "m", "Mykyta": "m", "Illia": "m" };
   const got = {}; Object.keys(want).forEach(n => { got[n] = V.nameGender(n, "pl"); });
   check(JSON.stringify(got) === JSON.stringify(want), "5 the reading: -a female, a consonant male, the listed exceptions and nonbinary where the name leaves it open: " + JSON.stringify(got));
 

@@ -6973,6 +6973,10 @@ What is typed here stays in this browser.`;
     "Henio:Heniu:Henia Józio:Józiu:Józia Kazio:Kaziu:Kazia Stasio:Stasiu:Stasia Zbysio:Zbysiu:Zbysia Rysio:Rysiu:Rysia",
     "Zdzisio:Zdzisiu:Zdzisia Edzio:Edziu:Edzia Franio:Franiu:Frania Władzio:Władziu:Władzia Tadzio:Tadziu:Tadzia",
     "Grzesio:Grzesiu:Grzesia Jasio:Jasiu:Jasia Lesio:Lesiu:Lesia Gucio:Guciu:Gucia",
+    // -cia after a consonant in a full name, -ek names that keep their e, and -ca names whose c is said as k.
+    "Marcia:Marcio:Marcii Vivek:Viveku:Viveka Abhishek:Abhisheku:Abhisheka Derek:Dereku:Dereka Tarek:Tareku:Tareka Malek:Maleku:Maleka",
+    "Jessica:Jessico:Jessiki Monica:Monico:Moniki Veronica:Veronico:Veroniki Bianca:Bianco:Bianki Erica:Erico:Eriki",
+    "Angelica:Angelico:Angeliki Francesca:Francesco:Franceski Rebecca:Rebecco:Rebekki",
     // Women's names ending in a consonant, and Coco: not declined, whatever the gender the desk holds.
     "Abigail:Abigail:Abigail Ingrid:Ingrid:Ingrid Carmen:Carmen:Carmen Miriam:Miriam:Miriam Ruth:Ruth:Ruth Rut:Rut:Rut",
     "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
@@ -7077,7 +7081,7 @@ What is typed here stays in this browser.`;
   }
   function plVocativeRule(n) {
     if (/ek$/i.test(n) && n.length > 3) return softEkStem(n) + "ku";
-    if (/(sia|zia|cia)$/i.test(n)) return n.slice(0, -1) + "u";
+    if (/(sia|zia|[^aąeęioóuy]cia)$/i.test(n)) return n.slice(0, -1) + "u";
     if (n.length > 2 && /a$/i.test(n)) return n.slice(0, -1) + "o";
     if (n.length > 2 && /[^aąeęioóuy]$/i.test(n)) {
       if (/ś$/i.test(n)) return n.slice(0, -1) + "siu";
@@ -7113,6 +7117,7 @@ What is typed here stays in this browser.`;
   }
   function plGenitiveRule(n) {
     if (/ek$/i.test(n) && n.length > 3) return softEkStem(n) + "ka";
+    if (/iia$/i.test(n)) return n.slice(0, -1);
     const ia = genitiveIa(n);
     if (ia) return ia;
     if (/[aąeęioóuy]ja$/i.test(n)) return n.slice(0, -2) + "i";
@@ -7752,7 +7757,7 @@ What is typed here stays in this browser.`;
     if (min >= h.evening || min < h.morning) return 2;
     return min < h.afternoon ? 0 : 1;
   }
-  var VAR_NAMES_M = "kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce wayne kyle dave jake luke philippe";
+  var VAR_NAMES_M = "kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce wayne kyle dave jake luke philippe mykola mykyta illia";
   var VAR_NAMES_F = "noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie valerie denise diane elaine doris iris gladys tiffany brittany stacy tracy kimberly beverly dorothy shirley audrey hailey lindsay courtney penny jenny abby becky vicky cindy rosemary amelie marjorie jacqueline katherine leni mimi suzi keiko inés ines nel coco";
   var VAR_NAMES_N = "kim alex aleks sasha sasza andrea nicola jean robin sam chris charlie jordan taylor morgan ariel dominique claude camille maxime luca nikita dana eden noa kai yuki michele leslie";
   var VAR_NAME_TABLE = {};

@@ -86,7 +86,7 @@ function varDayPart(min,vars){
    settle reads nonbinary, which the agent corrects with the glyph beside the name. */
 const VAR_NAMES_M="kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia "
   +"mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce "
-  +"wayne kyle dave jake luke philippe";
+  +"wayne kyle dave jake luke philippe mykola mykyta illia";
 const VAR_NAMES_F="noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes "
   +"karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally "
   +"molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole "

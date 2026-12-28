@@ -353,9 +353,13 @@ const eq = (got, want) => got === want ? true
   const CAROL_WANT = "Carolu/Carola ; Carol/Carol ; Carol/Carol ; Carol/Carol";
   check("polish.js", "1209n13 Carol set male declines (Carolu, Carola), and stays as typed with no gender known, set female and open",
     () => eq(carol(P), CAROL_WANT));
+  const SPELT = ["Yuliia", "Nataliia", "Anastasiia", "Patricia", "Alicia", "Lucia", "Marcia", "Vivek", "Abhishek", "Derek", "Tarek", "Malek", "Jessica", "Monica", "Veronica", "Bianca", "Erica", "Angelica", "Francesca", "Rebecca"];
+  const SPELT_WANT = "Yuliio/Yulii|Nataliio/Natalii|Anastasiio/Anastasii|Patricio/Patricii|Alicio/Alicii|Lucio/Lucii|Marcio/Marcii|Viveku/Viveka|Abhisheku/Abhisheka|Dereku/Dereka|Tareku/Tareka|Maleku/Maleka|Jessico/Jessiki|Monico/Moniki|Veronico/Veroniki|Bianco/Bianki|Erico/Eriki|Angelico/Angeliki|Francesco/Franceski|Rebecco/Rebekki";
+  check("polish.js", "1209n14 a passport's -iia, a -cia after a vowel, the listed -ek and -ca names each take the form Polish writes",
+    () => eq(both(P, SPELT), SPELT_WANT));
   const hyphened = M => [both(M, ["Anna-Maria", "Jan-Paweł", "Jan-Pawel", "Mary-Jane"]), both(M, ["Anna-Ingrid", "Ewa-Ruth"], "f"),
     ["Jan-Pawel", "Malgorzata-Anna"].map(n => M.plFirstName(n)).join("|")].join(" ; ");
-  const PLANTS_PL = [["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
+  const PLANTS_PL = [["pl-iia", "", "1209n14", M => both(M, SPELT), null], ["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
     ["pl-women-m", "  return PL_NAMES[n.toLowerCase()] || PL_WOMEN[n.toLowerCase()];", "1209n13", carol, CAROL_WANT],
     ["pl-women", "\"\",", "1209n12", womenRead, WOMEN_WANT + " ; " + WOMEN.join("|")],
     ["pl-hyphen-voc", "", "1209n11", hyphened, HYPHENED_WANT], ["pl-hyphen-gen", "", "1209n11", hyphened, HYPHENED_WANT],

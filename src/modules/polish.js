@@ -56,6 +56,10 @@ const PL_NAME_FORMS = [
 "Henio:Heniu:Henia Józio:Józiu:Józia Kazio:Kaziu:Kazia Stasio:Stasiu:Stasia Zbysio:Zbysiu:Zbysia Rysio:Rysiu:Rysia",
 "Zdzisio:Zdzisiu:Zdzisia Edzio:Edziu:Edzia Franio:Franiu:Frania Władzio:Władziu:Władzia Tadzio:Tadziu:Tadzia",
 "Grzesio:Grzesiu:Grzesia Jasio:Jasiu:Jasia Lesio:Lesiu:Lesia Gucio:Guciu:Gucia",
+// -cia after a consonant in a full name, -ek names that keep their e, and -ca names whose c is said as k.
+"Marcia:Marcio:Marcii Vivek:Viveku:Viveka Abhishek:Abhisheku:Abhisheka Derek:Dereku:Dereka Tarek:Tareku:Tareka Malek:Maleku:Maleka",
+"Jessica:Jessico:Jessiki Monica:Monico:Moniki Veronica:Veronico:Veroniki Bianca:Bianco:Bianki Erica:Erico:Eriki",
+"Angelica:Angelico:Angeliki Francesca:Francesco:Franceski Rebecca:Rebecco:Rebekki",
 // Women's names ending in a consonant, and Coco: not declined, whatever the gender the desk holds.
 "Abigail:Abigail:Abigail Ingrid:Ingrid:Ingrid Carmen:Carmen:Carmen Miriam:Miriam:Miriam Ruth:Ruth:Ruth Rut:Rut:Rut",
 "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
@@ -182,12 +186,12 @@ function plVocativeRule(n){
      not "Grzesiku". */
   if(/ek$/i.test(n) && n.length>3) return softEkStem(n)+"ku";
 
-  /* -sia/-zia/-cia are diminutive endings and take -u; -cja/-zja are FULL names and want
+  /* -sia, -zia and a -cia after a consonant are diminutive endings and take -u; -cja/-zja are FULL names and want
      -o (Patrycjo, Alicjo) - the i and the j are doing real work. -nia is deliberately
      absent: genuinely ambiguous (Ania -> Aniu, Melania -> Melanio) - those sit in the
      table, and the -o default is the safer error: too formal reads neutral, too familiar
      reads presumptuous. */
-  if(/(sia|zia|cia)$/i.test(n)) return n.slice(0,-1)+"u";
+  if(/(sia|zia|[^aąeęioóuy]cia)$/i.test(n)) return n.slice(0,-1)+"u";
 
   // Any name ending in -a, not only a female one: Kuba is masculine and Kubo is right.
   if(n.length>2 && /a$/i.test(n)) return n.slice(0,-1)+"o";
@@ -238,6 +242,7 @@ function plGenitive(name,gender){
 }
 function plGenitiveRule(n){
   if(/ek$/i.test(n) && n.length>3) return softEkStem(n)+"ka";
+  if(/iia$/i.test(n)) return n.slice(0,-1); /* plant:pl-iia */
 
   const ia=genitiveIa(n);
   if(ia) return ia;
