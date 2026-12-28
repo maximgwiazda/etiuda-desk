@@ -6960,6 +6960,16 @@ const CARD_B = {
         "Rename tab|-|New tab|-|Close this tab|Close the other tabs" + (back0 ? "|Reopen the last closed tab" : "")
         + "|dp-b:Bartek/Bartek/none|dp-a:Anna,dp-b:Bartek,dp-c:Celina|Bartek|dp-a:Anna,dp-c:Celina/Anna|dp-b,dp-c/Celina Nowak"));
 
+    const SCK = await import(MOD("shortcuts.js")), SLK = await import(MOD("shortcuts-list.js"));
+    const closeKeyTold = M => {
+      const row = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab");
+      const def = SCK.SC_DEFS.find(d => d.id === "tabClose"), grp = SLK.SC_GROUPS.find(g => g.ids.indexOf("tabClose") >= 0);
+      return eq([row && row.key, def && SCK.formatActionChord("tabClose"), def && def.fixed, grp && grp.head].join("|"), "Ctrl+W|Ctrl+W|1|Tabs and the customer");
+    };
+    check("context-menu.js", "1022u7 Ctrl+W is told: a fixed row among the tabs in Keyboard shortcuts, and beside Close this tab in the tab's menu", () => closeKeyTold(CX));
+    if (PLANTS_ON) await check("context-menu.js", "1022u7p the tab's menu without the key beside it is seen",
+      () => withPlanted("context-menu.js", "tab-close-key", '  rows.push({ label:t("Close this tab"), act:()=>closeTabById(id) });', M => closeKeyTold(M) !== true));
+
     const pageListen = {};
     globalThis.addEventListener = (k, fn) => { (pageListen[k] = pageListen[k] || []).push(fn); };
     globalThis.document.activeElement = body;

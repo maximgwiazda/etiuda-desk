@@ -263,7 +263,7 @@ function tabRows(tab){
   rows.push("-");
   rows.push({ label:t("New tab"), act:()=>addTab() });
   rows.push("-");
-  rows.push({ label:t("Close this tab"), act:()=>closeTabById(id) });
+  rows.push({ label:t("Close this tab"), act:()=>closeTabById(id), key:"Ctrl+W" }); /* plant:tab-close-key */
   if(tabs.length>1) rows.push({ label:t("Close the other tabs"), act:()=>closeOtherTabs(id) });
   if(closedTabCount()) rows.push({ label:t("Reopen the last closed tab"), act:()=>reopenClosedTab() });
   return rows;

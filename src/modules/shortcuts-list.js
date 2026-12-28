@@ -12,7 +12,7 @@ function shortcutsShown(q){ return SC_DEFS.filter(d=>scMatch(d,q)).length; }
 /* The task groups the list stands in, each shortcut once and the fixed ones in their task; tests/settings-grouped.mjs holds it. */
 const SC_GROUPS=[
   {head:"Every day", ids:["copy","copyOther","navUp","navDown","nextCopy1","nextCopy2","nextCopy3","nextCopy4","langToggle","selectSearch","escape","undo"]},
-  {head:"Tabs and the customer", ids:["tabNext","tabPrev","tabNew","focusPax","focusRole"]},
+  {head:"Tabs and the customer", ids:["tabNext","tabPrev","tabNew","tabClose","focusPax","focusRole"]},
   {head:"Finding a reply", ids:["navPillLeft","navPillRight","navPillFirst","navPillLast","allCats","clearIntent","markTop","markBottom","lanes","expandPills","toggleRail","togglePills"]},
   {head:"Editing the catalog", ids:["newCard","rename","edPrevEntry","edNextEntry","edPrevLang","edNextLang","edSwitch"]},
   {head:"Panels and size", ids:["quickFacts","openMenu","maintenance","zoomIn","zoomOut","zoomReset"]}

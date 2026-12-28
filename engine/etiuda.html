@@ -15610,6 +15610,14 @@ What is typed here stays in this browser.`;
       def: { code: "KeyT", key: "t", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       inField: 1
     },
+    /* Fixed: keydown.js matches Ctrl+W itself, after the loop, so it is listed and no other command takes it. */
+    {
+      id: "tabClose",
+      label: "Close tab",
+      def: { code: "KeyW", key: "w", ctrl: 1, alt: 0, shift: 0, meta: 0 },
+      inField: 1,
+      fixed: 1
+    },
     {
       id: "quickFacts",
       label: "Quick facts",
@@ -28043,7 +28051,7 @@ What is typed here stays in this browser.`;
   }
   var SC_GROUPS = [
     { head: "Every day", ids: ["copy", "copyOther", "navUp", "navDown", "nextCopy1", "nextCopy2", "nextCopy3", "nextCopy4", "langToggle", "selectSearch", "escape", "undo"] },
-    { head: "Tabs and the customer", ids: ["tabNext", "tabPrev", "tabNew", "focusPax", "focusRole"] },
+    { head: "Tabs and the customer", ids: ["tabNext", "tabPrev", "tabNew", "tabClose", "focusPax", "focusRole"] },
     { head: "Finding a reply", ids: ["navPillLeft", "navPillRight", "navPillFirst", "navPillLast", "allCats", "clearIntent", "markTop", "markBottom", "lanes", "expandPills", "toggleRail", "togglePills"] },
     { head: "Editing the catalog", ids: ["newCard", "rename", "edPrevEntry", "edNextEntry", "edPrevLang", "edNextLang", "edSwitch"] },
     { head: "Panels and size", ids: ["quickFacts", "openMenu", "maintenance", "zoomIn", "zoomOut", "zoomReset"] }
@@ -52470,7 +52478,7 @@ What is typed here stays in this browser.`;
     rows.push("-");
     rows.push({ label: t("New tab"), act: () => addTab() });
     rows.push("-");
-    rows.push({ label: t("Close this tab"), act: () => closeTabById(id) });
+    rows.push({ label: t("Close this tab"), act: () => closeTabById(id), key: "Ctrl+W" });
     if (tabs.length > 1) rows.push({ label: t("Close the other tabs"), act: () => closeOtherTabs(id) });
     if (closedTabCount()) rows.push({ label: t("Reopen the last closed tab"), act: () => reopenClosedTab() });
     return rows;
