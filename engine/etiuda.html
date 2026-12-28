@@ -16861,8 +16861,9 @@ What is typed here stays in this browser.`;
     } finally {
       snapshotActiveTab(true);
       tb.scrollY = scroll;
-      if (String(tb.pax || "").trim()) tb.paxNamed = true;
-      else if (was) endPaxConversation(tb);
+      const now2 = String(tb.pax || "").trim();
+      if (now2) tb.paxNamed = true;
+      if (now2 !== was) endPaxConversation(tb);
       if (lang === own) putLang(before);
       pax.value = "";
       if (intentEl) {

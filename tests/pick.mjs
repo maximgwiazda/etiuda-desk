@@ -3318,8 +3318,8 @@ try {
     const saved = JSON.parse(ST.ssGet(TB.TAB_KEY)).tabs[0];
     const kept = [named.name, box.value, held.pax, held.lang, saved.pax, saved.lang];
     SCR.closeScreenTab("settings");
-    check(JSON.stringify(kept) === JSON.stringify(["Piotr Nowak", "", "Piotr Nowak", "pl", "Piotr Nowak", "pl"]) && box.value === "Piotr Nowak" && AS.lang === "pl",
-      "cv2 a name and a language set in the picker then are the conversation's, saved at once and there when the screen closes: " + JSON.stringify([kept, box.value, AS.lang]));
+    check(JSON.stringify(kept) === JSON.stringify(["Piotr Nowak", "", "Piotr Nowak", "pl", "Piotr Nowak", "pl"]) && box.value === "Piotr Nowak" && AS.lang === "pl" && held.log.length === 0,
+      "cv2 a name and a language set in the picker then are the conversation's, saved at once and there when the screen closes, another person's name ending what was sent: " + JSON.stringify([kept, box.value, AS.lang]));
     pickAnswer("lang");
     TB.addTab();
     box.value = "Jan Kowalski"; TB.scheduleTabSave();

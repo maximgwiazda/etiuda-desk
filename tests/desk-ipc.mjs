@@ -1192,7 +1192,7 @@ try {
   {
     const TB = await import(PLAIN("tabs.js"));
     TB.initTabs();
-    DM.pax.value = "Eleanor";
+    DM.pax.value = "Anna Nowak";
     TB.scheduleTabSave();
     TB.tabPathStep("c-c", { l: "en", b: 0 });
 
@@ -1213,7 +1213,7 @@ try {
 
     const tabsAfterDebounce = JSON.parse(ST.ssGet("eSessionTabs") || "null");
     const debouncedOk = !!(tabsAfterDebounce && Array.isArray(tabsAfterDebounce.tabs)
-      && tabsAfterDebounce.tabs[0].pax === "Eleanor"
+      && tabsAfterDebounce.tabs[0].pax === "Anna Nowak"
       && tabsAfterDebounce.tabs[0].path.join() === "c-a,c-b,c-c"
       && tabsAfterDebounce.tabs[0].log.some(e => e.id === "c-c"));
 

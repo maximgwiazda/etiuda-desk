@@ -283,7 +283,9 @@ function withConversation(go){
   finally{
     snapshotActiveTab(true);
     tb.scrollY=scroll;
-    if(String(tb.pax||"").trim()) tb.paxNamed=true; else if(was) endPaxConversation(tb);
+    const now=String(tb.pax||"").trim();
+    if(now) tb.paxNamed=true;
+    if(now!==was) endPaxConversation(tb); /* plant:name-given-under-screen */
     // A language chosen inside stays on: it is the conversation's now.
     if(lang===own) putLang(before);
     pax.value="";
