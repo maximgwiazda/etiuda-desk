@@ -125,6 +125,7 @@ static class UpdateHelper {
     Say("ended " + code);
     Dictionary<string, object> words = plan.ContainsKey("words") ? plan["words"] as Dictionary<string, object> : null;
     string box = Reopen(program, List(plan, "programArgs"), record);
+    if (box == "silent" && code != 0) box = "back"; // plant:helper-back
     if (box != "") Box(words, box, setup, size, Text(plan, "sha256"));
     return 0;
   }
@@ -218,8 +219,8 @@ static class UpdateHelper {
     } catch (Exception) { return false; }
   }
 
-  // A box of Windows' own look, only where the program itself cannot say it. `words`: a title, a text and the buttons for "missing" and
-  // "silent". Without words nothing is drawn, and the line alone is said.
+  // A box of Windows' own look, only where the program itself cannot say it. `words`: a title, a text and the buttons for "missing",
+  // "silent" and, where the setup changed nothing and the version they had did not open, "back". Without words nothing is drawn, and the line alone is said.
   static void Box(Dictionary<string, object> words, string which, string setup, long size, string sum) {
     Say("box " + which);
     Dictionary<string, object> w = words != null && words.ContainsKey(which) ? words[which] as Dictionary<string, object> : null;

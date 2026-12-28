@@ -16168,11 +16168,13 @@ function updateFolder() {
   return local ? path.join(local, path.basename(ud), "updates") : path.join(ud, "updates");
 }
 function updateKind() { return process.platform === "win32" ? "win" : process.platform === "linux" ? (process.env.APPIMAGE ? "appimage" : "deb") : ""; }
-/* What the helper says in a box of its own where the desk cannot: its file is not there after the setup, or it did not start. */
+/* What the helper says in a box of its own where the desk cannot: its file is not there after the setup, or the version
+   just installed, or the one it had where nothing was installed, did not start. */
 function updateBoxWords(version) {
-  const w = shellWords(), close = w.trayBubbleOk;
+  const w = shellWords(), close = w.trayBubbleOk, put = s => s.split("{VERSION}").join(version).split("{OLD}").join(engineVersion());
   return { missing: { caption: "Etiuda Desk", title: w.updateMissing, text: w.updateMissingText, run: w.updateRunInstaller, close },
-    silent: { caption: "Etiuda Desk", title: w.updateSilent.split("{VERSION}").join(version), text: w.updateSilentText, close } };
+    silent: { caption: "Etiuda Desk", title: put(w.updateSilent), text: w.updateSilentText, close },
+    back: { caption: "Etiuda Desk", title: put(w.updateBack), text: put(w.updateBackText), close } };
 }
 let updatesMade = null;
 function updates() {
@@ -16453,6 +16455,8 @@ const SHELL_WORDS = {
         updateRunInstaller: "Run installer",
         updateSilent: "Etiuda Desk {VERSION} did not start",
         updateSilentText: "Installing it did not change its data. An earlier version can be installed by running that version's installer.",
+        updateBack: "Etiuda Desk {OLD} did not start",
+        updateBackText: "Version {VERSION} was not installed.",
         jumpRecent: "Recent catalogs",
         jumpReplies: "Quick replies",
         jumpNewTab: "New tab",
@@ -16480,8 +16484,10 @@ const SHELL_WORDS = {
         updateMissing: "Po aktualizacji nie udało się otworzyć Etiudy Desk",
         updateMissingText: "Dane pozostały nienaruszone. Ponowne uruchomienie instalatora przywróci działanie programu, gdy żaden inny program nie będzie używał jego plików.",
         updateRunInstaller: "Uruchom instalator",
-        updateSilent: "Etiuda Desk {VERSION} nie uruchamia się",
+        updateSilent: "Etiuda Desk {VERSION} nie uruchomiła się",
         updateSilentText: "Instalacja nie zmieniła danych programu. Można zainstalować wcześniejszą wersję, uruchamiając jej instalator.",
+        updateBack: "Etiuda Desk {OLD} nie uruchomiła się",
+        updateBackText: "Wersja {VERSION} nie została zainstalowana.",
         jumpRecent: "Ostatnie katalogi",
         jumpReplies: "Szybkie odpowiedzi",
         jumpNewTab: "Nowa rozmowa",

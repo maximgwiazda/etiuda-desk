@@ -16,7 +16,7 @@ if (process.platform !== "win32") { console.log("update-helper: Windows only, no
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), SRC = fs.readFileSync(path.join(ROOT, "shell", "updates", "update-helper.cs"), "utf8");
 const CSC = path.join(process.env.WINDIR || "C:/Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
 if (!fs.existsSync(CSC)) { console.log("update-helper: no C# compiler here, so no verdict"); process.exit(78); }
-const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off", EXPECTED = 19 + (PLANTS_OFF ? 0 : 7);
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off", EXPECTED = 20 + (PLANTS_OFF ? 0 : 8);
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-update-helper-"));
 let asserted = 0, failed = 0;
 function check(ok, line) { asserted++; if (!ok) failed++; console.log((ok ? "  ok   " : "  FAIL ") + line); }
@@ -115,6 +115,8 @@ try {
   const h3 = lab({ helper: LATE, plan: { words: WORDS } }); fs.unlinkSync(h3.program); h3.start(); await until(() => /ended 0/.test(h3.out)); fs.truncateSync(h3.setup, 10); fs.writeFileSync(h3.record + ".go", ""); await until(() => fs.existsSync(h3.record + ".box"));
   const h3box = fs.readFileSync(h3.record + ".box", "utf8"); fs.writeFileSync(h3.record + ".press", ""); await h3.ended();
   check(h3box === "close", "uh19 where the file no longer holds, the box offers Close alone: " + h3box);
+  const back = async helper => { const g = lab({ helper, code: 1618, does: "die" }).start(); await g.ended(); return g.lines().split(",").pop(); };
+  const bk = await back(); check(bk === "box back", "uh20 after a setup that changed nothing it is the version they had that did not start, and its own box says so: " + bk);
   const open = lab({ code: 31, does: "open " }), rec = open.record; fs.writeFileSync(path.join(open.inst, "do.txt"), "open " + rec); open.alone(); await until(() => open.runs().length === 1); const oc = await open.start().ended();
   check(oc === 0 && open.lines() === "checked,started,ended 31" && open.runs().length === 1, "uh7 a program that stayed open is not opened a second time, and once it says so the helper ends: " + open.runs().length);
   const old = lab({ does: "die 700" }); old.alone(); await until(() => old.runs().length === 1); fs.writeFileSync(path.join(old.inst, "do.txt"), "open " + old.record); const olc = await old.start().ended();
@@ -166,6 +168,7 @@ try {
     const p1 = await heldBy(lifted("helper-holds", "try { refused = 0; return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }"));
     check(p1.got.some(y => y === "done"), "uh-plant helper-holds turned leaves the setup open to others while it runs: " + p1.got.join(" "));
     const p2 = await changed(lifted("helper-checks", "")); check(p2.ran, "uh-plant helper-checks lifted runs a changed file");
+    const p8 = await back(lifted("helper-back", "")); check(p8 === "box silent", "uh-plant helper-back lifted names the new version in the box: " + p8);
     const p6 = await byHand(PRESSED(s => s.replace("if (s == null || !Right(s, size, sum)) return; //", "//")), "at the press"); check(p6.args === "", "uh-plant helper-hand-checks lifted runs a file changed since");
     const p7 = await byHand(PRESSED(s => s.replace("if (p != null) p.WaitForExit(); //", "{ } //"))); check(p7.held === "done", "uh-plant helper-hand-holds lifted lets the file be changed while it runs");
     const p5 = await turned(PAUSED(s => s.replace("string itself = Final(held);", "string itself = setup;"))); check(p5.other && !p5.ran, "uh-plant helper-final turned starts another program by the same path");
