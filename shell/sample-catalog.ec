@@ -2126,8 +2126,8 @@
     "pl": "Zamówienie, brak w paczce"
    },
    "body": {
-    "en": "I'm sorry, {NAME_VOCATIVE}. Could you look through the paper in the box once more? We wrap every piece generously, and a small cup can hide in a sheet of it. If it isn't there, tell me, and the missing piece leaves the studio tomorrow with nothing to pay.",
-    "pl": "Przepraszam za kłopot, {NAME_VOCATIVE}. Czy można jeszcze raz przejrzeć papier w kartonie? Każdą rzecz owijamy hojnie i mała filiżanka potrafi się w nim schować. Gdyby brakującej rzeczy tam nie było, wystarczy dać znać, a wyjedzie z pracowni jutro, bez żadnych opłat."
+    "en": "I'm sorry, {NAME_VOCATIVE}. Could you look through the paper in the box once more? We wrap every piece generously, and a small cup can hide in a sheet of it. If it isn't there, tell me, and the missing piece leaves the studio within two working days, with nothing to pay.",
+    "pl": "Przepraszam za kłopot, {NAME_VOCATIVE}. Czy można jeszcze raz przejrzeć papier w kartonie? Każdą rzecz owijamy hojnie i mała filiżanka potrafi się w nim schować. Gdyby brakującej rzeczy tam nie było, wystarczy dać znać, a wyjedzie z pracowni w ciągu dwóch dni roboczych, bez żadnych opłat."
    },
    "k": "brak missing brakuje papier paper karton box niekompletne incomplete",
    "bodyShape": "plain",
@@ -2144,8 +2144,8 @@
     "pl": "Zamówienie, pomyłka w paczce"
    },
    "body": {
-    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry: that was our mistake at the packing table. The right piece leaves the studio tomorrow, and the courier will collect the stray one from your door on a working day you choose, bringing the label along. There's nothing to pay either way. Which day suits you best?\n\nKind regards,\n{AGENT}",
-    "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to nasza pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni jutro, a zabłąkaną kurier odbierze spod drzwi w wybrany dzień roboczy i przywiezie etykietę ze sobą. Za nic nie trzeba płacić. Który dzień będzie najwygodniejszy?\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry: that was our mistake at the packing table. The right piece leaves the studio within two working days, and the courier will collect the stray one from your door on a working day you choose, bringing the label along. There's nothing to pay either way. Which day suits you best?\n\nKind regards,\n{AGENT}",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to nasza pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych, a zabłąkaną kurier odbierze spod drzwi w wybrany dzień roboczy i przywiezie etykietę ze sobą. Za nic nie trzeba płacić. Który dzień będzie najwygodniejszy?\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "pomyłka mistake zły wrong inny different wymiana swap kurier courier",
    "bodyShape": "plain",

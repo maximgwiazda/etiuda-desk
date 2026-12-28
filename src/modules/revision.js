@@ -48,6 +48,10 @@ function titleOf(news){
   if(!all) return put(t("Rev {R} loaded"),{R:R});
   if(n) return say(n,"Rev {R} loaded: {N} reply you use has changed","Rev {R} loaded: {N} replies you use have changed");
   if(lost) return say(lost,"Rev {R} loaded: {N} reply you use is withdrawn","Rev {R} loaded: {N} replies you use are withdrawn");
+  const is=(...of)=>news.items.every(x=>of.indexOf(x.kind)>-1) && of.every(k=>news.items.some(x=>x.kind===k));
+  if(is("new")) return say(all,"Rev {R} loaded: {N} new reply","Rev {R} loaded: {N} new replies"); /* plant:rev-title-kinds */
+  if(is("gone")) return say(all,"Rev {R} loaded: {N} reply is withdrawn","Rev {R} loaded: {N} replies are withdrawn");
+  if(is("new","changed")) return say(all,"Rev {R} loaded: {N} reply changed or added","Rev {R} loaded: {N} replies changed or added");
   return say(all,"Rev {R} loaded: {N} reply has changed","Rev {R} loaded: {N} replies have changed");
 }
 function fromOf(news){
@@ -327,13 +331,14 @@ function editionBarHtml(){
   // Each count bold within its words.
   const bold=s=>esc(s).replace(/\d+/,"<b>$&</b>");
   const part=(of,words)=>'<button type="button" class="e-rv-part" data-rv-only="'+of+'" aria-pressed="'+(only===of)+'">'+bold(words)+"</button>";
-  const parts=[part("", !fresh ? counted(all,"{N} reply changed","{N} replies changed") : fresh===all ? counted(all,"{N} reply added","{N} replies added") : counted(all,"{N} reply changed or added","{N} replies changed or added"))];
+  const head=!fresh ? counted(all,"{N} reply changed","{N} replies changed") : fresh===all ? counted(all,"{N} reply added","{N} replies added") : counted(all,"{N} reply changed or added","{N} replies changed or added");
+  const parts=[part("",head)];
   if(used && used<all) parts.push(part("used",counted(used,"{N} you use","{N} you use")));
   if(own && all>1) parts.push(part("own",counted(own,"{N} you have reworded","{N} you have reworded")));
   if(fresh && fresh<all) parts.push(part("new",counted(fresh,"{N} new","{N} new")));
   if(gone.length) parts.push('<button type="button" class="e-rv-part" data-rv-gone aria-expanded="'+goneOpen+'">'+bold(counted(gone.length,"{N} withdrawn","{N} withdrawn"))
     +'<svg class="e-rv-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>');
-  if(parts.length===1) parts[0]="<span>"+bold(counted(all,"{N} reply changed","{N} replies changed"))+"</span>";
+  if(parts.length===1) parts[0]="<span>"+bold(head)+"</span>";
   const goneLine=x=>"<li><b>"+esc(goneTitle(x))+"</b> <span>"+esc(clean(rowText(x.card)))+"</span>"
     +(x.mine ? "<small>"+esc(t(x.removed ? "Your own wording of it is now a reply of your own." : "It comes back with your star and your edits."))+"</small>" : "")+"</li>";
   return '<div class="e-rv-bar" id="eRevBar"><div class="e-rv-say"><span class="e-rv-rev">'+esc(put(t("Rev {R}, {DATE}"),{R:revOf(news.r,news.e), DATE:editionDay(news.e)}))+"</span>"+parts.join("")+"</div>"
@@ -381,6 +386,7 @@ function wireRevision(with_){
 }
 
 export {
+  titleOf,
   wireRevision,
   revisionDue,
   paintRevisionName,

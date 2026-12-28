@@ -1123,8 +1123,8 @@ function tourActTests() {
   own.t = s => s;
   eq("every title and body of the tour reads Polish, on the desk and in a browser, with and without the wheel",
     [...new Set(untranslated)], []);
-  /* WHERE THE TOUR SAYS A PERSON'S THINGS STAY is where they stay on that host, in both languages: the desk keeps
-     them on this computer and a browser in itself, so no step names the other host's place. */
+  /* WHERE THE TOUR SAYS A PERSON'S THINGS STAY is where they stay on that host, in both languages: the desk's copies
+     travel with sync, so it names no place for Quick facts, a browser names itself, and no step names the other's. */
   const misplaced = [], factsSays = [];
   [[true, "X", true], [true, "X", false], [false, "", true]].forEach(([host, dir, wheel]) => {
     Object.assign(own, { eHost: () => host, eCatalogFolderShort: () => dir, wheelShown: () => wheel, esc: s => s });
@@ -1139,8 +1139,8 @@ function tourActTests() {
     });
   });
   own.t = s => s;
-  eq("the tour names where a person's things stay as the host keeps them: the Quick facts step on each host and language, and no step the other host's place",
-    [misplaced, factsSays], [[], [true, true, true, true, true, true]]);
+  eq("the tour names a place for a person's things only where they stay there: the Quick facts step in a browser alone, on each language, and no step the other host's place",
+    [misplaced, factsSays], [[], [false, false, false, false, true, true]]);
   /* THE LOAD STEP NAMES NO SAMPLE BUTTON, because the empty desk draws none: asked on a desk, where the step once
      named one, in both languages. */
   Object.assign(own, { eHost: () => true, eCatalogFolderShort: () => "X", esc: s => s });
@@ -1269,10 +1269,8 @@ function quickFactsDefaultTests() {
     "",
     "A catalog can bring its own,",
     "and loading it replaces what is here.",
-    "",
-    "What is typed here stays on this computer.",
   ].join("\n");
-  const EN_WEB = EN_APP.replace("stays on this computer.", "stays in this browser.");
+  const EN_WEB = EN_APP + "\n\nWhat is typed here stays in this browser.";
   const PL_APP = [
     "Szybkie fakty można uzupełnić samodzielnie.",
     "",
@@ -1281,10 +1279,8 @@ function quickFactsDefaultTests() {
     "",
     "Katalog może zawierać własne,",
     "a jego wczytanie zastępuje to, co jest tutaj.",
-    "",
-    "To, co się tu wpisze, zostaje na tym komputerze.",
   ].join("\n");
-  const PL_WEB = PL_APP.replace("zostaje na tym komputerze.", "zostaje w tej przeglądarce.");
+  const PL_WEB = PL_APP + "\n\nTo, co się tu wpisze, zostaje w tej przeglądarce.";
 
   const run = (src, host, lang, packFacts) => {
     const decls = [

@@ -1890,6 +1890,42 @@ check("L36 the ROLE preview names each other token as the desk does, in English 
     || JSON.stringify(got);
 });
 
+/* A reply dragged into another category is offered an Undo that puts it back, category and place alike. */
+await checkAsync("L39 a reply dragged into another category is offered Undo, which puts it back in its category and its old place", async () => {
+  if (wired) return wired;
+  /* The Library in front first: a Maintenance page a leg before left standing would be refreshed into a page that cannot take it. */
+  if (STAB.screenOn !== "library") MG.openManage();
+  const why = await putInvented();
+  if (why) return why;
+  const on = {}, hadAdd = globalThis.addEventListener, hadAt = doc.elementFromPoint;
+  globalThis.addEventListener = (k, fn) => { (on[k] = on[k] || []).push(fn); };
+  try { MG.wireManageDrag(); } finally { globalThis.addEventListener = hadAdd; }
+  MG.openManage();
+  await settle();
+  const row = () => host().querySelector('.manage-row.mg-card[data-cardrow="c-shade"]');
+  const home = () => row() && row().closest(".mg-cat[data-cat]").getAttribute("data-cat");
+  const from = home(), to = host().querySelector('.mg-cat[data-cat="t-op"]');
+  if (!row() || !to || from !== "t-rt") return "no row to drag: " + from;
+  const CO = await import(MOD("card-order.js"));
+  CO.ensureCardOrder();
+  const before = PK.pack.cardOrder.join();
+  try {
+    doc.elementFromPoint = () => to;
+    on.pointerdown.forEach(fn => fn({ button: 0, target: row().querySelector(".mg-card-lab"), clientX: 0, clientY: 0, preventDefault() {} }));
+    on.pointermove.forEach(fn => fn({ clientX: 0, clientY: 40 }));
+    on.pointerup.forEach(fn => fn({}));
+  } finally { doc.elementFromPoint = hadAt; }
+  await settle();
+  const moved = [home(), PK.pack.cardOrder.join() !== before];
+  const bubble = doc.getElementById("eUndo");
+  if (!bubble) return "no Undo after the move: " + moved.join();
+  const said = bubble.querySelector("p").textContent;
+  bubble.querySelector("#eUndoBtn").onclick();
+  await settle();
+  const got = [moved[0], moved[1], said, home(), PK.pack.cardOrder.join() === before].join("|");
+  return got === "t-op|true|Moved to Openers|t-rt|true" || got;
+});
+
 /* ================================================================================================
    THE FAILURE PATHS: each plant lifted in a scratch copy of src/, the leg it guards run there by a child.
    ================================================================================================ */
@@ -1898,6 +1934,7 @@ const PLANTS = [
   { tag: "editor-close-keeps-tab", file: "manage.js", leg: "L30" },
   { tag: "restart-keeps-screen", file: "restart.js", leg: "L5" },
   { tag: "library-page-open", file: "manage.js", leg: "L16" },
+  { tag: "move-undo-place", file: "manage.js", leg: "L39" },
   { tag: "clear-keep-list", file: "local-memory.js", leg: "L18" },
   { tag: "sync-carries", file: "signin.js", leg: "L31" },
   { tag: "sync-carries", file: "signin.js", leg: "L32" },

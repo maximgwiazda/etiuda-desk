@@ -21,6 +21,9 @@ const SC_DEFS=[
     def:{code:"Tab",key:"Tab",ctrl:1,alt:0,shift:1,meta:0},inField:1},
   {id:"tabNew",label:"New tab",hint:"Open a tab for a new customer",
     def:{code:"KeyT",key:"t",ctrl:1,alt:0,shift:0,meta:0},inField:1},
+  /* Fixed: keydown.js matches Ctrl+W itself, after the loop, so it is listed and no other command takes it. */
+  {id:"tabClose",label:"Close tab",
+    def:{code:"KeyW",key:"w",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
   {id:"quickFacts",label:"Quick facts",hint:"Open or close quick facts",
     def:{code:"KeyQ",key:"q",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   /* F10 is the desktop's own key for a window's menu, and the band's Menu is this window's.

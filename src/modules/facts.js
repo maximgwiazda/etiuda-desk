@@ -11,14 +11,14 @@ import { eHost } from "./host.js";
 
 // Quick facts: editable personal text (pack.facts); default is built-in or catalog FACTS.
 // View mode: URL-like tokens are one-click copy (display without https://, copy with).
-/* Built-in Quick facts name where edits live (this computer vs this browser) and follow
-   the desk's UI language; a catalog's own facts replace FACTS and stay as delivered. */
+/* The built-in Quick facts follow the desk's UI language; a catalog's own facts replace FACTS and stay as delivered.
+   Only a browser's copy names where edits stay: the desk's travels with sync. */
 function defaultFacts(builtIn){
   if(FACTS!==FACTS_BUILT_IN && !builtIn) return FACTS;
   let host=false;
   if(eHost()) host=true; /* plant:facts-host */
   return t(host
-    ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays on this computer."
+    ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here."
     : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
 }
 function getFactsText(){
@@ -303,17 +303,24 @@ function wireFactsEditor(){
     e.stopPropagation();
     const from=originOf(resetBtn, ()=>$("#factsEditBtn"));
     const was=pack.facts, over=pack.factsBase;
+    const at=eLayer(), typed=ta?ta.value:null, began=factsTyped;
     pack.facts=null;
     delete pack.factsBase;
     savePack();
-    factsDrafts.delete(eLayer());
+    factsDrafts.delete(at);
+    factsTyped=null;
     if(ta) ta.value=defaultFacts();
     renderFacts();
     setFactsEditMode(false);
-    offerUndo("Built-in quick facts restored", ()=>{
+    offerUndo("Quick facts restored", ()=>{
+      exitFactsEdit(false);
       pack.facts=was; if(typeof over==="string") pack.factsBase=over; savePack();
-      if(ta) ta.value=(was!=null)?was:defaultFacts();
       renderFacts();
+      /* What was typed and not saved comes back as a draft, in an open editor where its catalog is in use. */
+      if(began && typed!=null && typed!==began.was){
+        factsDrafts.set(at,{text:typed, was:began.was, base:began.base}); /* plant:reset-undo-typing */
+        if(eLayer()===at) openFactsPanel();
+      }
     }, null, from);
   };
   if(ta){

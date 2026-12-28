@@ -41,6 +41,9 @@ const MOD = n => pathToFileURL(join(MODDIR, n)).href;
 /* A PLANT IN A SCRATCH COPY OF ONE MODULE: its tagged line replaced, its imports pointed back at src/modules, so it shares the
    state a leg has set there, and `fn` is given it. A string, which fails the check, where the tag is not on exactly one line. */
 const PLANTS_ON = process.env.ETIUDA_PLANTS !== "off";
+/* A body unlike any other card's, so no two fixtures count as near twins. */
+const ownWords = id => { let h = 7, s = ""; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  for (let i = 0; i < 40; i++) { h = (h * 1103515245 + 12345) >>> 0; s += String.fromCharCode(97 + (h >>> 16) % 26); } return s; };
 const withPlanted = async (file, tag, line, fn) => {
   const fs = await import("node:fs"), os = await import("node:os");
   const lines = fs.readFileSync(join(MODDIR, file), "utf8").split("\n");
@@ -3541,6 +3544,81 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ revision.js, what a loaded revision says it brought */
+{
+  const RV = await import(MOD("revision.js")), RN = await import(MOD("revision-news.js"));
+  const EM = await import(MOD("edition-marks.js")), ST = await import(MOD("storage.js")), AS = await import(MOD("app-state.js"));
+  const news = kinds => ({ r: 13, e: "", items: kinds.map((k, i) => ({ id: "c-rv" + i, kind: k, used: false, uses: 0 })) });
+  const titles = M => [["new", "new"], ["new"], ["new", "changed"], ["gone", "gone"], ["changed", "gone"]].map(k => M.titleOf(news(k))).join(" | ");
+  const want = "Rev 13 loaded: 2 new replies | Rev 13 loaded: 1 new reply | Rev 13 loaded: 2 replies changed or added"
+    + " | Rev 13 loaded: 2 replies are withdrawn | Rev 13 loaded: 2 replies have changed";
+  const hadCards = AS.cards, hadCats = AS.cats.slice();
+  try {
+    check("revision.js", "1007rv1 a loaded revision says new, changed or added, or withdrawn by what it brought, and the list's own line says added where all are new", () => {
+      AS.setCards([{ id: "c-rv0", en: "One." }, { id: "c-rv1", en: "Two." }]);
+      AS.setCats([]);
+      ST.lySet("EditionMarks", JSON.stringify({ cards: { "c-rv0": { k: "new" }, "c-rv1": { k: "new" } } }));
+      EM.forgetEditionMarks();
+      RN.keepNewsNow(news(["new", "new"]));
+      AS.setEditionView(true);
+      const bar = (/<span><b>.*?<\/span>/.exec(RV.editionBarHtml()) || [""])[0];
+      return eq(titles(RV) + " || " + bar, want + " || <span><b>2</b> replies added</span>");
+    });
+    if (PLANTS_ON) await check("revision.js", "1007rv1p with what was brought unread the title says changed of replies that are new",
+      () => withPlanted("revision.js", "rev-title-kinds", "  ", M => titles(M) !== want));
+  } finally {
+    AS.setEditionView(false); AS.setCards(hadCards); AS.setCats(hadCats);
+    ST.lyDel("EditionMarks"); ST.lyDel("News"); EM.forgetEditionMarks();
+  }
+}
+
+/* ------------------------------------------------------------------ note-pane.js, the note the keys open */
+{
+  const NP = await import(MOD("note-pane.js")), AS = await import(MOD("app-state.js")), Dom = await import(MOD("dom.js"));
+  const had = ["document", "addEventListener", "innerWidth", "innerHeight", "getComputedStyle", "requestAnimationFrame", "matchMedia"].map(k => [k, globalThis[k]]);
+  const mk = () => ({ style: {}, dataset: {}, className: "", id: "", innerHTML: "", offsetWidth: 100, offsetHeight: 50, scrollWidth: 0, clientWidth: 0, scrollHeight: 0, clientHeight: 0,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null,
+    appendChild() {}, querySelector: () => null, querySelectorAll: () => [], remove() {}, contains: () => false, getContext: () => ({}),
+    getBoundingClientRect: () => ({ top: 10, left: 10, width: 300, height: 100, right: 310, bottom: 110 }) });
+  const card = Object.assign(mk(), { dataset: { id: "c-np1" }, querySelector: s => (s === '[data-act="note"]' ? {} : null) });
+  const block = { dataset: { v: "0" }, closest: () => card };
+  card.querySelectorAll = () => [block];
+  const listEl = Object.assign(mk(), { querySelectorAll: () => [card] }), box = Object.assign(mk(), { tagName: "INPUT", value: "parcel" });
+  const hadCards = AS.cards;
+  const doc = { activeElement: null, documentElement: mk(), addEventListener() {}, createElement: mk, getElementById: () => null, querySelectorAll: () => [],
+    body: Object.assign(mk(), { classList: { add() {}, remove() {}, toggle() {}, contains: c => c === "e-kbdnav" } }), createRange: () => ({}),
+    querySelector: s => (s === "#list" ? listEl : s === "#intent" ? box : /c-np1/.test(s) ? card : null) };
+  const wait = () => new Promise(r => setTimeout(r, 380));
+  const run = async M => {
+    let key = null;
+    Object.assign(globalThis, { document: doc, addEventListener: (t, fn) => { if (t === "keydown") key = fn; }, innerWidth: 1200, innerHeight: 800,
+      getComputedStyle: () => ({ getPropertyValue: () => "" }), requestAnimationFrame: () => 0, matchMedia: () => ({ matches: false }) });
+    Dom.grabDom();
+    AS.setCards([{ id: "c-np1", t: "Parcel", en: "On its way.", note: "Check the address first." }]);
+    AS.putEntrySel(null); box.value = "";
+    M.closeNotePane();
+    M.wireNotePane();
+    const press = k => key({ key: k }), got = [];
+    press("ArrowDown"); AS.putEntrySel({ id: "c-np1", vi: 0 }); await wait(); got.push(M.notePaneOpen());
+    press("Escape"); got.push(M.notePaneOpen()); await wait(); got.push(M.notePaneOpen());
+    M.toggleNotePane({ closest: () => card, setAttribute() {} }, "c-np1"); press("Escape"); got.push(M.notePaneOpen());
+    M.closeNotePane(); AS.putEntrySel(null); box.value = "parcel"; doc.activeElement = box;
+    press("Enter"); doc.activeElement = null; await wait(); got.push(M.notePaneOpen());
+    M.closeNotePane();
+    return got.join();
+  };
+  try {
+    const got = await run(NP);
+    check("note-pane.js", "1007np1 a third of a second after the keys come to a reply with a note, or release a search onto its first result, its note opens; the next key closes it, where a note its button opened waits for Escape",
+      () => eq(got, "true,false,false,true,true"));
+    if (PLANTS_ON) await check("note-pane.js", "1007np1p with the closing lifted Escape finds the keys' own note still standing",
+      () => withPlanted("note-pane.js", "note-keys-close", "  ", async M => (await run(M)) !== "true,false,false,true,true"));
+  } finally {
+    AS.setCards(hadCards); AS.putEntrySel(null);
+    had.forEach(([k, v]) => { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; });
+  }
+}
+
 /* ------------------------------------------------------------------ tabs.js, the path of a conversation
    Board 814: each conversation tab keeps the replies sent in it (ruled 2026-10-01 10:34), and a
    card copied straight after another in the same tab is what the desk learns from. The tabs are
@@ -3988,8 +4066,8 @@ const CARD_B = {
   const SC = await import(MOD("shortcuts.js"));
   const CH = await import(MOD("card-chain.js"));
   const fs = await import("node:fs");
-  const card = (id, next) => (next ? { id, c: "orders", en: "Body of " + id, t: "Title " + id, next: next.map(to => ({ to })) }
-    : { id, c: "orders", en: "Body of " + id, t: "Title " + id });
+  const card = (id, next) => (next ? { id, c: "orders", en: ownWords(id), t: "Title " + id, next: next.map(to => ({ to })) }
+    : { id, c: "orders", en: ownWords(id), t: "Title " + id });
   const liveOf = list => new Map(list.map(m => [m.id, m]));
   const said = rows => rows.map(r => r.id + (r.learnt ? "~" + r.n : "")).join(",");
     const L1 = [card("c-nd-a", ["c-nd-b", "c-nd-gone", "c-nd-a", "c-nd-c"]), card("c-nd-b"), card("c-nd-c"), card("c-nd-d"),
@@ -4025,7 +4103,7 @@ const CARD_B = {
         if (from < 0 || to < 0) return "dockList is absent from next-dock.js";
         const pad = "\n  [...live.keys()].forEach(id=>{ if(out.length<DOCK_MAX && !taken.has(id)){ taken.add(id); out.push({id:id, learnt:false, n:0}); } });\n  return out;";
         const body = src.slice(from, to).replace(/\n  return out;$/, pad);
-        const f = new Function("nextLive", "DOCK_MAX", "DOCK_LEARNT_MIN", body + "\n}\nreturn dockList;")(CH.nextLive, ND.DOCK_MAX, ND.DOCK_LEARNT_MIN);
+        const f = new Function("nextLive", "DOCK_MAX", "DOCK_LEARNT_MIN", "nearTwin", body + "\n}\nreturn dockList;")(CH.nextLive, ND.DOCK_MAX, ND.DOCK_LEARNT_MIN, ND.nearTwin);
         return eq(padRows(f) === "c-nd-m1,c-nd-m2~3|", false);
       });
   }
@@ -4087,8 +4165,31 @@ const CARD_B = {
         LP.bumpUseCount("c-nd-lead", "en");
         const lead = shown() + " " + said(ND.dockNow().rows) + " " + JSON.stringify(ND.pathBeads(["c-nd-lead"]));
         check("next-dock.js", "814X1 a reply with no list and nothing learnt offers no list and no digit, the desk's most-used cards notwithstanding; a reply with its own list shows only that list, and the digit and the beads agree",
-          () => eq(bare + " | " + lead, 'shown - still  null | shown 1 pulse c-nd-u4 {"sent":1,"more":false,"open":true}'));
+          () => eq(bare + " | " + lead, 'hidden - still  null | shown 1 pulse c-nd-u4 {"sent":1,"more":false,"open":true}'));
       } finally { PK.resetPack(); Object.assign(PK.pack, JSON.parse(held)); }
+    }
+    /* A reply near alike the one just sent corrected it: the pair is neither offered nor drawn as a chain, however often it was copied. */
+    {
+      const PK = await import(MOD("pack.js"));
+      const DS = await import(MOD("desk-stats.js"));
+      const held = JSON.stringify(PK.pack);
+      try {
+        PK.resetPack();
+        const said2 = (id, days) => ({ id, c: "orders", t: "Title " + id, en: "The parcel left our warehouse today and arrives within " + days + " working days." });
+        const one = said2("c-nd-w1", "two"), twin = said2("c-nd-w2", "five");
+        const other = { id: "c-nd-w3", c: "orders", t: "Title other", en: "Your refund is on its way back to the card you paid with." };
+        const planned = Object.assign({}, one, { next: [{ to: "c-nd-w2" }] });
+        PK.pack.dayIds = ["c-nd-w1", "c-nd-w2", "c-nd-w3"];
+        PK.pack.days = { [DS.statsYmd()]: { c: { 0: 4 }, i: {}, p: { 0: { 1: 4, 2: 3 } }, m: 0, l: {} } };
+        AS.setCards([one, twin, other]);
+        const offers = M => eq([said(M.dockList("c-nd-w1", liveOf([one, twin, other]), DS.statsLearntAfter(PK.pack, "c-nd-w1"), new Set())),
+          said(M.dockList("c-nd-w1", liveOf([planned, twin]), [], new Set())), JSON.stringify(M.pathBeads(["c-nd-w1", "c-nd-w2"]))].join("|"),
+          "c-nd-w3~3|c-nd-w2|null");
+        check("next-dock.js", "814T1 a learnt reply near alike the one just sent is not offered and makes no chain with it, where the card's own list keeps one",
+          () => offers(ND));
+        if (PLANTS_ON) await check("next-dock.js", "814T1p with no likeness judged the near alike reply is offered again",
+          () => withPlanted("next-dock.js", "near-twin", "  return false;", M => offers(M) !== true));
+      } finally { PK.resetPack(); Object.assign(PK.pack, JSON.parse(held)); AS.setCards(hadCards); }
     }
     // A switch of tab finishes on the next frame, which reads hooks put back below.
     await new Promise(r => setTimeout(r, 20));
@@ -4257,12 +4358,12 @@ const CARD_B = {
     const typed = LN.lanesKey();
     box.value = ""; const opened = LN.lanesKey(); seen.push(state());
     document.activeElement = body; const closed = LN.lanesKey(); seen.push(state());
-    // A reply with nothing after it leaves the button there, digitless, as the door to the lanes.
+    // A reply with nothing that can follow takes the button away: only the open page keeps it.
     LP.bumpUseCount("c-ln-d", "en"); seen.push(state() + " digit:" + (badge.textContent || "-"));
-    check("lanes.js", "814ln4 the button and Space switch to the lanes and back: a line before the first reply, the reply now and its next after a copy, typing in the search box gives the cards back whole, and the button stays once a reply was sent",
+    check("lanes.js", "814ln4 the button and Space switch to the lanes and back: a line before the first reply, the reply now and its next after a copy, typing in the search box gives the cards back whole, and the button leaves where nothing can follow",
       () => eq(seen.join(" | ") + " | " + [empty, drawn, typed, opened, closed].join(";"),
         "cards live hidden nofab false | lanes inert shown fab true | cards live hidden fab false emptied | lanes inert shown fab true | cards live hidden fab false"
-        + " | cards live hidden fab false digit:-"
+        + " | cards live hidden nofab false digit:-"
         + " | true;true,2,true,true;false;true;true"));
     /* The Timeline shows the card's list and edits nothing: the list is edited in the card editor's Next fold
        (814A to 814C, 814R), so a row here carries no grip, no remove, no add, no way back to the catalog's and no
@@ -4563,8 +4664,8 @@ const CARD_B = {
   const LP = await import(MOD("list-pointer.js"));
   const ST = await import(MOD("storage.js"));
   const fs = await import("node:fs");
-  const card = (id, next) => (next ? { id, c: "orders", en: "Body of " + id, t: "Title " + id, next: next.map(to => ({ to })) }
-    : { id, c: "orders", en: "Body of " + id, t: "Title " + id });
+  const card = (id, next) => (next ? { id, c: "orders", en: ownWords(id), t: "Title " + id, next: next.map(to => ({ to })) }
+    : { id, c: "orders", en: ownWords(id), t: "Title " + id });
   const pairs = new Set(["a>b", "b>c", "c>d", "d>e"]), linked = (a, b) => pairs.has(a + ">" + b);
   const said = b => (b ? b.sent + (b.more ? "+" : "") + (b.open ? "o" : "") : "none");
   check("next-dock.js", "814bd1 the beads are the linked run at the path's end, at most three and a lead-in past them, an open one while replies wait, and none for a lone reply with nothing waiting",
@@ -6277,6 +6378,36 @@ const CARD_B = {
     shy.hidden = false; RS.runShortcut("escape");
     check("tabs.js", "1022u5 a bubble hidden behind a question is left alone by Escape; shown again it goes on the press, before the wipe of the conversations takes the next",
       () => eq([hiddenKept, bubble() ? "bubble" : "none", took, strip()].join("|"), "true/0|none|0|dp-a:Anna,dp-b:Bartek"));
+    /* 1022u6: Reset in Quick facts throws nothing typed away for good; Undo brings it back into an open editor, as Cancel's does. */
+    const FX = await import(MOD("facts.js"));
+    const PK = await import(MOD("pack.js"));
+    const factsIds = ["factsPanel", "factsEdit", "factsEditBtn", "factsSaveBtn", "factsCancelBtn", "factsResetBtn", "factsBtn"];
+    factsIds.forEach(id => { byId["#" + id] = el({ focus() {}, setSelectionRange() {} }); });
+    const hadFacts = PK.pack.facts, hadBase = PK.pack.factsBase, ev = { stopPropagation() {} };
+    const hadClose = [Object.prototype.hasOwnProperty.call(H.hooks, "closeSettingsMenu"), H.hooks.closeSettingsMenu];
+    H.hooks.closeSettingsMenu = () => {};
+    const resetUndo = FM => {
+      const panel = byId["#factsPanel"], ta = byId["#factsEdit"], go = id => byId["#" + id].onclick(ev);
+      panel.classList.remove("editing");
+      PK.pack.facts = null;
+      delete PK.pack.factsBase;
+      FM.wireFactsEditor();
+      go("factsEditBtn"); ta.value = "SAVED LINE"; go("factsSaveBtn");
+      go("factsEditBtn"); ta.value = "TYPED LINE\nSAVED LINE"; go("factsResetBtn");
+      ta.value = "";
+      press();
+      const typed = [PK.pack.facts, panel.classList.contains("editing"), ta.value];
+      go("factsCancelBtn"); go("factsEditBtn"); go("factsResetBtn"); press();
+      const untouched = [PK.pack.facts, panel.classList.contains("editing")];
+      return eq(JSON.stringify(typed.concat(untouched)), JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false]));
+    };
+    check("facts.js", "1022u6 Reset's Undo puts the saved Quick facts back, and what was typed with them, in an open editor", () => resetUndo(FX));
+    if (PLANTS_ON) await check("facts.js", "1022u6p without the draft Reset's Undo keeps, the typing is lost",
+      () => withPlanted("facts.js", "reset-undo-typing", "", FM => resetUndo(FM) !== true));
+    PK.pack.facts = hadFacts;
+    if (hadBase === undefined) delete PK.pack.factsBase; else PK.pack.factsBase = hadBase;
+    factsIds.forEach(id => { delete byId["#" + id]; });
+    if (hadClose[0]) H.hooks.closeSettingsMenu = hadClose[1]; else delete H.hooks.closeSettingsMenu;
     check("ui-lang.js", "1206u6 an Undo is offered as the toast at the window's foot, not a bubble; its wait holds while the pointer or the focus is on it and runs again once it leaves; an offer replaced while held never re-arms",
       () => {
         const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, due = new Map();
@@ -6929,6 +7060,16 @@ const CARD_B = {
       () => eq([tabNames, onlyB, restoredStrip, restoredPax, closedBehind, closedBefore].join("|"),
         "Rename tab|-|New tab|-|Close this tab|Close the other tabs" + (back0 ? "|Reopen the last closed tab" : "")
         + "|dp-b:Bartek/Bartek/none|dp-a:Anna,dp-b:Bartek,dp-c:Celina|Bartek|dp-a:Anna,dp-c:Celina/Anna|dp-b,dp-c/Celina Nowak"));
+
+    const SCK = await import(MOD("shortcuts.js")), SLK = await import(MOD("shortcuts-list.js"));
+    const closeKeyTold = M => {
+      const row = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab");
+      const def = SCK.SC_DEFS.find(d => d.id === "tabClose"), grp = SLK.SC_GROUPS.find(g => g.ids.indexOf("tabClose") >= 0);
+      return eq([row && row.key, def && SCK.formatActionChord("tabClose"), def && def.fixed, grp && grp.head].join("|"), "Ctrl+W|Ctrl+W|1|Tabs and the customer");
+    };
+    check("context-menu.js", "1022u7 Ctrl+W is told: a fixed row among the tabs in Keyboard shortcuts, and beside Close this tab in the tab's menu", () => closeKeyTold(CX));
+    if (PLANTS_ON) await check("context-menu.js", "1022u7p the tab's menu without the key beside it is seen",
+      () => withPlanted("context-menu.js", "tab-close-key", '  rows.push({ label:t("Close this tab"), act:()=>closeTabById(id) });', M => closeKeyTold(M) !== true));
 
     const pageListen = {};
     globalThis.addEventListener = (k, fn) => { (pageListen[k] = pageListen[k] || []).push(fn); };
