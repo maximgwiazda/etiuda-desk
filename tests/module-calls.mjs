@@ -2679,11 +2679,10 @@ const CARD_B = {
 }
 
 /* ------------------------------------------------------------------ favourites.js
-   THE DATA-LOSS INVARIANT, in the module's own words: departed ids take their stars "but ONLY
-   while a CATALOG is loaded. Pruning without one treats every card as deleted, so a single boot
-   after an eject, a missing sibling or a failed import silently erases the lot. Custom cards do
-   not count as a catalog." Both halves are asserted, because the half that matters is the one
-   where nothing is pruned. */
+   THE DATA-LOSS INVARIANT, in the module's own words: a star stays through a redraw, and departed ids
+   take their tallies "but ONLY while a CATALOG is loaded. Pruning without one treats every card as
+   deleted, so a single boot after an eject, a missing sibling or a failed import silently erases the
+   lot. Custom cards do not count as a catalog." */
 {
   const F = await import(MOD("favourites.js"));
   const P = await import(MOD("pack.js"));
@@ -2693,15 +2692,22 @@ const CARD_B = {
     A.setCards(cards); P.pack.favourites = favs;
     try { return fn(); } finally { A.setCards(hadCards); P.pack.favourites = hadFavs; }
   };
-  check("favourites.js", "a star on a card that has departed the catalog is pruned",
+  /* The stars and counts a redraw leaves, one count of them on a card the desk does not have. */
+  const starsAndCounts = () => {
+    const had = P.pack.useCounts;
+    P.pack.useCounts = { departed: 3 };
+    try { F.syncFavouritesMeta(); return P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts); }
+    finally { P.pack.useCounts = had; }
+  };
+  check("favourites.js", "a star on a card this catalog does not have stays through a redraw, and its counts go",
     () => withDesk([{ id: "k1", c: "bay" }, { id: "k2", c: "bay" }], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1"); }));
+      () => eq(starsAndCounts(), "k1,departed|{}")));
   check("favourites.js", "but with no catalog loaded NOTHING is pruned, or an eject erases the lot",
     () => withDesk([{ id: "k1", c: "bay", _custom: true }], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1,departed"); }));
+      () => eq(starsAndCounts(), 'k1,departed|{"departed":3}')));
   check("favourites.js", "and an empty desk prunes nothing either",
     () => withDesk([], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1,departed"); }));
+      () => eq(starsAndCounts(), 'k1,departed|{"departed":3}')));
 
   /* A RETIRED CARD IS ASLEEP (C07): in no list, yet alive for everything personal that follows a
      card. The two catalogs differ by the flag alone, so the flag is what each leg holds. */
@@ -2715,17 +2721,17 @@ const CARD_B = {
     finally { P.BASE_M.length = 0; hadBase.forEach(m => P.BASE_M.push(m));
       P.pack.useCounts = hadCounts; P.pack.useAt = hadAt; P.pack.removed = hadRemoved; }
   };
-  check("favourites.js", "a retired card keeps its star and its counts while it is in no list, and a departed one loses both",
+  check("favourites.js", "a retired card keeps its star and its counts while it is in no list, and a departed one loses its counts",
     () => asleepDesk(true, () => {
       F.syncFavouritesMeta();
       return eq(P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts) + "|" + JSON.stringify(P.pack.useAt),
-        'k1,k2|{"k1":2,"k2":5}|{"k2":"2026-09-01"}');
+        'k1,k2,departed|{"k1":2,"k2":5}|{"k2":"2026-09-01"}');
     }));
-  check("favourites.js", "CONTROL: the same card with no flag is a departed one, and its star and counts go",
+  check("favourites.js", "CONTROL: the same card with no flag is a departed one, and its counts go",
     () => asleepDesk(false, () => {
       F.syncFavouritesMeta();
       return eq(P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts) + "|" + JSON.stringify(P.pack.useAt),
-        'k1|{"k1":2}|{}');
+        'k1,k2,departed|{"k1":2}|{}');
     }));
   check("favourites.js", "and its day counts, which the picker's 28 days are summed from, wait for it too, while a departed card's go",
     () => asleepDesk(true, () => {
