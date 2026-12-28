@@ -6985,6 +6985,7 @@ What is typed here stays in this browser.`;
   }
   var PL_NAME_FORMS = [
     // -nia is ambiguous (Ania -> Aniu, Melania -> Melanio), and -la carries no marker of a diminutive.
+    "Becia:Beciu:Beci Agacia:Agaciu:Agaci",
     "Ania:Aniu:Ani Hania:Haniu:Hani Renia:Reniu:Reni Sonia:Soniu:Soni Tania:Taniu:Tani",
     "Mania:Maniu:Mani Frania:Franiu:Frani Bronia:Broniu:Broni Genia:Geniu:Geni Dunia:Duniu:Duni Monia:Moniu:Moni Zenia:Zeniu:Zeni",
     "Ola:Olu:Oli Ula:Ulu:Uli Ela:Elu:Eli Ala:Alu:Ali Jola:Jolu:Joli Pola:Polu:Poli Nela:Nelu:Neli",
@@ -7053,7 +7054,7 @@ What is typed here stays in this browser.`;
   }
   var PL_NAMES = plNameTable(PL_NAME_FORMS);
   var PL_WOMEN = plNameTable(PL_WOMEN_FORMS);
-  var PL_WOMEN_OPEN = new Set("carol nour nur".split(" "));
+  var PL_WOMEN_OPEN = new Set("carol joan nour nur".split(" "));
   function plWomanGender(first) {
     const k = String(first || "").toLowerCase();
     if (!Object.prototype.hasOwnProperty.call(PL_WOMEN, k)) return "";
@@ -15131,7 +15132,7 @@ What is typed here stays in this browser.`;
       return said2.slice(at).join(" ");
     }
     if (first.includes(" ") && PAX_PARTICLE.test(first.split(" ")[0])) return first;
-    const words = String(full || "").split(" ").slice(1).map((w) => w.replace(/[()\[\]{}]/g, "").replace(/,+$/, "")).filter((w) => /\p{L}/u.test(w));
+    const words = String(full || "").replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}/g, " ").trim().split(/\s+/).slice(1).map((w) => w.replace(/[()\[\]{}]/g, "").replace(/,+$/, "")).filter((w) => /\p{L}/u.test(w));
     while (words.length && /^(jr|sr|jnr|snr|ii|iii|iv|md|phd)\.?$/i.test(words[words.length - 1])) words.pop();
     while (words.length > 1 && (/^\p{L}\.?$/u.test(words[0]) || SECOND_GIVEN.has(words[0].toLowerCase()))) words.shift();
     return words.join(" ");
@@ -30632,6 +30633,10 @@ What is typed here stays in this browser.`;
     if (text2 != null && text2 !== was) factsDrafts.set(at, { text: text2, was, base: factsTyped ? factsTyped.base : factsWords() });
     else factsDrafts.delete(at);
   }
+  function factsDraftBack(at, d) {
+    const since = factsDrafts.get(at);
+    factsDrafts.set(at, since ? { text: mergeFacts(since.was, since.text, d.text).text, was: d.was, base: d.base } : d);
+  }
   function factsUnsaved() {
     const at = new Set(factsDrafts.keys()), panel = $("#factsPanel"), ta = $("#factsEdit");
     if (factsTyped && panel && panel.classList.contains("editing") && ta) {
@@ -30702,13 +30707,14 @@ What is typed here stays in this browser.`;
       if (text2 != null && text2 !== was) {
         offerUndo("Changes not saved", () => {
           exitFactsEdit(false);
-          factsDrafts.set(at, { text: text2, was, base });
+          factsDraftBack(at, { text: text2, was, base });
           if (eLayer() === at) openFactsPanel();
         }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
         const u = document.getElementById("eUndo");
         if (u) u.eRestart = () => {
           if (eLayer() === at) return true;
-          factsDrafts.set(at, { text: text2, was, base });
+          leaveFactsEdit();
+          factsDraftBack(at, { text: text2, was, base });
           return false;
         };
       }
@@ -30783,13 +30789,10 @@ What is typed here stays in this browser.`;
       const was = pack.facts, over = pack.factsBase;
       const at = eLayer(), typed2 = ta ? ta.value : null, began = factsTyped;
       const typedBack = () => {
-        const since = factsDrafts.get(at);
-        if (began && typed2 != null && typed2 !== began.was) {
-          const text2 = since ? mergeFacts(since.was, since.text, typed2).text : typed2;
-          factsDrafts.set(at, { text: text2, was: began.was, base: began.base });
-        }
+        if (began && typed2 != null && typed2 !== began.was) factsDraftBack(at, { text: typed2, was: began.was, base: began.base });
         return factsDrafts.has(at);
       };
+      const plain = defaultFacts();
       pack.facts = null;
       delete pack.factsBase;
       savePack();
@@ -30800,7 +30803,8 @@ What is typed here stays in this browser.`;
       setFactsEditMode(false);
       offerUndo("Quick facts restored", () => {
         exitFactsEdit(false);
-        pack.facts = was;
+        if (typeof pack.facts !== "string") pack.facts = was;
+        else if (typeof was === "string") pack.facts = mergeFacts(plain, pack.facts, was).text;
         if (typeof over === "string") pack.factsBase = over;
         savePack();
         renderFacts();
@@ -30809,6 +30813,7 @@ What is typed here stays in this browser.`;
       const u = document.getElementById("eUndo");
       if (u) u.eRestart = () => {
         if (eLayer() === at) return true;
+        leaveFactsEdit();
         typedBack();
         return false;
       };

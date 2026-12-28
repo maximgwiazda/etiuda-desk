@@ -33,6 +33,7 @@ function zForm(phrase){
    Check the rules before adding. */
 const PL_NAME_FORMS = [
 // -nia is ambiguous (Ania -> Aniu, Melania -> Melanio), and -la carries no marker of a diminutive.
+"Becia:Beciu:Beci Agacia:Agaciu:Agaci",
 "Ania:Aniu:Ani Hania:Haniu:Hani Renia:Reniu:Reni Sonia:Soniu:Soni Tania:Taniu:Tani",
 "Mania:Maniu:Mani Frania:Franiu:Frani Bronia:Broniu:Broni Genia:Geniu:Geni Dunia:Duniu:Duni Monia:Moniu:Moni Zenia:Zeniu:Zeni",
 "Ola:Olu:Oli Ula:Ulu:Uli Ela:Elu:Eli Ala:Alu:Ali Jola:Jolu:Joli Pola:Polu:Poli Nela:Nelu:Neli",
@@ -102,7 +103,7 @@ function plNameTable(forms){
 const PL_NAMES=plNameTable(PL_NAME_FORMS);
 const PL_WOMEN=plNameTable(PL_WOMEN_FORMS);
 /* What the women's names tell the glyph: female, open where men carry the name too, "" for a name the table has not. */
-const PL_WOMEN_OPEN=new Set("carol nour nur".split(" "));
+const PL_WOMEN_OPEN=new Set("carol joan nour nur".split(" "));
 function plWomanGender(first){
   const k=String(first||"").toLowerCase();
   if(!Object.prototype.hasOwnProperty.call(PL_WOMEN,k)) return "";

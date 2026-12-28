@@ -6404,7 +6404,15 @@ const CARD_B = {
       go("factsEditBtn"); ta.value = "SECOND\n" + ta.value; press();
       const both = ["SAVED LINE", "FIRST", "SECOND"].every(l => ta.value.split("\n").filter(x => x === l).length === 1) && panel.classList.contains("editing");
       go("factsCancelBtn");
-      return eq(JSON.stringify(typed.concat(untouched, both)), JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false, true]));
+      /* Saved again after the Reset, before Undo; and typed again after Cancel, before its Undo. */
+      const has = (text, ...lines) => lines.every(l => String(text).split("\n").filter(x => x === l).length === 1);
+      go("factsEditBtn"); go("factsResetBtn"); go("factsEditBtn"); ta.value = "THIRD\n" + ta.value; go("factsSaveBtn"); press();
+      const savedBoth = has(PK.pack.facts, "SAVED LINE", "THIRD");
+      go("factsEditBtn"); ta.value += "\nFOURTH"; go("factsCancelBtn"); go("factsEditBtn"); ta.value = "FIFTH\n" + ta.value; press();
+      const cancelBoth = has(ta.value, "SAVED LINE", "FOURTH", "FIFTH");
+      go("factsCancelBtn");
+      return eq(JSON.stringify(typed.concat(untouched, both, savedBoth, cancelBoth)),
+        JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false, true, true, true]));
     };
     check("facts.js", "1022u6 Reset's Undo puts the saved Quick facts back, and what was typed with them, in an open editor", () => resetUndo(FX));
     if (PLANTS_ON) await check("facts.js", "1022u6p without the draft Reset's Undo keeps, the typing is lost",

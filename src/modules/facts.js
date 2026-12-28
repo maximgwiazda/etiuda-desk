@@ -174,6 +174,11 @@ function keepFactsDraft(text){
   const at=factsTyped ? factsTyped.at : eLayer(), was=factsTyped ? factsTyped.was : getFactsText();
   if(text!=null && text!==was) factsDrafts.set(at,{text:text, was:was, base:factsTyped ? factsTyped.base : factsWords()}); else factsDrafts.delete(at);
 }
+/* A draft an Undo brings back; one typed since then stands in it too, line by line. */
+function factsDraftBack(at,d){
+  const since=factsDrafts.get(at);
+  factsDrafts.set(at,since ? {text:mergeFacts(since.was, since.text, d.text).text, was:d.was, base:d.base} : d);
+}
 /* How many catalogs' Quick facts the page holds typed and unsaved, open or interrupted, for the question the window's close asks: a draft
    lives in the page alone. The open edit speaks for its own catalog's draft. */
 function factsUnsaved(){
@@ -240,12 +245,12 @@ function exitFactsEdit(save,discard){
     if(text!=null && text!==was){
       offerUndo("Changes not saved", ()=>{
         exitFactsEdit(false);
-        factsDrafts.set(at,{text:text, was:was, base:base});
+        factsDraftBack(at,{text:text, was:was, base:base});
         if(eLayer()===at) openFactsPanel();
       }, null, originOf($("#factsCancelBtn"), ()=>$("#factsEditBtn")));
       const u=document.getElementById("eUndo");
       // It stays through a new revision of its catalog; with another in use, the words wait as their own catalog's draft.
-      if(u) u.eRestart=()=>{ if(eLayer()===at) return true; factsDrafts.set(at,{text:text, was:was, base:base}); return false; };
+      if(u) u.eRestart=()=>{ if(eLayer()===at) return true; leaveFactsEdit(); factsDraftBack(at,{text:text, was:was, base:base}); return false; };
     }
   }else{
     // Interrupted: remember it only if it actually differs from what is stored.
@@ -306,13 +311,10 @@ function wireFactsEditor(){
     const at=eLayer(), typed=ta?ta.value:null, began=factsTyped;
     /* What was typed and not saved comes back as a draft, with anything typed since the Reset under it; true where a draft now stands. */
     const typedBack=()=>{
-      const since=factsDrafts.get(at);
-      if(began && typed!=null && typed!==began.was){
-        const text=since ? mergeFacts(since.was, since.text, typed).text : typed;
-        factsDrafts.set(at,{text:text, was:began.was, base:began.base}); /* plant:reset-undo-typing */
-      }
+      if(began && typed!=null && typed!==began.was) factsDraftBack(at,{text:typed, was:began.was, base:began.base}); /* plant:reset-undo-typing */
       return factsDrafts.has(at);
     };
+    const plain=defaultFacts();
     pack.facts=null;
     delete pack.factsBase;
     savePack();
@@ -323,13 +325,17 @@ function wireFactsEditor(){
     setFactsEditMode(false);
     offerUndo("Quick facts restored", ()=>{
       exitFactsEdit(false);
-      pack.facts=was; if(typeof over==="string") pack.factsBase=over; savePack();
+      /* Saved again since the Reset: the lines saved then stand with the older ones. */
+      if(typeof pack.facts!=="string") pack.facts=was; /* plant:reset-undo-saved */
+      else if(typeof was==="string") pack.facts=mergeFacts(plain, pack.facts, was).text;
+      if(typeof over==="string") pack.factsBase=over;
+      savePack();
       renderFacts();
       if(typedBack() && eLayer()===at) openFactsPanel();
     }, null, from);
     const u=document.getElementById("eUndo");
     /* As Cancel's: it stays through a new revision of its catalog; with another in use, the typing waits as its own catalog's draft. */
-    if(u) u.eRestart=()=>{ if(eLayer()===at) return true; typedBack(); return false; };
+    if(u) u.eRestart=()=>{ if(eLayer()===at) return true; leaveFactsEdit(); typedBack(); return false; };
   };
   if(ta){
     ta.addEventListener("keydown",e=>{

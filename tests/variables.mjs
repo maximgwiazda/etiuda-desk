@@ -634,11 +634,11 @@ try {
   world({ name: "Mrs Jordan Smith" }); G.syncGenderGlyph();
   check(said()[0] === "f" && said()[2] === "Gender, read from the name. A click or the wheel changes it.",
     "18d the glyph says female, read from the name: " + JSON.stringify(said()));
-  const women = readAs(["Sarah Jones", "Jennifer Smith", "Dorothy", "Mary-Ann Lee", "Carol", "Nour", "Nur", "Brandon"]);
+  const women = readAs(["Sarah Jones", "Jennifer Smith", "Dorothy", "Mary-Ann Lee", "Carol", "Nour", "Nur", "Joan Puig", "Brandon"]);
   world({ name: "Sarah Jones" });
   const sarah = I.fill(gendered, card("x"), false, "pl");
-  check(women === "Sarah Jones=f, Jennifer Smith=f, Dorothy=f, Mary-Ann Lee=f, Carol=n, Nour=n, Nur=n, Brandon=m" && sarah === "Sarah; Sarah; Pani.",
-    "18g a woman's name that no ending tells reads female at the glyph, Carol, Nour and Nur read open, and an unlisted consonant ending stays male: "
+  check(women === "Sarah Jones=f, Jennifer Smith=f, Dorothy=f, Mary-Ann Lee=f, Carol=n, Nour=n, Nur=n, Joan Puig=n, Brandon=m" && sarah === "Sarah; Sarah; Pani.",
+    "18g a woman's name that no ending tells reads female at the glyph, Carol, Nour, Nur and Joan read open, and an unlisted consonant ending stays male: "
     + JSON.stringify([women, sarah]));
   /* 18g's plant, in a scratch copy of the modules: the women's table says nothing to the glyph. */
   if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN plant:gd-women turns 18g red (ETIUDA_PLANTS=off)"); }
