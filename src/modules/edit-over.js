@@ -9,14 +9,20 @@ import { flagSha256 } from "./card-flag.js";
 import { storedCatalog } from "./catalog.js";
 import { v2Mark } from "./catalog-v2.js";
 
-/* WHAT EACH EDIT OF THE TEAM'S OWN WAS WRITTEN OVER: one record an edit, {r, was, seen}, kept while the edit stands, Keep mine or not.
+/* WHAT EACH EDIT OF THE TEAM'S OWN WAS WRITTEN OVER: one record an edit, {r, was, seen, kept}, kept while the edit stands, Keep mine or not.
    `was` holds, for each field the edit changes, the team's value when that field was first changed: "" where there was none, null where
    that is not known. `r` is the newest revision one of them came from. `seen` holds, for a text the person kept over the team's, the hash
-   of the team's text answered. In the layer by reply (editOver), scenario (intentOver) and category (catOver). */
+   of the team's text answered, and `kept` the newest revision one was answered in. In the layer by reply (editOver), scenario (intentOver) and category (catOver). */
 const text=v=>String(v==null?"":v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const revOf=c=>c && c.rev!=null && Number.isFinite(+c.rev) ? +c.rev : null;
 function teamTextHash(v){ return flagSha256(new TextEncoder().encode(text(v))); }
+/* Whether a catalog at `rev` is older than one this desk's edit of reply `id` was written over, kept over or asked about in, on another
+   computer. Such a computer neither settles the edit nor makes it an own reply. */
+function behindEdit(id,rev){
+  const o=(pack.editOver||{})[id]||{}, q=(pack.unanswered||{})[id]||{};
+  return rev!=null && [o.r,o.kept,q.r].some(r=>r!=null && r>rev);
+}
 
 /* The fields a record follows, by their name in the layer, each with its path in the file a leader reads. */
 function cardPaths(){
@@ -65,10 +71,12 @@ function withFields(rec,keys,of,r){
 function wroteOver(name,id,keys,of,r){
   if(keys.length) (pack[name]||(pack[name]={}))[id]=withFields(pack[name][id],keys,of,r);
 }
-/* The person kept their words over the team's text `v` of body field `key`. */
-function keptOver(id,key,v){
+/* The person kept their words over the team's text `v` of body field `key`, in revision `rev`. */
+function keptOver(id,key,v,rev){
   const all=pack.editOver||(pack.editOver={}), rec=all[id]||{r:null, was:{}};
-  all[id]=Object.assign({},rec,{seen:Object.assign({},rec.seen,{[key]:teamTextHash(v)})});
+  const next=Object.assign({},rec,{seen:Object.assign({},rec.seen,{[key]:teamTextHash(v)})});
+  if(rev!=null) next.kept=Math.max(rec.kept==null ? rev : rec.kept, rev); /* plant:kept-revision */
+  all[id]=next;
 }
 /* What a scenario of the person's own stores of its fields `next`: a blank only where `was`, the copy before, held the field, so that
    the settling can tell a word emptied from one never written. */
@@ -88,7 +96,8 @@ function keepEditsOver(){
       if(!keys.length || (!rec && !of)) return;
       if(rec){
         const seen=only(rec.seen);
-        rec=Object.assign({r:rec.r, was:only(rec.was)}, Object.keys(seen).length ? {seen:seen} : null);
+        rec=Object.assign({r:rec.r, was:only(rec.was)}, Object.keys(seen).length ? {seen:seen} : null,
+          Object.keys(seen).length && rec.kept!=null ? {kept:rec.kept} : null);
       }
       if(of && !(rec && keys.every(k=>k in rec.was))){
         if(rev===undefined) rev=revOf(storedCatalog());
@@ -132,5 +141,6 @@ export {
   teamTextHash,
   editsOverSent,
   scenarioFields,
-  revOf
+  revOf,
+  behindEdit
 };

@@ -59,7 +59,8 @@ function paxSurname(full){
     return said.slice(at).join(" ");
   }
   if(first.includes(" ") && PAX_PARTICLE.test(first.split(" ")[0])) return first;
-  const words=String(full||"").split(" ").slice(1).map(w=>w.replace(/[()\[\]{}]/g,"").replace(/,+$/,"")).filter(w=>/\p{L}/u.test(w)); /* plant:pax-words */
+  /* A group in brackets says something about the person and goes whole. */
+  const words=String(full||"").replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}/g," ").trim().split(/\s+/).slice(1).map(w=>w.replace(/[()\[\]{}]/g,"").replace(/,+$/,"")).filter(w=>/\p{L}/u.test(w)); /* plant:pax-words */
   while(words.length && /^(jr|sr|jnr|snr|ii|iii|iv|md|phd)\.?$/i.test(words[words.length-1])) words.pop();
   while(words.length>1 && (/^\p{L}\.?$/u.test(words[0]) || SECOND_GIVEN.has(words[0].toLowerCase()))) words.shift();
   return words.join(" ");

@@ -6,7 +6,7 @@ import { intentIdAt, BASE_STORE } from "./intent-id.js";
 import { CONTENT_LANGS, catalogLangs, intentFieldKey, INTENT_TEXT_FIELDS, INTENT_BLANK_CLEARS } from "./content-model.js";
 import { normalizeCardIntents } from "./card-intent.js";
 import { flagSha256 } from "./card-flag.js";
-import { cardValue, keptOver, revOf, wroteOver } from "./edit-over.js";
+import { behindEdit, cardValue, keptOver, revOf, teamTextHash, wroteOver } from "./edit-over.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
@@ -22,7 +22,7 @@ import { v2AltLabel, v2BracketLines, v2CatKey, v2PlainMarker } from "./catalog-v
    that is gone has nothing left to mark, and the desk is told how many went. */
 const ID_LISTS=["favourites","hidden","cardOrder","removed"];
 const CARRIED="eCarriedNow";
-let bootStars=0, bootKept=0;
+let bootKept=0;
 
 function renameCard(from,to){
   const ov=pack.overrides||{};
@@ -202,11 +202,12 @@ function rescuedId(id,edit,alive,removed){
 }
 /* The card an edit was written against: BASE_M while the catalog being put down is still in it,
    else the copy the desk's own save kept (pack.js keepEditBases). One with neither stays dormant. */
-function rescueEdits(alive,pin,lost){
+function rescueEdits(alive,pin,lost,rev){
   const ov=pack.overrides||{}, removed=new Set(pack.removed||[]), bases=pack.editBases||{};
   let kept=0;
   Object.keys(ov).forEach(id=>{
     if(alive.has(id) || removed.has(id)) return;
+    if(behindEdit(id,rev)) return; /* plant:behind-no-rescue */
     const base=BASE_M.find(m=>m.id===id) || bases[id];
     if(!base) return;
     const full=Object.assign({},base,ov[id]), own={};
@@ -288,7 +289,10 @@ function keepShape(o,m,b,shape,bodies,left,took,all){
 function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
   const q=pack.unanswered||(pack.unanswered={}), rec=q[id];
   if(answered){ delete q[id]; return false; }
-  const left=bodyKeys.filter(k=>o[k]!=null && !same(k,o[k],m[k]));
+  // A text answered with Keep mine, on this computer or another, is not asked about again.
+  const seen=((pack.editOver||{})[id]||{}).seen||{};
+  let left=bodyKeys.filter(k=>o[k]!=null && !same(k,o[k],m[k]));
+  left=left.filter(k=>seen[k]!==teamTextHash(m[k])); /* plant:answered-not-asked */
   const moved=left.filter(k=>b && !same(k,b[k],m[k]));
   if(!left.length){ delete q[id]; return false; }
   const was={};
@@ -358,6 +362,7 @@ function settleEdits(c,list,was){
     const m=now.get(id), o=ov[id];
     if(!m || !o || typeof o!=="object") return;
     const b=old.get(id)||bases[id]||null, took=!!takes && takes.has(id);
+    if(!took && behindEdit(id,rev)) return; /* plant:behind-no-settle */
     const bodies=bodyKeys.filter(k=>k in o), shape=bodies.length ? editShape(o,b,bodies) : null, had=Object.keys(o);
     Object.keys(o).forEach(k=>{
       if(!settled(k) || (shape && SHAPE.indexOf(k)>-1)) return;
@@ -367,7 +372,7 @@ function settleEdits(c,list,was){
     // What the shape's keeping put in the edit is the team's text before this one, and is recorded as that.
     wroteOver("editOver",id,Object.keys(o).filter(k=>had.indexOf(k)<0),b ? k=>cardValue(b,k) : null,rev);
     const kept=!!keptFor.get(c) && keptFor.get(c).has(id);
-    if(kept) bodies.filter(k=>k in o && b && !same(k,b[k],m[k])).forEach(k=>keptOver(id,k,m[k]));
+    if(kept) bodies.filter(k=>k in o && b && !same(k,b[k],m[k])).forEach(k=>keptOver(id,k,m[k],rev));
     if(noteChoice(c,id,o,b,m,bodyKeys,same,took || kept)) moved++; /* plant:choice-noted */
     // The date stays with what is left of the edit, and alone is no edit.
     if(!Object.keys(o).some(k=>k!=="changedAt")){ delete ov[id]; moved++; }
@@ -470,7 +475,7 @@ function carryCardLayer(c){
     const o=pack.overrides[id];
     if(o&&o.intents) o.intents=pin(id,o.intents);
   });
-  const kept=rescueEdits(alive,pin,lost);
+  const kept=rescueEdits(alive,pin,lost,revOf(c));
   setLinksAside(lost);
   carryIntentLayer(find);
   keepOwnShelves((c&&c.categories)||{});
@@ -479,8 +484,7 @@ function carryCardLayer(c){
   return alive;
 }
 /** The boot half, for a layer that arrives with no activation: a 1.16.7 desk's keys copied across,
- *  or a build carrying a new edition of its own catalog. Before the first rebuild, which is what
- *  drops a star whose card is not here. */
+ *  or a build carrying a new edition of its own catalog. Before the first rebuild. */
 function carryAtBoot(){
   rebuildBaseCards();
   if(BASE_M.length){
@@ -490,10 +494,9 @@ function carryAtBoot(){
     // The edition this build replaced is not here to read, so no own card counts as one it already held.
     const settled=[settleEdits(null,BASE_M,[]), settleScenarios(storedCatalog())].some(Boolean);
     // No catalog is put down here, so the links stay as written: the boot re-pins nothing.
-    bootKept=rescueEdits(alive,(id,l)=>l,{});
+    bootKept=rescueEdits(alive,(id,l)=>l,{},revOf(storedCatalog()));
     if(bootKept) keepOwnShelves(BASE_CATS);
     if(moved+bootKept || settled) savePack();
-    bootStars=(pack.favourites||[]).filter(id=>!alive.has(id)).length;
   }
   tellCarried();
 }
@@ -504,7 +507,7 @@ function settleSynced(){
   return !!moved[1];   // a scenario of the person's own went: the order is read again
 }
 function tellCarried(){
-  let kept=bootKept, stars=bootStars;
+  let kept=bootKept, stars=0;
   try{
     const v=JSON.parse(ssGet(CARRIED)||"null");
     ssDel(CARRIED);

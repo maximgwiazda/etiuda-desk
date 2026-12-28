@@ -18,6 +18,7 @@ import { animateFoldAll } from "./list-pointer.js";
 import { tabs, addTab, closeTabById, closeOtherTabs, reopenClosedTab, closedTabCount, beginTabRename, clearTabRename } from "./tabs.js";
 import { intentIdAt, intentIdxOfId } from "./intent-id.js";
 import { hooks } from "./hooks.js";
+import { eHost } from "./host.js";
 import { pickCategory } from "./pills-bar.js";
 import { isFavourite, pack } from "./pack.js";
 import { intentPickedLine } from "./intent-text.js";
@@ -263,7 +264,7 @@ function tabRows(tab){
   rows.push("-");
   rows.push({ label:t("New tab"), act:()=>addTab() });
   rows.push("-");
-  rows.push({ label:t("Close this tab"), act:()=>closeTabById(id), key:"Ctrl+W" }); /* plant:tab-close-key */
+  rows.push({ label:t("Close this tab"), act:()=>closeTabById(id), key:eHost() ? "Ctrl+W" : "" }); /* plant:tab-close-key */
   if(tabs.length>1) rows.push({ label:t("Close the other tabs"), act:()=>closeOtherTabs(id) });
   if(closedTabCount()) rows.push({ label:t("Reopen the last closed tab"), act:()=>reopenClosedTab() });
   return rows;

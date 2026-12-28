@@ -531,7 +531,9 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   check("30 a card this desk had removed, which the edition then retires, stays removed: out of the export as it was",
     !!gone && gone.cards.map(c => c.id).join(",") === "c-a,c-c",
     gone ? gone.cards.map(c => c.id).join(",") : "nothing");
-  fresh(); land(edition([], ["c-c"]));
+  fresh();
+  (await import(MOD("catalog-scope.js"))).carryCatalogState(CT.parseCatalogFile(JSON.stringify(edition([], ["c-c"]))), true);
+  land(edition([], ["c-c"]));
   check("31 control: an edition that drops the card instead, unedited, takes its star and its count, as it always did",
     listed() === "c-a,c-b" && PK.pack.favourites.join(",") === "c-b" && !("c-c" in PK.pack.useCounts),
     listed() + " | " + PK.pack.favourites.join(",") + " | " + JSON.stringify(PK.pack.useCounts));
@@ -981,7 +983,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     tags: { "t-rep": { r: 1, was: { "clause.en": "repair 14" } }, "t-op": { r: 1, was: { "label.en": "Orders 14" } } } });
   check("56 an edit names to the leader the text it was written over once the team's has moved, and still after Keep mine; none while it has not, null where it is not known; a reset takes the record and its Undo brings it back",
     JSON.stringify(over56) === JSON.stringify(["null", want56, want56]) && asked56 && !PK.pack.unanswered["c-a"] && !reset56 && JSON.stringify(PK.pack.editOver["c-a"]) === kept56
-      && kept56 === JSON.stringify({ r: 1, was: { en: "It costs 14." }, seen: { en: EO.teamTextHash("It costs 18.") } }) && bad56.length === 0,
+      && kept56 === JSON.stringify({ r: 1, was: { en: "It costs 14." }, seen: { en: EO.teamTextHash("It costs 18.") }, kept: 2 }) && bad56.length === 0,
     over56.join(" // ") + " | " + kept56 + " | " + JSON.stringify([asked56, reset56, bad56]));
   if (!PLANTS_ON) console.log("  SKIP 56p lifting plant:over-sent turns 56 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("catalog-file.js", "over-sent", "", M => overOf(M));
@@ -1071,7 +1073,10 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     lib.versionNote(note, "r", lib.sha("sent"), noted);
     const waits = lib.waitingItems(note, "r", "sent", null, was);
     fs.rmSync(dir, { recursive: true, force: true });
-    return [stands, said, await overOf(), kept && waits.length === 0];
+    /* The whole record rides with its edit, what a Keep mine noted included. */
+    const record = { r: 4, was: { en: "x" }, seen: { en: "1" }, kept: 5 };
+    const round = JSON.parse(lib.layerText(lib.localItems({ [LK]: JSON.stringify({ overrides: { "c-a": { en: "y" } }, editOver: { "c-a": record } }) }), LK)).editOver["c-a"];
+    return [stands, said, await overOf(), kept && waits.length === 0 && JSON.stringify(round) === JSON.stringify(record)];
   };
   const got60 = await parted(SY);
   const want60 = ["Second words.,mending again", JSON.stringify({ cards: { "c-a": { r: 4, was: { "body.en": "It costs 14." } } }, tags: { "t-rep": { r: 4, was: { "clause.en": "repair 14" } } } }),

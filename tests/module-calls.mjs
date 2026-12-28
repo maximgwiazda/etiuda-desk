@@ -2679,11 +2679,10 @@ const CARD_B = {
 }
 
 /* ------------------------------------------------------------------ favourites.js
-   THE DATA-LOSS INVARIANT, in the module's own words: departed ids take their stars "but ONLY
-   while a CATALOG is loaded. Pruning without one treats every card as deleted, so a single boot
-   after an eject, a missing sibling or a failed import silently erases the lot. Custom cards do
-   not count as a catalog." Both halves are asserted, because the half that matters is the one
-   where nothing is pruned. */
+   THE DATA-LOSS INVARIANT, in the module's own words: a star stays through a redraw, and departed ids
+   take their tallies "but ONLY while a CATALOG is loaded. Pruning without one treats every card as
+   deleted, so a single boot after an eject, a missing sibling or a failed import silently erases the
+   lot. Custom cards do not count as a catalog." */
 {
   const F = await import(MOD("favourites.js"));
   const P = await import(MOD("pack.js"));
@@ -2693,15 +2692,22 @@ const CARD_B = {
     A.setCards(cards); P.pack.favourites = favs;
     try { return fn(); } finally { A.setCards(hadCards); P.pack.favourites = hadFavs; }
   };
-  check("favourites.js", "a star on a card that has departed the catalog is pruned",
+  /* The stars and counts a redraw leaves, one count of them on a card the desk does not have. */
+  const starsAndCounts = () => {
+    const had = P.pack.useCounts;
+    P.pack.useCounts = { departed: 3 };
+    try { F.syncFavouritesMeta(); return P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts); }
+    finally { P.pack.useCounts = had; }
+  };
+  check("favourites.js", "a star on a card this catalog does not have stays through a redraw, and its counts go",
     () => withDesk([{ id: "k1", c: "bay" }, { id: "k2", c: "bay" }], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1"); }));
+      () => eq(starsAndCounts(), "k1,departed|{}")));
   check("favourites.js", "but with no catalog loaded NOTHING is pruned, or an eject erases the lot",
     () => withDesk([{ id: "k1", c: "bay", _custom: true }], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1,departed"); }));
+      () => eq(starsAndCounts(), 'k1,departed|{"departed":3}')));
   check("favourites.js", "and an empty desk prunes nothing either",
     () => withDesk([], ["k1", "departed"],
-      () => { F.syncFavouritesMeta(); return eq(P.pack.favourites.join(","), "k1,departed"); }));
+      () => eq(starsAndCounts(), 'k1,departed|{"departed":3}')));
 
   /* A RETIRED CARD IS ASLEEP (C07): in no list, yet alive for everything personal that follows a
      card. The two catalogs differ by the flag alone, so the flag is what each leg holds. */
@@ -2715,17 +2721,17 @@ const CARD_B = {
     finally { P.BASE_M.length = 0; hadBase.forEach(m => P.BASE_M.push(m));
       P.pack.useCounts = hadCounts; P.pack.useAt = hadAt; P.pack.removed = hadRemoved; }
   };
-  check("favourites.js", "a retired card keeps its star and its counts while it is in no list, and a departed one loses both",
+  check("favourites.js", "a retired card keeps its star and its counts while it is in no list, and a departed one loses its counts",
     () => asleepDesk(true, () => {
       F.syncFavouritesMeta();
       return eq(P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts) + "|" + JSON.stringify(P.pack.useAt),
-        'k1,k2|{"k1":2,"k2":5}|{"k2":"2026-09-01"}');
+        'k1,k2,departed|{"k1":2,"k2":5}|{"k2":"2026-09-01"}');
     }));
-  check("favourites.js", "CONTROL: the same card with no flag is a departed one, and its star and counts go",
+  check("favourites.js", "CONTROL: the same card with no flag is a departed one, and its counts go",
     () => asleepDesk(false, () => {
       F.syncFavouritesMeta();
       return eq(P.pack.favourites.join(",") + "|" + JSON.stringify(P.pack.useCounts) + "|" + JSON.stringify(P.pack.useAt),
-        'k1|{"k1":2}|{}');
+        'k1,k2,departed|{"k1":2}|{}');
     }));
   check("favourites.js", "and its day counts, which the picker's 28 days are summed from, wait for it too, while a departed card's go",
     () => asleepDesk(true, () => {
@@ -6399,7 +6405,20 @@ const CARD_B = {
       const typed = [PK.pack.facts, panel.classList.contains("editing"), ta.value];
       go("factsCancelBtn"); go("factsEditBtn"); go("factsResetBtn"); press();
       const untouched = [PK.pack.facts, panel.classList.contains("editing")];
-      return eq(JSON.stringify(typed.concat(untouched)), JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false]));
+      /* Typed again after the Reset, before Undo: both typings stand. */
+      go("factsEditBtn"); ta.value = "SAVED LINE\nFIRST"; go("factsResetBtn");
+      go("factsEditBtn"); ta.value = "SECOND\n" + ta.value; press();
+      const both = ["SAVED LINE", "FIRST", "SECOND"].every(l => ta.value.split("\n").filter(x => x === l).length === 1) && panel.classList.contains("editing");
+      go("factsCancelBtn");
+      /* Saved again after the Reset, before Undo; and typed again after Cancel, before its Undo. */
+      const has = (text, ...lines) => lines.every(l => String(text).split("\n").filter(x => x === l).length === 1);
+      go("factsEditBtn"); go("factsResetBtn"); go("factsEditBtn"); ta.value = "THIRD\n" + ta.value; go("factsSaveBtn"); press();
+      const savedBoth = has(PK.pack.facts, "SAVED LINE", "THIRD");
+      go("factsEditBtn"); ta.value += "\nFOURTH"; go("factsCancelBtn"); go("factsEditBtn"); ta.value = "FIFTH\n" + ta.value; press();
+      const cancelBoth = has(ta.value, "SAVED LINE", "FOURTH", "FIFTH");
+      go("factsCancelBtn");
+      return eq(JSON.stringify(typed.concat(untouched, both, savedBoth, cancelBoth)),
+        JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false, true, true, true]));
     };
     check("facts.js", "1022u6 Reset's Undo puts the saved Quick facts back, and what was typed with them, in an open editor", () => resetUndo(FX));
     if (PLANTS_ON) await check("facts.js", "1022u6p without the draft Reset's Undo keeps, the typing is lost",
@@ -7063,9 +7082,17 @@ const CARD_B = {
 
     const SCK = await import(MOD("shortcuts.js")), SLK = await import(MOD("shortcuts-list.js"));
     const closeKeyTold = M => {
-      const row = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab");
       const def = SCK.SC_DEFS.find(d => d.id === "tabClose"), grp = SLK.SC_GROUPS.find(g => g.ids.indexOf("tabClose") >= 0);
-      return eq([row && row.key, def && SCK.formatActionChord("tabClose"), def && def.fixed, grp && grp.head].join("|"), "Ctrl+W|Ctrl+W|1|Tabs and the customer");
+      /* In a browser the chord closes the browser's own tab, so neither place tells it there. */
+      const hadHost = window.E_HOST;
+      delete window.E_HOST;
+      const web = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab"), webList = SLK.shortcutsListHtml("").indexOf('data-sc="tabClose"') >= 0;
+      window.E_HOST = {};
+      let row = null, list = false;
+      try{ row = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab"); list = SLK.shortcutsListHtml("").indexOf('data-sc="tabClose"') >= 0; }
+      finally{ if (hadHost === undefined) delete window.E_HOST; else window.E_HOST = hadHost; }
+      return eq([row && row.key, list, def && SCK.formatActionChord("tabClose"), def && def.fixed, grp && grp.head, (web && web.key) || "none", webList].join("|"),
+        "Ctrl+W|true|Ctrl+W|1|Tabs and the customer|none|false");
     };
     check("context-menu.js", "1022u7 Ctrl+W is told: a fixed row among the tabs in Keyboard shortcuts, and beside Close this tab in the tab's menu", () => closeKeyTold(CX));
     if (PLANTS_ON) await check("context-menu.js", "1022u7p the tab's menu without the key beside it is seen",
