@@ -22974,13 +22974,600 @@ What is typed here stays in this browser.`;
     });
   }
 
+  // src/modules/launch-mark.js
+  var launch_mark_exports = {};
+  __export(launch_mark_exports, {
+    launchMark: () => launchMark,
+    launchState: () => launchState,
+    whenLaunchLanded: () => whenLaunchLanded
+  });
+
+  // src/modules/the-logo.js
+  var the_logo_exports = {};
+  __export(the_logo_exports, {
+    logo: () => logo
+  });
+  var import_turning = __toESM(require_turning());
+  var import_logo = __toESM(require_logo());
+  var logo = (0, import_logo.default)(import_turning.default);
+
+  // src/modules/launch-mark.js
+  var LAUNCH_QUICK_MS = 140;
+  var BIG = 300;
+  var TIMING = {
+    FADE_IN: 0.45,
+    RISE: 0.7,
+    GROW: 0.9,
+    TURN: 2.05,
+    FLY: 1.95,
+    BAND: 2.05,
+    BAND_IN: 0.55,
+    INK: 2.3,
+    LAND: 2.9,
+    ARRIVE: 3.25
+  };
+  var FAILSAFE_MS = Math.round(TIMING.ARRIVE * 1e3) + 1500;
+  var START_MS = 120;
+  var LATE_MS = 100;
+  var START_LATES = 4;
+  var rgb = (c) => "rgb(" + c.join(",") + ")";
+  var cl = (x) => Math.max(0, Math.min(1, x));
+  var ease = (x) => {
+    const u = cl(x);
+    return u * u * (3 - 2 * u);
+  };
+  var eo = (x) => 1 - Math.pow(1 - cl(x), 3);
+  var eio = (x) => {
+    const u = cl(x);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  };
+  var lerpAt = (a, b, f) => ({
+    cx: a.cx + (b.cx - a.cx) * f,
+    cy: a.cy + (b.cy - a.cy) * f,
+    w: a.w * Math.pow(b.w / a.w, f),
+    h: a.h * Math.pow(b.h / a.h, f)
+  });
+  function onPixel(v) {
+    const dpr = typeof globalThis !== "undefined" && globalThis.devicePixelRatio || 1;
+    return Math.round(v * dpr) / dpr;
+  }
+  var brandTile = () => typeof document !== "undefined" && typeof document.querySelector === "function" ? document.querySelector(".brand-tile") : null;
+  function cornerTarget() {
+    const tile = brandTile(), q = tile ? tile.getBoundingClientRect() : { left: 14, top: 6, width: 25, height: 25 };
+    const x0 = onPixel(q.left), y0 = onPixel(q.top), x1 = onPixel(q.left + q.width), y1 = onPixel(q.top + q.height);
+    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+  }
+  function bigTarget(W, H) {
+    const w = W || 1280, h = H || 880;
+    return { cx: w / 2, cy: h / 2 - 10, w: BIG, h: BIG };
+  }
+  function cornerPhase(t2) {
+    return logo.TURN_RATE * (t2 - TIMING.TURN);
+  }
+  var settle = (x) => {
+    const u = 1 - cl(x);
+    return 1 - Math.pow(u, 6) * (1 + 6 * (1 - u));
+  };
+  function figureAt(t2, W, H) {
+    const big = bigTarget(W, H);
+    const phi = t2 < TIMING.TURN ? -Math.PI * 0.85 * (1 - eio(t2 / TIMING.TURN)) : cornerPhase(t2);
+    const band = ease((t2 - TIMING.BAND) / TIMING.BAND_IN);
+    const ink = ease((t2 - TIMING.INK) / (TIMING.LAND - TIMING.INK));
+    if (t2 < TIMING.FLY) {
+      const grown = big.w * (0.9 + 0.1 * eo(t2 / TIMING.GROW));
+      return {
+        cx: big.cx,
+        cy: big.cy + 18 * (1 - eo(t2 / TIMING.RISE)),
+        w: grown,
+        h: grown,
+        phi,
+        band,
+        ink,
+        alpha: ease(t2 / TIMING.FADE_IN)
+      };
+    }
+    const c0 = cornerTarget();
+    if (t2 < TIMING.LAND) {
+      const f = settle((t2 - TIMING.FLY) / (TIMING.LAND - TIMING.FLY));
+      const geom = lerpAt(big, c0, f);
+      const arc = Math.sin(Math.PI * f) * 40;
+      return { cx: geom.cx - arc * 0.3, cy: geom.cy - arc, w: geom.w, h: geom.h, phi, band, ink, alpha: 1 };
+    }
+    return { cx: c0.cx, cy: c0.cy, w: c0.w, h: c0.h, phi, band: 1, ink: 1, alpha: 1 };
+  }
+  function getGroundRgb(doc) {
+    if (doc && doc.documentElement) {
+      const theme = typeof doc.documentElement.getAttribute === "function" ? doc.documentElement.getAttribute("data-theme") : doc.documentElement.attrs && doc.documentElement.attrs["data-theme"];
+      if (theme === "dark") {
+        return [15, 16, 19];
+      }
+    }
+    return [247, 248, 250];
+  }
+  var lmK = null;
+  var lmLandWait = [];
+  function lmLanded() {
+    const w = lmLandWait;
+    lmLandWait = [];
+    w.forEach((fn) => setTimeout(fn, 0));
+  }
+  function whenLaunchLanded(fn) {
+    if (currentOpeningFig == null) {
+      fn();
+      return;
+    }
+    let done = false;
+    const once = () => {
+      if (!done) {
+        done = true;
+        fn();
+      }
+    };
+    lmLandWait.push(once);
+    setTimeout(once, 2 * FAILSAFE_MS);
+  }
+  var currentOpeningFig = null;
+  var launchStateRecord = { reason: "", ms: 0, first: 0 };
+  function launchMark(opts) {
+    const o = opts || {};
+    const doc = typeof document !== "undefined" ? document : null;
+    const win = typeof window !== "undefined" ? window : null;
+    const body = doc && doc.body;
+    const quiet2 = o.still || (() => doc && doc.documentElement && doc.documentElement.classList.contains("e-still") || false);
+    const isStillMotion = typeof quiet2 === "function" ? quiet2() : !!quiet2;
+    const isCovered = () => typeof o.covered === "function" ? !!o.covered() : false;
+    if (body && body.classList) {
+      body.classList.add("e-launch");
+    }
+    const state = {
+      reason: null,
+      ended: false,
+      skipped: false,
+      ms: 0,
+      isStill: isStillMotion
+    };
+    const t0 = win && win.performance ? win.performance.now() : Date.now();
+    launchStateRecord.first = 0;
+    let rafId = 0;
+    let failsafeTimer = 0;
+    let coverHoldTimer = 0;
+    let veil = null;
+    let canvas = null;
+    let ctx = null;
+    let openingMs = 0;
+    let lastFrameTime = t0;
+    let framed = false, lates = 0;
+    const off = [];
+    const on = (el, ev, fn, opt) => {
+      if (el && el.addEventListener) {
+        el.addEventListener(ev, fn, opt);
+        off.push(() => el.removeEventListener(ev, fn, opt));
+      }
+    };
+    let held3 = "";
+    const loose = () => {
+      const a = doc && doc.activeElement;
+      return !a || a === body || a === (doc && doc.documentElement);
+    };
+    const hold = (e) => {
+      const k = e.key, gr = !!(e.getModifierState && e.getModifierState("AltGraph"));
+      if (typeof k === "string" && k.length === 1 && (gr || !(e.ctrlKey || e.metaKey || e.altKey)) && !e.isComposing && loose()) {
+        held3 += k;
+        e.preventDefault();
+      }
+    };
+    const unhold = () => {
+      if (win && win.removeEventListener) win.removeEventListener("keydown", hold, true);
+    };
+    if (o.focus && win && win.addEventListener) win.addEventListener("keydown", hold, true);
+    const W = win && win.innerWidth || 1280;
+    const H = win && win.innerHeight || 880;
+    currentOpeningFig = isStillMotion ? { cx: 0, cy: 0, w: 0, h: 0, phi: 0 } : figureAt(0, W, H);
+    let stripAt = -1;
+    function stripBottom() {
+      if (stripAt < 0) {
+        const tile = brandTile();
+        const row2 = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
+        stripAt = row2 ? row2.getBoundingClientRect().bottom : 0;
+      }
+      return onPixel(stripAt);
+    }
+    let ink = null, markOn = null;
+    function drawMark(fig, dpr, gap2) {
+      if (!ink) {
+        const tile = brandTile();
+        ink = tile ? logo.inkOf(tile) : ["#ffffff", "#ffffff"];
+      }
+      if (!markOn) markOn = logo.flightMark(o.app);
+      markOn(ctx, {
+        x: (fig.cx - fig.w / 2) * dpr,
+        y: (fig.cy - fig.h / 2) * dpr,
+        w: fig.w * dpr,
+        h: fig.h * dpr,
+        turn: fig.phi,
+        alpha: fig.alpha,
+        ink,
+        inked: fig.ink,
+        ratio: dpr,
+        gap: gap2
+      });
+    }
+    let landed = false;
+    function landOnCorner() {
+      if (landed || !veil) return;
+      landed = true;
+      const strip = stripBottom();
+      if (veil.style && veil.style.setProperty) {
+        if (strip) veil.style.setProperty("--e-launch-strip", strip + "px");
+        if (veil.style.removeProperty) veil.style.removeProperty("background-color");
+      }
+      if (body && body.classList) body.classList.add("e-launch-landed");
+      logo.holdHeader(false);
+      if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    let finishing = false;
+    function finishOnCorner() {
+      const fig = currentOpeningFig, strip = fig && fig.band > 0 ? stripBottom() : 0;
+      if (landed || !veil || !canvas || !strip || !body || fig.cy + fig.h / 2 > strip) return false;
+      finishing = true;
+      if (veil.style && veil.style.setProperty) {
+        veil.style.setProperty("clip-path", "inset(" + strip + "px 0 0 0)");
+        if (veil.style.removeProperty) veil.style.removeProperty("background-color");
+      }
+      canvas.classList.add("e-finishing");
+      body.appendChild(canvas);
+      body.classList.add("e-launch-finishing");
+      if (win && win.requestAnimationFrame) rafId = win.requestAnimationFrame(renderFrame);
+      setTimeout(() => {
+        if (finishing) finished();
+      }, 600);
+      return true;
+    }
+    function finished() {
+      finishing = false;
+      landed = true;
+      if (canvas && canvas.remove) canvas.remove();
+      if (body && body.classList) body.classList.remove("e-launch-finishing");
+      logo.holdHeader(false);
+      lmLanded();
+    }
+    function giveWay(reason) {
+      if (state.ended) return;
+      state.ended = true;
+      state.reason = reason;
+      launchStateRecord.reason = reason;
+      if (reason === "key" || reason === "click" || reason === "wheel") {
+        state.skipped = true;
+      }
+      off.forEach((f) => f());
+      unhold();
+      if (failsafeTimer && typeof clearTimeout === "function") {
+        clearTimeout(failsafeTimer);
+        failsafeTimer = 0;
+      }
+      if (coverHoldTimer && typeof clearTimeout === "function") {
+        clearTimeout(coverHoldTimer);
+        coverHoldTimer = 0;
+      }
+      const now2 = win && win.performance ? win.performance.now() : Date.now();
+      state.ms = Math.round(now2 - t0);
+      launchStateRecord.ms = state.ms;
+      lmK = null;
+      if (rafId && win && win.cancelAnimationFrame) {
+        win.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const finalPhi = isStillMotion ? 0 : currentOpeningFig ? currentOpeningFig.phi : 0;
+      logo.setMarkTurn(finalPhi, isStillMotion ? null : lastFrameTime);
+      const quick = reason === "key" || reason === "click" || reason === "wheel";
+      if (!(quick && finishOnCorner())) {
+        landOnCorner();
+        logo.holdHeader(false);
+      }
+      const outMs = quick ? LAUNCH_QUICK_MS : isStillMotion || reason === "still" ? 0 : 350;
+      if (outMs === 0) {
+        if (body && body.classList) {
+          body.classList.remove("e-launch");
+          body.classList.remove("e-launch-out");
+          body.classList.remove("e-launch-landed");
+        }
+        if (body && body.style && body.style.removeProperty) {
+          body.style.removeProperty("--e-launch-out");
+        }
+        if (veil && veil.remove) veil.remove();
+      } else {
+        if (body && body.style && body.style.setProperty) {
+          body.style.setProperty("--e-launch-out", outMs + "ms");
+        }
+        if (body && body.classList) {
+          body.classList.add("e-launch-out");
+          body.classList.remove("e-launch");
+        }
+        if (veil) {
+          if (veil.classList) veil.classList.add("e-going");
+          setTimeout(() => {
+            if (veil && veil.remove) veil.remove();
+            if (body && body.classList) {
+              body.classList.remove("e-launch-out");
+              body.classList.remove("e-launch-landed");
+            }
+            if (body && body.style && body.style.removeProperty) {
+              body.style.removeProperty("--e-launch-out");
+            }
+          }, outMs);
+        } else {
+          if (body && body.classList) {
+            body.classList.remove("e-launch-out");
+          }
+        }
+      }
+      if (!finishing) lmLanded();
+    }
+    const armFailsafe = (ms) => {
+      if (typeof setTimeout === "function") {
+        if (failsafeTimer) clearTimeout(failsafeTimer);
+        failsafeTimer = setTimeout(() => giveWay("failsafe"), ms);
+      }
+    };
+    const waitReady = win && win.__stubNoFramesAndNeverReady ? new Promise(() => {
+    }) : Promise.resolve(o.ready);
+    waitReady.then(() => {
+      unhold();
+      const f = typeof o.focus === "function" ? o.focus() : o.focus;
+      if (f && loose()) {
+        if (f.focus) f.focus({ preventScroll: true });
+        if (held3 && typeof f.value === "string") {
+          f.value += held3;
+          const Ev = win && win.Event || (typeof Event !== "undefined" ? Event : null);
+          if (typeof Ev === "function" && f.dispatchEvent) f.dispatchEvent(new Ev("input", { bubbles: true }));
+        }
+      }
+    });
+    const controlOf = (node) => {
+      for (let n = node; n && n !== body && n !== (doc && doc.documentElement); n = n.parentNode) {
+        if (veil && (n === veil || veil.contains && veil.contains(n))) continue;
+        const tag = String(n.tagName || "").toLowerCase();
+        if (tag === "button" || tag === "a" || tag === "input" || tag === "select" || tag === "textarea") return n;
+        if (typeof n.getAttribute === "function" && n.getAttribute("role") === "button") return n;
+        const cls = " " + (typeof n.className === "string" ? n.className : "") + " ";
+        if (cls.indexOf(" card ") >= 0 || cls.indexOf(" pill ") >= 0) return n;
+      }
+      return null;
+    };
+    const controlUnder = (e) => {
+      if (!e || typeof e.clientX !== "number" || !doc || typeof doc.elementFromPoint !== "function") return null;
+      return controlOf(doc.elementFromPoint(e.clientX, e.clientY));
+    };
+    on(win, "pointerdown", (e) => {
+      const onVeil = !!(veil && (e.target === veil || veil.contains && veil.contains(e.target)));
+      giveWay("click");
+      const ctrl = controlUnder(e);
+      if (ctrl) {
+        if (typeof ctrl.focus === "function") {
+          try {
+            ctrl.focus({ preventScroll: true });
+          } catch (_) {
+            try {
+              ctrl.focus();
+            } catch (__) {
+            }
+          }
+        }
+        if (onVeil && (e.button == null || e.button === 0) && win && win.addEventListener) {
+          const onUp = (u) => {
+            win.removeEventListener("pointerup", onUp, true);
+            if (!u || u.button != null && u.button !== 0) return;
+            const at = controlUnder(u);
+            if (at !== ctrl) return;
+            const M2 = win.MouseEvent;
+            try {
+              if (typeof M2 === "function" && ctrl.dispatchEvent) {
+                ctrl.dispatchEvent(new M2("click", {
+                  bubbles: true,
+                  cancelable: true,
+                  view: win,
+                  button: 0,
+                  detail: 1,
+                  clientX: u.clientX,
+                  clientY: u.clientY,
+                  shiftKey: !!u.shiftKey,
+                  ctrlKey: !!u.ctrlKey,
+                  altKey: !!u.altKey,
+                  metaKey: !!u.metaKey
+                }));
+              } else if (typeof ctrl.click === "function") ctrl.click();
+            } catch (_) {
+            }
+          };
+          win.addEventListener("pointerup", onUp, true);
+        }
+      } else if (onVeil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+    on(win, "keydown", () => giveWay("key"), true);
+    on(win, "wheel", (e) => {
+      const x = e && e.clientX, y = e && e.clientY;
+      const dy = e ? +e.deltaY || 0 : 0;
+      const dx = e ? +e.deltaX || 0 : 0;
+      giveWay("wheel");
+      if (typeof x !== "number" || !doc || typeof doc.elementFromPoint !== "function") return;
+      for (let n = doc.elementFromPoint(x, y); n && n !== (doc && doc.documentElement); n = n.parentNode) {
+        if (n.id === "pageScroll") {
+          if (dy && typeof n.scrollTop === "number") n.scrollTop += dy;
+          if (dx && typeof n.scrollLeft === "number") n.scrollLeft += dx;
+          return;
+        }
+      }
+    }, { passive: true, capture: true });
+    if (win) {
+      win.__launchOpeningState = () => ({
+        get cx() {
+          return currentOpeningFig ? currentOpeningFig.cx : 0;
+        },
+        get cy() {
+          return currentOpeningFig ? currentOpeningFig.cy : 0;
+        },
+        get size() {
+          return currentOpeningFig ? currentOpeningFig.w : 0;
+        },
+        get phase() {
+          return currentOpeningFig ? currentOpeningFig.phi : 0;
+        },
+        get skipped() {
+          return !!state.skipped;
+        },
+        get ended() {
+          return !!state.ended;
+        },
+        get reason() {
+          return state.reason;
+        },
+        get isStill() {
+          return state.isStill;
+        },
+        get isFlightTurning() {
+          return !state.isStill && !state.ended;
+        }
+      });
+    }
+    armFailsafe(FAILSAFE_MS);
+    if (isStillMotion) {
+      const stillVeil = doc && doc.createElement ? doc.createElement("div") : null;
+      waitReady.then(() => giveWay("still"));
+      return {
+        giveWay,
+        veil: stillVeil,
+        get reason() {
+          return state.reason;
+        },
+        get ended() {
+          return state.ended;
+        },
+        get ms() {
+          return state.ms;
+        }
+      };
+    }
+    if (doc && doc.createElement && body && body.appendChild) {
+      veil = doc.createElement("div");
+      veil.className = "e-launch-veil" + (o.app ? " " + o.app : "");
+      canvas = doc.createElement("canvas");
+      canvas.className = "e-opening";
+      canvas.setAttribute("aria-hidden", "true");
+      veil.appendChild(canvas);
+      body.appendChild(veil);
+      ctx = canvas.getContext ? canvas.getContext("2d") : null;
+    }
+    lmK = { ms: 0 };
+    function renderFrame(now2) {
+      try {
+        drawFrame(now2);
+      } catch (err) {
+        giveWay("error");
+      }
+    }
+    function drawFrame(now2) {
+      if (state.ended && !finishing) return;
+      if (!launchStateRecord.first) launchStateRecord.first = now2;
+      const gap2 = Math.max(0, now2 - lastFrameTime), waited = !framed || openingMs < START_MS && gap2 > LATE_MS && lates++ < START_LATES;
+      const dt = waited ? Math.min(gap2, 1e3 / 60) : gap2;
+      framed = true;
+      lastFrameTime = Math.max(lastFrameTime, now2);
+      openingMs += dt;
+      if (waited) armFailsafe(FAILSAFE_MS - openingMs);
+      if (lmK) lmK.ms = openingMs;
+      const t2 = openingMs / 1e3;
+      const curW = win && win.innerWidth || 1280;
+      const curH = win && win.innerHeight || 880;
+      const fig = figureAt(t2, curW, curH);
+      currentOpeningFig = fig;
+      if (t2 >= TIMING.TURN && !landed) logo.setMarkTurn(fig.phi, lastFrameTime);
+      if (t2 >= TIMING.LAND) {
+        if (finishing) {
+          finished();
+          return;
+        }
+        landOnCorner();
+      }
+      if (ctx && canvas && !landed) {
+        const dpr = win && win.devicePixelRatio || 1;
+        const bw = Math.round(curW * dpr), bh = Math.round(curH * dpr);
+        if (canvas.width !== bw || canvas.height !== bh) {
+          canvas.width = bw;
+          canvas.height = bh;
+          if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          else if (ctx.scale) ctx.scale(dpr, dpr);
+        }
+        const ground = getGroundRgb(doc);
+        if (ctx.clearRect) ctx.clearRect(0, 0, curW, curH);
+        const strip = fig.band > 0 ? Math.round(stripBottom() * dpr) : 0;
+        if (strip && veil && veil.style && veil.style.setProperty) veil.style.setProperty("background-color", "transparent");
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = rgb(ground);
+        if (!finishing) ctx.fillRect(0, strip, bw, bh - strip);
+        if (strip) {
+          ctx.globalAlpha = 1 - fig.band;
+          ctx.fillRect(0, 0, bw, strip);
+          ctx.globalAlpha = 1;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawMark(fig, dpr, dt);
+      }
+      if (t2 >= TIMING.ARRIVE && !state.ended) {
+        waitReady.then(() => giveWay("time"));
+        return;
+      }
+      if ((!state.ended || finishing) && win && win.requestAnimationFrame) {
+        rafId = win.requestAnimationFrame(renderFrame);
+      }
+    }
+    let onScreen = typeof o.shown !== "function";
+    function startOpening() {
+      if (state.ended) return;
+      if (!onScreen) {
+        o.shown(() => {
+          onScreen = true;
+          startOpening();
+        });
+        return;
+      }
+      if (isCovered()) {
+        coverHoldTimer = setTimeout(startOpening, 150);
+        return;
+      }
+      lastFrameTime = win && win.performance ? win.performance.now() : Date.now();
+      if (win && !win.__stubNoFramesAndNeverReady && win.requestAnimationFrame) {
+        rafId = win.requestAnimationFrame(renderFrame);
+      }
+    }
+    logo.holdHeader(true);
+    startOpening();
+    return {
+      giveWay,
+      veil,
+      get reason() {
+        return state.reason;
+      },
+      get ended() {
+        return state.ended;
+      },
+      get ms() {
+        return state.ms;
+      }
+    };
+  }
+  function launchState() {
+    return launchStateRecord.reason ? { reason: launchStateRecord.reason, ms: launchStateRecord.ms, first: launchStateRecord.first } : null;
+  }
+
   // src/modules/update-offer.js
   var OFFERED = ["out", "downloading", "stopped", "ready", "preparing", "refused", "downloaded", "admin"];
   var ARRIVES = ["out", "stopped", "ready", "refused", "withdrawn", "downloaded"];
   var WAITS = ["out", "stopped", "ready", "preparing", "refused", "downloaded"];
   var VERSION_RE = /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-test\.[0-9]{1,3})?$/;
   var TICK_MS2 = 600;
-  var SAY_MS = 5e3;
   function updateHost() {
     const h = eHost();
     return h && typeof h.updateState === "function" ? h : null;
@@ -23419,8 +24006,11 @@ What is typed here stays in this browser.`;
   }
   function keys(e) {
     if (cover) {
-      const onMin = !!e.target && e.target.id === "winMin";
-      if (e.key !== "Tab" && !(onMin && (e.key === "Enter" || e.key === " "))) e.preventDefault();
+      const min = $("#winMin");
+      if (e.key === "Tab") {
+        e.preventDefault();
+        if (min && e.type === "keydown") min.focus({ preventScroll: true });
+      } else if (!(e.target === min && (e.key === "Enter" || e.key === " "))) e.preventDefault();
       e.stopImmediatePropagation();
       return;
     }
@@ -23456,10 +24046,12 @@ What is typed here stays in this browser.`;
       standing = { by: "self" };
       draw();
     }
-    if (standing || arrives(now)) {
-      timer2 = setTimeout(tick2, TICK_MS2);
-      if (timer2 && timer2.unref) timer2.unref();
-    }
+    if (standing || arrives(now)) later();
+  }
+  function later() {
+    clearTimeout(timer2);
+    timer2 = setTimeout(tick2, TICK_MS2);
+    if (timer2 && timer2.unref) timer2.unref();
   }
   function fold2(e) {
     if (!bub2 || !standing || question || !e.isTrusted) return;
@@ -23474,16 +24066,8 @@ What is typed here stays in this browser.`;
   function sayInstalled(version) {
     if (told) return;
     told = true;
-    const speak = () => {
-      if (document.querySelector && document.querySelector(".e-launch-veil")) {
-        const x = setTimeout(speak, 300);
-        if (x && x.unref) x.unref();
-        return;
-      }
-      toast(put2(t("Version {VERSION} is installed"), { VERSION: version }), SAY_MS);
-      act("closed", "installed");
-    };
-    speak();
+    whenLaunchLanded(() => sayAfterLoad(put2(t("Version {VERSION} is installed"), { VERSION: version })));
+    act("closed", "installed");
   }
   function syncUpdateOffer() {
     paintMarks();
@@ -23494,6 +24078,7 @@ What is typed here stays in this browser.`;
   }
   function take(v) {
     now = updateHost() ? updateRead(v) : { is: "unchecked", version: "" };
+    if (folded && folded !== keyOf(now)) folded = "";
     if (question && now.is !== "ready" && now.is !== "refused") question = null;
     if (standing && standing.by === "self" && now.is === "downloading") standing = null;
     if (pressed2) {
@@ -23512,7 +24097,7 @@ What is typed here stays in this browser.`;
   }
   function wireUpdateGap(with_) {
     desk = Object.assign(desk, with_);
-    tick2();
+    later();
   }
   function wireUpdateOffer() {
     const h = updateHost();
@@ -25734,7 +26319,7 @@ What is typed here stays in this browser.`;
     };
     const wireItemEvents = (cur) => {
       const buttons = [...el.querySelectorAll("[data-share-in]")];
-      const [later, decline, keep] = ["later", "decline", "keep"].map((k) => el.querySelector('[data-share-in="' + k + '"]'));
+      const [later2, decline, keep] = ["later", "decline", "keep"].map((k) => el.querySelector('[data-share-in="' + k + '"]'));
       const hold = (on) => {
         busy = on;
         buttons.forEach((b) => {
@@ -25746,7 +26331,7 @@ What is typed here stays in this browser.`;
         hold(false);
         if (closeShareIn === close) renderItem();
       };
-      later.onclick = () => close();
+      later2.onclick = () => close();
       decline.onclick = () => {
         why = "";
         answered(cur, "Declined: {TITLE}", () => {
@@ -29181,12 +29766,12 @@ What is typed here stays in this browser.`;
     const waits = [];
     edAtOnce(() => (Array.isArray(list2) ? list2 : []).forEach((h) => {
       if (!h || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
-      const later = () => {
+      const later2 = () => {
         h.waits = true;
         waits.push(h);
       };
       if (h.at !== eLayer()) {
-        later();
+        later2();
         return;
       }
       const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] };
@@ -29195,12 +29780,12 @@ What is typed here stays in this browser.`;
       try {
         line = open2[h.kind](h.entry);
       } catch (e) {
-        later();
+        later2();
         return;
       }
       const on = line ? null : h.entry;
       if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(on == null ? "" : on)) {
-        later();
+        later2();
         return;
       }
       if (line) {
@@ -36058,17 +36643,6 @@ What is typed here stays in this browser.`;
     aboutPageHtml: () => aboutPageHtml,
     openAbout: () => openAbout
   });
-
-  // src/modules/the-logo.js
-  var the_logo_exports = {};
-  __export(the_logo_exports, {
-    logo: () => logo
-  });
-  var import_turning = __toESM(require_turning());
-  var import_logo = __toESM(require_logo());
-  var logo = (0, import_logo.default)(import_turning.default);
-
-  // src/modules/about.js
   var TRADEMARK = { en: "Etiuda is a trademark of Max Gwiazda.", pl: "Etiuda jest znakiem towarowym Maksa Gwiazdy." };
   var LICENSOR = { en: "Licensor: Stardust Maxim Gwiazda, NIP 5242711262, Poland.", pl: "Licencjodawca: Stardust Maxim Gwiazda, NIP 5242711262, Polska." };
   var STARDUST_URL = "https://stardustcore.com";
@@ -39068,583 +39642,6 @@ What is typed here stays in this browser.`;
     return dialogStanding();
   }
 
-  // src/modules/launch-mark.js
-  var launch_mark_exports = {};
-  __export(launch_mark_exports, {
-    launchMark: () => launchMark,
-    launchState: () => launchState,
-    whenLaunchLanded: () => whenLaunchLanded
-  });
-  var LAUNCH_QUICK_MS = 140;
-  var BIG = 300;
-  var TIMING = {
-    FADE_IN: 0.45,
-    RISE: 0.7,
-    GROW: 0.9,
-    TURN: 2.05,
-    FLY: 1.95,
-    BAND: 2.05,
-    BAND_IN: 0.55,
-    INK: 2.3,
-    LAND: 2.9,
-    ARRIVE: 3.25
-  };
-  var FAILSAFE_MS = Math.round(TIMING.ARRIVE * 1e3) + 1500;
-  var START_MS = 120;
-  var LATE_MS = 100;
-  var START_LATES = 4;
-  var rgb = (c) => "rgb(" + c.join(",") + ")";
-  var cl = (x) => Math.max(0, Math.min(1, x));
-  var ease = (x) => {
-    const u = cl(x);
-    return u * u * (3 - 2 * u);
-  };
-  var eo = (x) => 1 - Math.pow(1 - cl(x), 3);
-  var eio = (x) => {
-    const u = cl(x);
-    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-  };
-  var lerpAt = (a, b, f) => ({
-    cx: a.cx + (b.cx - a.cx) * f,
-    cy: a.cy + (b.cy - a.cy) * f,
-    w: a.w * Math.pow(b.w / a.w, f),
-    h: a.h * Math.pow(b.h / a.h, f)
-  });
-  function onPixel(v) {
-    const dpr = typeof globalThis !== "undefined" && globalThis.devicePixelRatio || 1;
-    return Math.round(v * dpr) / dpr;
-  }
-  var brandTile = () => typeof document !== "undefined" && typeof document.querySelector === "function" ? document.querySelector(".brand-tile") : null;
-  function cornerTarget() {
-    const tile = brandTile(), q = tile ? tile.getBoundingClientRect() : { left: 14, top: 6, width: 25, height: 25 };
-    const x0 = onPixel(q.left), y0 = onPixel(q.top), x1 = onPixel(q.left + q.width), y1 = onPixel(q.top + q.height);
-    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
-  }
-  function bigTarget(W, H) {
-    const w = W || 1280, h = H || 880;
-    return { cx: w / 2, cy: h / 2 - 10, w: BIG, h: BIG };
-  }
-  function cornerPhase(t2) {
-    return logo.TURN_RATE * (t2 - TIMING.TURN);
-  }
-  var settle = (x) => {
-    const u = 1 - cl(x);
-    return 1 - Math.pow(u, 6) * (1 + 6 * (1 - u));
-  };
-  function figureAt(t2, W, H) {
-    const big = bigTarget(W, H);
-    const phi = t2 < TIMING.TURN ? -Math.PI * 0.85 * (1 - eio(t2 / TIMING.TURN)) : cornerPhase(t2);
-    const band = ease((t2 - TIMING.BAND) / TIMING.BAND_IN);
-    const ink = ease((t2 - TIMING.INK) / (TIMING.LAND - TIMING.INK));
-    if (t2 < TIMING.FLY) {
-      const grown = big.w * (0.9 + 0.1 * eo(t2 / TIMING.GROW));
-      return {
-        cx: big.cx,
-        cy: big.cy + 18 * (1 - eo(t2 / TIMING.RISE)),
-        w: grown,
-        h: grown,
-        phi,
-        band,
-        ink,
-        alpha: ease(t2 / TIMING.FADE_IN)
-      };
-    }
-    const c0 = cornerTarget();
-    if (t2 < TIMING.LAND) {
-      const f = settle((t2 - TIMING.FLY) / (TIMING.LAND - TIMING.FLY));
-      const geom = lerpAt(big, c0, f);
-      const arc = Math.sin(Math.PI * f) * 40;
-      return { cx: geom.cx - arc * 0.3, cy: geom.cy - arc, w: geom.w, h: geom.h, phi, band, ink, alpha: 1 };
-    }
-    return { cx: c0.cx, cy: c0.cy, w: c0.w, h: c0.h, phi, band: 1, ink: 1, alpha: 1 };
-  }
-  function getGroundRgb(doc) {
-    if (doc && doc.documentElement) {
-      const theme = typeof doc.documentElement.getAttribute === "function" ? doc.documentElement.getAttribute("data-theme") : doc.documentElement.attrs && doc.documentElement.attrs["data-theme"];
-      if (theme === "dark") {
-        return [15, 16, 19];
-      }
-    }
-    return [247, 248, 250];
-  }
-  var lmK = null;
-  var lmLandWait = [];
-  function lmLanded() {
-    const w = lmLandWait;
-    lmLandWait = [];
-    w.forEach((fn) => setTimeout(fn, 0));
-  }
-  function whenLaunchLanded(fn) {
-    if (currentOpeningFig == null) {
-      fn();
-      return;
-    }
-    let done = false;
-    const once = () => {
-      if (!done) {
-        done = true;
-        fn();
-      }
-    };
-    lmLandWait.push(once);
-    setTimeout(once, 2 * FAILSAFE_MS);
-  }
-  var currentOpeningFig = null;
-  var launchStateRecord = { reason: "", ms: 0, first: 0 };
-  function launchMark(opts) {
-    const o = opts || {};
-    const doc = typeof document !== "undefined" ? document : null;
-    const win = typeof window !== "undefined" ? window : null;
-    const body = doc && doc.body;
-    const quiet2 = o.still || (() => doc && doc.documentElement && doc.documentElement.classList.contains("e-still") || false);
-    const isStillMotion = typeof quiet2 === "function" ? quiet2() : !!quiet2;
-    const isCovered = () => typeof o.covered === "function" ? !!o.covered() : false;
-    if (body && body.classList) {
-      body.classList.add("e-launch");
-    }
-    const state = {
-      reason: null,
-      ended: false,
-      skipped: false,
-      ms: 0,
-      isStill: isStillMotion
-    };
-    const t0 = win && win.performance ? win.performance.now() : Date.now();
-    launchStateRecord.first = 0;
-    let rafId = 0;
-    let failsafeTimer = 0;
-    let coverHoldTimer = 0;
-    let veil = null;
-    let canvas = null;
-    let ctx = null;
-    let openingMs = 0;
-    let lastFrameTime = t0;
-    let framed = false, lates = 0;
-    const off = [];
-    const on = (el, ev, fn, opt) => {
-      if (el && el.addEventListener) {
-        el.addEventListener(ev, fn, opt);
-        off.push(() => el.removeEventListener(ev, fn, opt));
-      }
-    };
-    let held3 = "";
-    const loose = () => {
-      const a = doc && doc.activeElement;
-      return !a || a === body || a === (doc && doc.documentElement);
-    };
-    const hold = (e) => {
-      const k = e.key, gr = !!(e.getModifierState && e.getModifierState("AltGraph"));
-      if (typeof k === "string" && k.length === 1 && (gr || !(e.ctrlKey || e.metaKey || e.altKey)) && !e.isComposing && loose()) {
-        held3 += k;
-        e.preventDefault();
-      }
-    };
-    const unhold = () => {
-      if (win && win.removeEventListener) win.removeEventListener("keydown", hold, true);
-    };
-    if (o.focus && win && win.addEventListener) win.addEventListener("keydown", hold, true);
-    const W = win && win.innerWidth || 1280;
-    const H = win && win.innerHeight || 880;
-    currentOpeningFig = isStillMotion ? { cx: 0, cy: 0, w: 0, h: 0, phi: 0 } : figureAt(0, W, H);
-    let stripAt = -1;
-    function stripBottom() {
-      if (stripAt < 0) {
-        const tile = brandTile();
-        const row2 = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
-        stripAt = row2 ? row2.getBoundingClientRect().bottom : 0;
-      }
-      return onPixel(stripAt);
-    }
-    let ink = null, markOn = null;
-    function drawMark(fig, dpr, gap2) {
-      if (!ink) {
-        const tile = brandTile();
-        ink = tile ? logo.inkOf(tile) : ["#ffffff", "#ffffff"];
-      }
-      if (!markOn) markOn = logo.flightMark(o.app);
-      markOn(ctx, {
-        x: (fig.cx - fig.w / 2) * dpr,
-        y: (fig.cy - fig.h / 2) * dpr,
-        w: fig.w * dpr,
-        h: fig.h * dpr,
-        turn: fig.phi,
-        alpha: fig.alpha,
-        ink,
-        inked: fig.ink,
-        ratio: dpr,
-        gap: gap2
-      });
-    }
-    let landed = false;
-    function landOnCorner() {
-      if (landed || !veil) return;
-      landed = true;
-      const strip = stripBottom();
-      if (veil.style && veil.style.setProperty) {
-        if (strip) veil.style.setProperty("--e-launch-strip", strip + "px");
-        if (veil.style.removeProperty) veil.style.removeProperty("background-color");
-      }
-      if (body && body.classList) body.classList.add("e-launch-landed");
-      logo.holdHeader(false);
-      if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-    let finishing = false;
-    function finishOnCorner() {
-      const fig = currentOpeningFig, strip = fig && fig.band > 0 ? stripBottom() : 0;
-      if (landed || !veil || !canvas || !strip || !body || fig.cy + fig.h / 2 > strip) return false;
-      finishing = true;
-      if (veil.style && veil.style.setProperty) {
-        veil.style.setProperty("clip-path", "inset(" + strip + "px 0 0 0)");
-        if (veil.style.removeProperty) veil.style.removeProperty("background-color");
-      }
-      canvas.classList.add("e-finishing");
-      body.appendChild(canvas);
-      body.classList.add("e-launch-finishing");
-      if (win && win.requestAnimationFrame) rafId = win.requestAnimationFrame(renderFrame);
-      setTimeout(() => {
-        if (finishing) finished();
-      }, 600);
-      return true;
-    }
-    function finished() {
-      finishing = false;
-      landed = true;
-      if (canvas && canvas.remove) canvas.remove();
-      if (body && body.classList) body.classList.remove("e-launch-finishing");
-      logo.holdHeader(false);
-      lmLanded();
-    }
-    function giveWay(reason) {
-      if (state.ended) return;
-      state.ended = true;
-      state.reason = reason;
-      launchStateRecord.reason = reason;
-      if (reason === "key" || reason === "click" || reason === "wheel") {
-        state.skipped = true;
-      }
-      off.forEach((f) => f());
-      unhold();
-      if (failsafeTimer && typeof clearTimeout === "function") {
-        clearTimeout(failsafeTimer);
-        failsafeTimer = 0;
-      }
-      if (coverHoldTimer && typeof clearTimeout === "function") {
-        clearTimeout(coverHoldTimer);
-        coverHoldTimer = 0;
-      }
-      const now2 = win && win.performance ? win.performance.now() : Date.now();
-      state.ms = Math.round(now2 - t0);
-      launchStateRecord.ms = state.ms;
-      lmK = null;
-      if (rafId && win && win.cancelAnimationFrame) {
-        win.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-      const finalPhi = isStillMotion ? 0 : currentOpeningFig ? currentOpeningFig.phi : 0;
-      logo.setMarkTurn(finalPhi, isStillMotion ? null : lastFrameTime);
-      const quick = reason === "key" || reason === "click" || reason === "wheel";
-      if (!(quick && finishOnCorner())) {
-        landOnCorner();
-        logo.holdHeader(false);
-      }
-      const outMs = quick ? LAUNCH_QUICK_MS : isStillMotion || reason === "still" ? 0 : 350;
-      if (outMs === 0) {
-        if (body && body.classList) {
-          body.classList.remove("e-launch");
-          body.classList.remove("e-launch-out");
-          body.classList.remove("e-launch-landed");
-        }
-        if (body && body.style && body.style.removeProperty) {
-          body.style.removeProperty("--e-launch-out");
-        }
-        if (veil && veil.remove) veil.remove();
-      } else {
-        if (body && body.style && body.style.setProperty) {
-          body.style.setProperty("--e-launch-out", outMs + "ms");
-        }
-        if (body && body.classList) {
-          body.classList.add("e-launch-out");
-          body.classList.remove("e-launch");
-        }
-        if (veil) {
-          if (veil.classList) veil.classList.add("e-going");
-          setTimeout(() => {
-            if (veil && veil.remove) veil.remove();
-            if (body && body.classList) {
-              body.classList.remove("e-launch-out");
-              body.classList.remove("e-launch-landed");
-            }
-            if (body && body.style && body.style.removeProperty) {
-              body.style.removeProperty("--e-launch-out");
-            }
-          }, outMs);
-        } else {
-          if (body && body.classList) {
-            body.classList.remove("e-launch-out");
-          }
-        }
-      }
-      if (!finishing) lmLanded();
-    }
-    const armFailsafe = (ms) => {
-      if (typeof setTimeout === "function") {
-        if (failsafeTimer) clearTimeout(failsafeTimer);
-        failsafeTimer = setTimeout(() => giveWay("failsafe"), ms);
-      }
-    };
-    const waitReady = win && win.__stubNoFramesAndNeverReady ? new Promise(() => {
-    }) : Promise.resolve(o.ready);
-    waitReady.then(() => {
-      unhold();
-      const f = typeof o.focus === "function" ? o.focus() : o.focus;
-      if (f && loose()) {
-        if (f.focus) f.focus({ preventScroll: true });
-        if (held3 && typeof f.value === "string") {
-          f.value += held3;
-          const Ev = win && win.Event || (typeof Event !== "undefined" ? Event : null);
-          if (typeof Ev === "function" && f.dispatchEvent) f.dispatchEvent(new Ev("input", { bubbles: true }));
-        }
-      }
-    });
-    const controlOf = (node) => {
-      for (let n = node; n && n !== body && n !== (doc && doc.documentElement); n = n.parentNode) {
-        if (veil && (n === veil || veil.contains && veil.contains(n))) continue;
-        const tag = String(n.tagName || "").toLowerCase();
-        if (tag === "button" || tag === "a" || tag === "input" || tag === "select" || tag === "textarea") return n;
-        if (typeof n.getAttribute === "function" && n.getAttribute("role") === "button") return n;
-        const cls = " " + (typeof n.className === "string" ? n.className : "") + " ";
-        if (cls.indexOf(" card ") >= 0 || cls.indexOf(" pill ") >= 0) return n;
-      }
-      return null;
-    };
-    const controlUnder = (e) => {
-      if (!e || typeof e.clientX !== "number" || !doc || typeof doc.elementFromPoint !== "function") return null;
-      return controlOf(doc.elementFromPoint(e.clientX, e.clientY));
-    };
-    on(win, "pointerdown", (e) => {
-      const onVeil = !!(veil && (e.target === veil || veil.contains && veil.contains(e.target)));
-      giveWay("click");
-      const ctrl = controlUnder(e);
-      if (ctrl) {
-        if (typeof ctrl.focus === "function") {
-          try {
-            ctrl.focus({ preventScroll: true });
-          } catch (_) {
-            try {
-              ctrl.focus();
-            } catch (__) {
-            }
-          }
-        }
-        if (onVeil && (e.button == null || e.button === 0) && win && win.addEventListener) {
-          const onUp = (u) => {
-            win.removeEventListener("pointerup", onUp, true);
-            if (!u || u.button != null && u.button !== 0) return;
-            const at = controlUnder(u);
-            if (at !== ctrl) return;
-            const M2 = win.MouseEvent;
-            try {
-              if (typeof M2 === "function" && ctrl.dispatchEvent) {
-                ctrl.dispatchEvent(new M2("click", {
-                  bubbles: true,
-                  cancelable: true,
-                  view: win,
-                  button: 0,
-                  detail: 1,
-                  clientX: u.clientX,
-                  clientY: u.clientY,
-                  shiftKey: !!u.shiftKey,
-                  ctrlKey: !!u.ctrlKey,
-                  altKey: !!u.altKey,
-                  metaKey: !!u.metaKey
-                }));
-              } else if (typeof ctrl.click === "function") ctrl.click();
-            } catch (_) {
-            }
-          };
-          win.addEventListener("pointerup", onUp, true);
-        }
-      } else if (onVeil) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }, true);
-    on(win, "keydown", () => giveWay("key"), true);
-    on(win, "wheel", (e) => {
-      const x = e && e.clientX, y = e && e.clientY;
-      const dy = e ? +e.deltaY || 0 : 0;
-      const dx = e ? +e.deltaX || 0 : 0;
-      giveWay("wheel");
-      if (typeof x !== "number" || !doc || typeof doc.elementFromPoint !== "function") return;
-      for (let n = doc.elementFromPoint(x, y); n && n !== (doc && doc.documentElement); n = n.parentNode) {
-        if (n.id === "pageScroll") {
-          if (dy && typeof n.scrollTop === "number") n.scrollTop += dy;
-          if (dx && typeof n.scrollLeft === "number") n.scrollLeft += dx;
-          return;
-        }
-      }
-    }, { passive: true, capture: true });
-    if (win) {
-      win.__launchOpeningState = () => ({
-        get cx() {
-          return currentOpeningFig ? currentOpeningFig.cx : 0;
-        },
-        get cy() {
-          return currentOpeningFig ? currentOpeningFig.cy : 0;
-        },
-        get size() {
-          return currentOpeningFig ? currentOpeningFig.w : 0;
-        },
-        get phase() {
-          return currentOpeningFig ? currentOpeningFig.phi : 0;
-        },
-        get skipped() {
-          return !!state.skipped;
-        },
-        get ended() {
-          return !!state.ended;
-        },
-        get reason() {
-          return state.reason;
-        },
-        get isStill() {
-          return state.isStill;
-        },
-        get isFlightTurning() {
-          return !state.isStill && !state.ended;
-        }
-      });
-    }
-    armFailsafe(FAILSAFE_MS);
-    if (isStillMotion) {
-      const stillVeil = doc && doc.createElement ? doc.createElement("div") : null;
-      waitReady.then(() => giveWay("still"));
-      return {
-        giveWay,
-        veil: stillVeil,
-        get reason() {
-          return state.reason;
-        },
-        get ended() {
-          return state.ended;
-        },
-        get ms() {
-          return state.ms;
-        }
-      };
-    }
-    if (doc && doc.createElement && body && body.appendChild) {
-      veil = doc.createElement("div");
-      veil.className = "e-launch-veil" + (o.app ? " " + o.app : "");
-      canvas = doc.createElement("canvas");
-      canvas.className = "e-opening";
-      canvas.setAttribute("aria-hidden", "true");
-      veil.appendChild(canvas);
-      body.appendChild(veil);
-      ctx = canvas.getContext ? canvas.getContext("2d") : null;
-    }
-    lmK = { ms: 0 };
-    function renderFrame(now2) {
-      try {
-        drawFrame(now2);
-      } catch (err) {
-        giveWay("error");
-      }
-    }
-    function drawFrame(now2) {
-      if (state.ended && !finishing) return;
-      if (!launchStateRecord.first) launchStateRecord.first = now2;
-      const gap2 = Math.max(0, now2 - lastFrameTime), waited = !framed || openingMs < START_MS && gap2 > LATE_MS && lates++ < START_LATES;
-      const dt = waited ? Math.min(gap2, 1e3 / 60) : gap2;
-      framed = true;
-      lastFrameTime = Math.max(lastFrameTime, now2);
-      openingMs += dt;
-      if (waited) armFailsafe(FAILSAFE_MS - openingMs);
-      if (lmK) lmK.ms = openingMs;
-      const t2 = openingMs / 1e3;
-      const curW = win && win.innerWidth || 1280;
-      const curH = win && win.innerHeight || 880;
-      const fig = figureAt(t2, curW, curH);
-      currentOpeningFig = fig;
-      if (t2 >= TIMING.TURN && !landed) logo.setMarkTurn(fig.phi, lastFrameTime);
-      if (t2 >= TIMING.LAND) {
-        if (finishing) {
-          finished();
-          return;
-        }
-        landOnCorner();
-      }
-      if (ctx && canvas && !landed) {
-        const dpr = win && win.devicePixelRatio || 1;
-        const bw = Math.round(curW * dpr), bh = Math.round(curH * dpr);
-        if (canvas.width !== bw || canvas.height !== bh) {
-          canvas.width = bw;
-          canvas.height = bh;
-          if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          else if (ctx.scale) ctx.scale(dpr, dpr);
-        }
-        const ground = getGroundRgb(doc);
-        if (ctx.clearRect) ctx.clearRect(0, 0, curW, curH);
-        const strip = fig.band > 0 ? Math.round(stripBottom() * dpr) : 0;
-        if (strip && veil && veil.style && veil.style.setProperty) veil.style.setProperty("background-color", "transparent");
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.fillStyle = rgb(ground);
-        if (!finishing) ctx.fillRect(0, strip, bw, bh - strip);
-        if (strip) {
-          ctx.globalAlpha = 1 - fig.band;
-          ctx.fillRect(0, 0, bw, strip);
-          ctx.globalAlpha = 1;
-        }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawMark(fig, dpr, dt);
-      }
-      if (t2 >= TIMING.ARRIVE && !state.ended) {
-        waitReady.then(() => giveWay("time"));
-        return;
-      }
-      if ((!state.ended || finishing) && win && win.requestAnimationFrame) {
-        rafId = win.requestAnimationFrame(renderFrame);
-      }
-    }
-    let onScreen = typeof o.shown !== "function";
-    function startOpening() {
-      if (state.ended) return;
-      if (!onScreen) {
-        o.shown(() => {
-          onScreen = true;
-          startOpening();
-        });
-        return;
-      }
-      if (isCovered()) {
-        coverHoldTimer = setTimeout(startOpening, 150);
-        return;
-      }
-      lastFrameTime = win && win.performance ? win.performance.now() : Date.now();
-      if (win && !win.__stubNoFramesAndNeverReady && win.requestAnimationFrame) {
-        rafId = win.requestAnimationFrame(renderFrame);
-      }
-    }
-    logo.holdHeader(true);
-    startOpening();
-    return {
-      giveWay,
-      veil,
-      get reason() {
-        return state.reason;
-      },
-      get ended() {
-        return state.ended;
-      },
-      get ms() {
-        return state.ms;
-      }
-    };
-  }
-  function launchState() {
-    return launchStateRecord.reason ? { reason: launchStateRecord.reason, ms: launchStateRecord.ms, first: launchStateRecord.first } : null;
-  }
-
   // src/modules/on-open.js
   var eReadyDone = false;
   var lastGreet;
@@ -40805,9 +40802,9 @@ What is typed here stays in this browser.`;
     if (!completed) toast("The tour waits in the Menu, under Show tour…");
     focusFirstEntryOnOpen();
     if (typeof tourMarkPutBack === "function") tourMarkPutBack();
-    const later = tourAfter;
+    const later2 = tourAfter;
     tourAfter = [];
-    later.forEach((fn) => {
+    later2.forEach((fn) => {
       try {
         fn();
       } catch (_) {

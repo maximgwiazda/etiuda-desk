@@ -191,11 +191,19 @@ async function bootPage(o) {
       minimize: () => { U.mini++; }, maximize: () => {}, close: () => {}, quit: () => {},
     };
   }, cfg);
+  /* Every toast as it shows, from the page's start. */
+  await page.evaluateOnNewDocument(() => {
+    window.__toasts = [];
+    addEventListener("DOMContentLoaded", () => {
+      const el = document.querySelector("#toast");
+      new MutationObserver(() => { if (el.classList.contains("show") && window.__toasts.indexOf(el.textContent) < 0) window.__toasts.push(el.textContent); }).observe(el, { attributes: true, childList: true, subtree: true });
+    });
+  });
   await seatPage(page);
   await E.seedCatalog(page, SAMPLE);
   await page.goto(cfg.url, { waitUntil: "load", timeout: 60000 });
   await page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 30000 });
-  if (await page.$("#ecYes")) { await page.click("#ecYes"); await page.waitForNavigation({ waitUntil: "load", timeout: 15000 }).catch(() => null); }
+  if (await page.$("#ecYes")) { await page.click("#ecYes"); await page.waitForNavigation({ waitUntil: "load", timeout: 1500 }).catch(() => null); }
   await page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes") && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
   await page.evaluate(() => document.documentElement.classList.add("e-still"));
   page.done = () => ctx.close();
@@ -375,6 +383,7 @@ async function pageLegs() {
     const gone = await bubble(page), sent = await acts(page);
     check(gone === null && sent[sent.length - 1] === "closed:ready" && (await marks(page)) === "dot,dot",
       "u6k Close tells the shell the step, the bubble goes and the dot stays: " + JSON.stringify(sent));
+    await push(page, ST({ is: "ready", got: 256 * MB }));
     await openAbout(page);
     const a1 = await about(page);
     check(!!a1 && a1.line === "Version 2.1.0 is ready. Restart installs it." && a1.acts.join() === "Restart,See what's new",
@@ -391,11 +400,11 @@ async function pageLegs() {
     const node = await page.$('#screenHost .up-ab [data-up="cancel"]');
     await push(page, ST({ is: "downloading", got: 20 * MB }));
     await sleep(200);
-    const a3 = await about(page);
+    const a3 = await about(page), same = !!node && await node.evaluate(b => b.isConnected);
     await toList(page);
     await sleep(1200);
     const none = await bubble(page);
-    check(!!a3 && a3.line === "Downloading version 2.1.0. 20 of 256 MB." && a3.acts.join() === "Cancel,See what's new" && !!node && await node.evaluate(b => b.isConnected) && none === null,
+    check(!!a3 && a3.line === "Downloading version 2.1.0. 20 of 256 MB." && a3.acts.join() === "Cancel,See what's new" && same && none === null,
       "u6n About moves while open, its button the same node, and a download begun there brings no bubble: " + JSON.stringify([a3, none]));
     await push(page, ST({ is: "ready", got: 256 * MB }));
     const again = await until(page, x => !!x);
@@ -500,7 +509,7 @@ async function pageLegs() {
       return v && { title: v.querySelector("b").textContent, line: v.querySelector("p").textContent, top: Math.round(v.getBoundingClientRect().top), bar: Math.round(bar.bottom),
         bottom: Math.round(v.getBoundingClientRect().bottom), h: innerHeight, menu: !document.querySelector("#settingsMenu").hidden, bubble: !!document.querySelector("#eUpdBub:not(.e-gone)") };
     });
-    check(!!cov && cov.title === "Preparing version 2.1.0" && cov.line === "Etiuda Desk then closes and opens again." && cov.top === cov.bar && cov.bottom === cov.h && !cov.menu && !cov.bubble,
+    check(!!cov && cov.title === "Preparing version 2.1.0" && cov.line === "Etiuda\u00a0Desk then closes and opens again." && cov.top === cov.bar && cov.bottom === cov.h && !cov.menu && !cov.bubble,
       "u6ab the cover stands under the window's own bar, and the Menu and bubble go: " + JSON.stringify(cov));
     const inert = await CASES.inert(ENGINE_URL);
     check(inert.ok, "u6ac everything beneath is inert, and of the bar's buttons only minimise is not: " + JSON.stringify(inert.r));
@@ -511,7 +520,7 @@ async function pageLegs() {
     await c.keyboard.down("Control"); await c.keyboard.press("t"); await c.keyboard.up("Control");
     await c.keyboard.type("abc");
     await c.keyboard.press("Escape");
-    const after = await tabs(), search = await c.evaluate(() => document.querySelector("#q").value);
+    const after = await tabs(), search = await c.evaluate(() => document.querySelector("#intent").value + document.querySelector("#pax").value);
     check(before === after && search === "", "u6ae no key or shortcut acts: " + JSON.stringify([before, after, search]));
     await c.keyboard.press("Tab");
     const onMin = await c.evaluate(() => document.activeElement && document.activeElement.id);
@@ -526,11 +535,14 @@ async function pageLegs() {
     /* ---- a Restart pressed here that changed nothing is answered at once ---- */
     const ans = await CASES.answersPress(ENGINE_URL);
     check(ans.ok, "u6ah a refusal of a Restart pressed here comes at once, gap or no: " + JSON.stringify(ans.b));
-    const s = await bootPage({ state: ST({ is: "refused", cause: "permission", got: 256 * MB }) });
+    const s = await bootPage();
     await s.evaluate(() => { document.querySelector("#pax").value = "A traveller"; document.querySelector("#pax").dispatchEvent(new Event("input", { bubbles: true })); });
+    await push(s, ST({ is: "refused", cause: "permission", got: 256 * MB }));
     await sleep(1500);
     const waited = await bubble(s);
-    check(waited === null, "u6ai at a start the same state waits for the gap: " + JSON.stringify(waited));
+    await s.evaluate(() => { document.querySelector("#pax").value = ""; document.querySelector("#pax").dispatchEvent(new Event("input", { bubbles: true })); });
+    const came = await until(s, y => !!y);
+    check(waited === null && !!came, "u6ai with no Restart pressed here, as at a start, the same state waits for the gap: " + JSON.stringify([waited, !!came]));
     await s.done();
 
     /* ---- the words of each cause, the bubble's and About's ---- */
@@ -555,7 +567,7 @@ async function pageLegs() {
       await toList(t);
       await push(t, ST(state));
       const b = await until(t, y => !!y && y.title === title);
-      if (!b || b.title !== title || b.line !== line) wrong.push([state.is, state.cause, b]);
+      if (!b || b.title !== title || b.line.replace(/\u00a0/g, " ") !== line) wrong.push([state.is, state.cause, b]);
       await openAbout(t);
       const a = await about(t);
       if (!a || a.line !== title + ". " + line) wrong.push(["about", state.is, state.cause, a]);
@@ -602,8 +614,8 @@ async function pageLegs() {
 
     /* ---- installed, newest, none, unchecked ---- */
     const i = await bootPage({ state: ST({ is: "installed", version: "2.1.0", act: "" }) });
-    await sleep(800);
-    const said = await i.evaluate(() => { const x = document.querySelector("#toast"); return x.classList.contains("show") ? x.textContent : ""; });
+    await i.waitForFunction(() => window.__toasts.indexOf("Version 2.1.0 is installed") >= 0, { timeout: 8000 }).catch(() => null);
+    const said = await i.evaluate(() => window.__toasts.filter(x => x.indexOf("installed") >= 0).join("|"));
     check(said === "Version 2.1.0 is installed" && (await acts(i)).join() === "closed:installed" && await bubble(i) === null && (await marks(i)) === ",",
       "u6ap the new version is said once in a toast, and closed: " + JSON.stringify([said, await acts(i)]));
     await push(i, ST({ is: "newest", version: "" }));

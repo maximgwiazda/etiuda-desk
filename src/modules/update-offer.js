@@ -3,11 +3,12 @@
    one state holds); the page shows what it answered, names no address, path or version of its own, and shows nothing in a browser. */
 import { $ } from "./dom.js";
 import { eHost } from "./host.js";
-import { t, uiLang, dateWords, toast } from "./ui-lang.js";
+import { t, uiLang, dateWords, sayAfterLoad } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { hangBubble } from "./bubble.js";
 import { dismissNode } from "./motion.js";
 import { hooks } from "./hooks.js";
+import { whenLaunchLanded } from "./launch-mark.js";
 
 /* What the shell's state is called while a release stands on offer, in whatever part of its way. */
 const OFFERED=["out","downloading","stopped","ready","preparing","refused","downloaded","admin"];
@@ -15,7 +16,7 @@ const OFFERED=["out","downloading","stopped","ready","preparing","refused","down
 const ARRIVES=["out","stopped","ready","refused","withdrawn","downloaded"];
 const WAITS=["out","stopped","ready","preparing","refused","downloaded"];
 const VERSION_RE=/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-test\.[0-9]{1,3})?$/;
-const TICK_MS=600, SAY_MS=5000;
+const TICK_MS=600;
 
 function updateHost(){
   const h=eHost();
@@ -389,8 +390,9 @@ function paintCover(){
 /* While the cover stands no key and no shortcut acts, but Tab and the minimise button's own press; Escape in the bubble is its own. */
 function keys(e){
   if(cover){
-    const onMin=!!e.target && e.target.id==="winMin";
-    if(e.key!=="Tab" && !(onMin && (e.key==="Enter" || e.key===" "))) e.preventDefault();
+    const min=$("#winMin");
+    if(e.key==="Tab"){ e.preventDefault(); if(min && e.type==="keydown") min.focus({preventScroll:true}); }
+    else if(!(e.target===min && (e.key==="Enter" || e.key===" "))) e.preventDefault();
     e.stopImmediatePropagation(); /* plant:update-keys */
     return;
   }
@@ -416,8 +418,10 @@ function tick(){
   if(standing && standing.by==="self" && othersFirst()){ standing=null; draw(); }
   if(folded && !desk.atGap() && desk.openCount()>0) folded="";
   else if(!standing && !question && !cover && arrives(now) && folded!==keyOf(now) && clear()){ standing={by:"self"}; draw(); }
-  if(standing || arrives(now)){ timer=setTimeout(tick, TICK_MS); if(timer && timer.unref) timer.unref(); }
+  if(standing || arrives(now)) later();
 }
+/* The next look, never inside the boot: the gap asks the tabs, which stand only once it is done. */
+function later(){ clearTimeout(timer); timer=setTimeout(tick, TICK_MS); if(timer && timer.unref) timer.unref(); }
 /* A key or a press elsewhere folds a bubble that came by itself; one opened by an act of the person's folds only as they go on typing.
    Folding is not closing, and the shell is not told. */
 function fold(e){
@@ -435,12 +439,9 @@ function fold(e){
 function sayInstalled(version){
   if(told) return;
   told=true;
-  const speak=()=>{
-    if(document.querySelector && document.querySelector(".e-launch-veil")){ const x=setTimeout(speak,300); if(x && x.unref) x.unref(); return; }
-    toast(put(t("Version {VERSION} is installed"),{VERSION:version}), SAY_MS);
-    act("closed","installed");
-  };
-  speak();
+  // The start's own toasts come first: said once the desk stands and no other shows.
+  whenLaunchLanded(()=>sayAfterLoad(put(t("Version {VERSION} is installed"),{VERSION:version})));
+  act("closed","installed");
 }
 
 /* Everything the page shows, from the state it has now. */
@@ -453,6 +454,7 @@ function syncUpdateOffer(){
 }
 function take(v){
   now=updateHost() ? updateRead(v) : {is:"unchecked", version:""};
+  if(folded && folded!==keyOf(now)) folded=""; // a new step is news
   if(question && now.is!=="ready" && now.is!=="refused") question=null;
   if(standing && standing.by==="self" && now.is==="downloading") standing=null;
   /* A Restart pressed here that ended with nothing changed is answered at once; in About, About says it. */
@@ -468,7 +470,7 @@ function take(v){
   tick();
 }
 /* What the shell's state cannot know, handed over once by the module that knows the gap. */
-function wireUpdateGap(with_){ desk=Object.assign(desk, with_); tick(); }
+function wireUpdateGap(with_){ desk=Object.assign(desk, with_); later(); }
 /* The shell's answer at boot, then each one it sends. */
 function wireUpdateOffer(){
   const h=updateHost();
