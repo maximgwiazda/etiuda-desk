@@ -38,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 103;
+const EXPECTED = 104;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -1705,6 +1705,19 @@ await block(async () => {
     const r = await A.createReword({ config: () => CONFIG, fetch: fetchOf(() => chat('{"text":"We will gladly"}', "content_filter")) }).ask({ act: "shorter", words: "Thank you." });
     check(r.ok, "dw13p with the content filter's end taken back, a cut answer is a result and dw13 fails: " + JSON.stringify(r));
   }
+});
+
+/* dw13b: A REFUSED KEY OR MODEL IS NOT TO BE TRIED AGAIN, and pauses nothing. */
+await block(async () => {
+  const shut = [];
+  for (const status of [401, 403, 404]) {
+    const fetch = fetchOf(() => ({ status, text: "" })), rw = AI.createReword({ config: () => CONFIG, fetch });
+    const whys = [];
+    for (let i = 0; i < 4; i++) whys.push((await rw.ask({ act: "shorter", words: "Thank you." })).why);
+    shut.push(whys.join() + " " + fetch.calls.length);
+  }
+  check(shut.every(x => x === "unavailable,unavailable,unavailable,unavailable 4"),
+    "dw13b a 401, 403 or 404 says paraphrasing is not available, and never counts towards the pause: " + JSON.stringify(shut));
 });
 
 check(wallHits === 0, "da0 no leg called the global fetch: " + wallHits);

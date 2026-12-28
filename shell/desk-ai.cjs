@@ -300,7 +300,8 @@ function rewordAnswer(provider, status, bytes) {
   return doc && typeof doc.text === "string" ? rewordClean(doc.text, REWORD_ANSWER_CHARS) : null; /* plant:reword-object */
 }
 /** The reword asks: `ask(a)` sends one request where `config()` (which may answer a promise) gives a configuration, and answers
- *  {ok: true, text} or {ok: false, why}, why "off", "paused", "toolong" (words over REWORD_CHARS), "refused", "late", "busy", "answer" or "unreached". Three failures
+ *  {ok: true, text} or {ok: false, why}, why "off", "paused", "toolong" (words over REWORD_CHARS), "refused", "late", "busy", "answer", "unreached"
+ *  or "unavailable" (the service refused the key, the model or the address). Three failures
  *  in a row pause the asks for PAUSE_MS, as the order's do. */
 function createReword(opts) {
   const o = opts || {};
@@ -320,6 +321,7 @@ function createReword(opts) {
       let res = null;
       try { res = await door(o.fetch, req, ANSWER_WAIT_MS); } catch (e) { return failed(e && e.message === "late" ? "late" : "unreached"); }
       const text = rewordAnswer(cfg.provider, res.status, res.bytes);
+      if ([401, 403, 404].indexOf(res.status) > -1) return { ok: false, why: "unavailable" }; /* plant:reword-status */
       if (text === null) return failed(res.status === 429 ? "busy" : "answer");
       failures = 0;
       pausedUntil = 0;
