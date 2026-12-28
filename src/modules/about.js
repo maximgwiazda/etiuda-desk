@@ -60,7 +60,7 @@ function aboutLegalHtml(){
    `up` is update-offer.js updateAbout's answer, null in a browser. */
 function aboutPageHtml(up){
   const lang=uiLang(), day=aboutDay(E_BUILT);
-  const cap=esc(t("the version on this computer"))+(day ? '<br>'+esc(t("Built on {DATE}").split("{DATE}").join(day)) : "")
+  const cap=esc(day ? t("the version on this computer, built on {DATE}").split("{DATE}").join(day) : t("the version on this computer"))
     +(up ? '<br><span class="about-up">'+esc(up.line)+'</span>' : "");
   const acts=up ? '<span class="up-ab" data-k="'+esc(up.key)+'">'+up.buttons+'</span>' : "";
   return '<div class="about-in" data-i18n-skip>'
