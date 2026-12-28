@@ -2000,7 +2000,7 @@ try {
       const lines = script.split("\n");
       const marks = ["pick-selected-box", "pick-selected-rest"].map(tag => lines.filter(l => l.indexOf("plant:" + tag) >= 0).length);
       const noBox = lines.filter(l => l.indexOf("plant:pick-selected-box") < 0).join("\n");
-      const from = " || (!!chosen && q.value === chosen)";
+      const from = " || stands()";
       const noRest = lines.map(l => (l.indexOf("plant:pick-selected-rest") >= 0 ? l.replace(from, "") : l)).join("\n");
       const b1 = await runSel(noBox, { selected: SEL, suggest: SUGGEST }), b2 = await runSel(noRest, { selected: SEL, suggest: SUGGEST });
       check(J3(marks) === "[1,1]" && noRest !== script && b1.opened.box === "" && J3(b2.stepped) !== J3(["take t:lamp"]),

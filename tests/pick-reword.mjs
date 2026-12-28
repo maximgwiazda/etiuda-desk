@@ -39,6 +39,9 @@
  *   pr18 Translate: one button per declared language, the conversation's first and focused, with one, two and three declared
  *       languages; any declared language is a target; a code the browser cannot name shows as the code in capitals; the
  *       arrows, Enter and Esc work as in Paraphrase
+ *   pr26 a selection of several lines, in the real one-line box: it stands there on one line with the suggestions and the
+ *       line that says so, and an act sends it as selected
+ *   pr27 the plant: plant:pick-one-line lifted turns pr26 red
  *   pr19 the plants: More natural dropped, the conversation's language not first, a nameless code left empty, each turns its leg red
  * ETIUDA_PLANTS=off skips pr9 with a NOT RUN line.
  */
@@ -56,7 +59,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.PICK_SHOTS || "";
-const EXPECTED = 44;
+const EXPECTED = 46;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -784,6 +787,26 @@ try {
     await p.close();
     return b.labels[1] !== "QX";
   });
+
+  /* pr26 A SELECTION OF SEVERAL LINES: an input drops line breaks, so the box is compared with a one-line form of it. */
+  const LINED = "Hello,\n\n  I would like to return a mug\n";
+  const lined = async url => {
+    const p = await win(withRw(EN, { selected: LINED, editable: null, suggest: [{ id: "t-return-an-item", name: "return an item" }] }), { url });
+    const got = await p.evaluate(() => ({ box: document.getElementById("q").value, strip: !!document.getElementById("sg"), note: !document.getElementById("sel").hidden }));
+    got.asked = (await calls(p)).filter(c => c.indexOf("rowsOf ") === 0).length;
+    await p.click("#rw .rw-acts button:nth-child(1)");
+    await sleep(60);
+    got.sent = (await sentOf(p)).map(r => r.words);
+    await p.close();
+    return got;
+  };
+  const linedOk = g => g.box === "Hello, I would like to return a mug" && g.strip && g.note && g.asked === 1 && g.sent.length === 1 && g.sent[0] === LINED;
+  {
+    const got = await lined();
+    check(linedOk(got), "pr26 a selection of several lines stands in the box on one line with its suggestions, their replies asked for, and Fix spelling sends it as selected", got);
+  }
+  await plantMark("pr27 with plant:pick-one-line lifted, the box is compared with the raw selection and pr26 would be red", "pick-one-line",
+    '.replace(/\\s+/g, " ").trim()', "", async url => !linedOk(await lined(url)));
 
   /* pr20 to pr24 the bubble in the window's own growth: under the row, back exactly, above at the bottom edge, on the display it stands on */
   const geo = p => p.evaluate(() => {

@@ -127,11 +127,14 @@ function pickPage() {
   const who = document.getElementById("who"), count = document.getElementById("count"), keys = document.getElementById("keys"), langBtn = document.getElementById("lang");
   let rows = [], last = null, words = {}, chords = {}, at = 0, asked = 0, said = "", note = "", sent = null, closing = false;
   let suggest = [], sgAt = -1, picked = [];
-  /* THE WORDS SELECTED on the screen stand in the box as given, and the box counts as at rest while they do: the strip of
+  /* THE WORDS SELECTED on the screen stand in the box on one line, and the box counts as at rest while they do: the strip of
      what the shell suggests for them shows, and the rows are the resting list. Typing over them
      makes the box a query like any other. A suggestion is still taken only by the agent. */
   const selNote = document.getElementById("sel");
   let chosen = "";
+  /* An input drops line breaks, so the box holds a one-line form to compare by; `chosen` itself is what is sent. */
+  const oneLine = s => s.replace(/\s+/g, " ").trim(); /* plant:pick-one-line */
+  const stands = () => !!chosen && q.value === oneLine(chosen);
   /* WHAT WAS TYPED INTO THE BOX AND NOT PASTED, held in this window's memory alone for the next opening with nothing new selected.
      The typed words only: a paraphrase of them is asked for again. `inBox`: the box holds it now; `over` is what stood selected
      while it was typed. */
@@ -155,7 +158,7 @@ function pickPage() {
   const rwFoot = document.getElementById("rw"), rwOnly = document.getElementById("rwo"), rwRes = document.getElementById("rwr");
   let reword = null, rwMode = "", rwAt = 0, rwN = 0, rwOn = null, rwWords = "", rwOut = "", rwSaid = "", rwLang = "", rwTo = "", rwBub = "", rwFrom = null, rwBubN = 0, rwAsked = false;
   const rwBubP = document.getElementById("rwp"), rwBubL = document.getElementById("rwl");
-  const blank = () => !q.value.trim() || (!!chosen && q.value === chosen); /* plant:pick-selected-rest */
+  const blank = () => !q.value.trim() || stands(); /* plant:pick-selected-rest */
   /* THE KEYSTROKE FILTERS HERE, on the rows the open handed over. The order is the desk's
      search: the same terms, the same tiers, the same lift. An open without that index still
      asks the desk. */
@@ -457,12 +460,12 @@ function pickPage() {
   };
   /* `again`: the suggestion whose replies stand is asked once more, and they stand until its answer; with none, the resting list. */
   function lookRows(again) {
-    const first = !!chosen && q.value === chosen && suggest.length > 0 ? suggest[0].id : "";
+    const first = stands() && suggest.length > 0 ? suggest[0].id : "";
     if (took || !first || typeof P.rowsOf !== "function") { if (!took && !first) rowsOf = ""; return; }
     if (first === rowsOf && !again) return;
     const mine = ++rowsAsk; /* plant:pick-rows-take */
     Promise.resolve(P.rowsOf(first)).then(text => {
-      if (mine !== rowsAsk || !chosen || q.value !== chosen || !suggest.length || suggest[0].id !== first) return;
+      if (mine !== rowsAsk || !stands() || !suggest.length || suggest[0].id !== first) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
       const held = list()[at];
@@ -586,8 +589,8 @@ function pickPage() {
     const tone = rwTones().filter(a => a[0] === act)[0];
     return tone ? tone[1] : "";
   };
-  /* The words an act sends: the selection where the reworder stands alone, else what the box holds at the press. */
-  const rwText = () => (rwMode === "only" ? chosen : String(q.value || ""));
+  /* The words an act sends: the selection as given while it stands, else what the box holds at the press. */
+  const rwText = () => (rwMode === "only" || stands() ? chosen : String(q.value || ""));
   function rwPress(i) {
     const a = rwMain()[i];
     if (!a || !reword || typeof P.reword !== "function" || !rwText().trim()) return;
@@ -953,7 +956,7 @@ function pickPage() {
   };
   const paintSel = () => {
     if (!selNote) return;
-    const on = !!chosen && q.value === chosen;
+    const on = stands();
     selNote.hidden = !on;
     selNote.textContent = on ? (words.selected || "") : "";
   };
@@ -984,7 +987,7 @@ function pickPage() {
     sgAt = -1;
     rowsOf = ""; rowsAsk++; took = false;
     if (kept) { findAgain(); at = (blank() && last && list().length > 1) ? 1 : 0; }
-    else { q.value = chosen; inBox = false; at = (last && list().length > 1) ? 1 : 0; asked++; }
+    else { q.value = oneLine(chosen); inBox = false; at = (last && list().length > 1) ? 1 : 0; asked++; }
     box.scrollTop = 0;
     paint(false);
     paintSel();
@@ -1038,7 +1041,7 @@ function pickPage() {
     holdCtrl(false);
     words = o.words || {};
     chords = o.chords || {};
-    chosen = typeof o.selected === "string" ? o.selected : ""; /* plant:pick-selected-box */
+    chosen = typeof o.selected === "string" && o.selected.trim() ? o.selected : ""; /* plant:pick-selected-box */
     over = chosen;
     winAt = o.win ? String(o.win) : "";
     convAt = ""; custAt = "";
@@ -1069,7 +1072,7 @@ function pickPage() {
     note = "";
     rwShut();
     if (rwOn !== null || rwSaid) { rwN++; rwOn = null; rwOut = ""; rwSaid = ""; paintRw(); }
-    if (chosen && q.value !== chosen) { chosen = ""; paintSel(); }
+    if (chosen && !stands()) { chosen = ""; paintSel(); }
     holdDraft();
     findBox();
   });
