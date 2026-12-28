@@ -5,7 +5,7 @@ import { eCatalog, eCatalogAccepted, eCatalogHanded, storedCatalog } from "./cat
 import { pack, countsAt, setStatsFlush } from "./pack.js";
 import { statsAnswer, statsDoc } from "./desk-stats.js";
 import { E_VERSION } from "./env.js";
-import { addTab, askClose, dropConversations } from "./tabs.js";
+import { addTab, askClose, dropConversations, sayTabSession } from "./tabs.js";
 import { hooks } from "./hooks.js";
 import { esc } from "./esc.js";
 
@@ -655,6 +655,7 @@ function wireHost(){
   }
   if(typeof h.onAccent==="function") h.onAccent(eSetAccent);
   if(typeof h.onTabsDrop==="function") h.onTabsDrop(()=>dropConversations(true));
+  if(typeof h.onSaySession==="function") h.onSaySession(sayTabSession);
   /* The shell asks before the window closes; the conversations answer (tabs.js). */
   if(typeof h.onAskClose==="function" && typeof h.closeAnswer==="function")
     h.onAskClose(how=>askClose(a=>{

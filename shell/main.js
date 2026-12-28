@@ -8350,8 +8350,9 @@ ipcMain.handle("etiuda:desk-patch", (e, text, took) =>
    profile, where a customer's name and a search would outlast the window; this is never written in plain text.
    At an installer's close alone, and only upon an explicit installer signal (--update-close) when safeStorage
    sealing is available, the desk seals open tabs and drafts with safeStorage to disk (tabs.json) and exits
-   without a modal (updates-8 condition of 2026-11-01, Board 958 row A7). If sealing is unavailable, nothing
-   is written and closing asks as ruled. The next start unlinks and restores every window's saved tabs. */
+   without a modal (updates-8 condition of 2026-11-01, Board 958 row A7). If sealing is unavailable nothing
+   is written, and the desk stays open only where typing would be lost. The next start unlinks and restores
+   every window's saved tabs; a file holding typing stays until typing.json has it. */
 const sessionHeld = new Map();
 let pendingSavedTabs = null;
 /* Saved conversations another program held when they were asked for: read again at each page's load and before each write, which adds them to
@@ -8372,6 +8373,8 @@ function tabsFile() {
    removed: it is then marked, by a file whose being there is the whole of it, handed to no page, asked to go until it has, and written over
    by the next seal, which takes the mark away. */
 let tabsSpentHere = false, tabsSpentTimer = null;
+/* Read for a page, tabs.json goes at once, save where it holds typing: it then stays until a page's word finds that in typing.json. */
+let tabsOwed = false;
 const tabsSpentAt = () => path.join(app.getPath("userData"), "tabs-spent");
 const tabsSpent = () => tabsSpentHere || fs.existsSync(tabsSpentAt()); /* plant:tabs-spent */
 function tabsUnmark() {
@@ -8390,6 +8393,7 @@ function tabsUnnote() {
 /* Answers whether it has gone. The mark stands until its note has gone too. */
 function tabsSpend() {
   clearTimeout(tabsSpentTimer);
+  tabsOwed = false;
   let gone = true;
   try { fs.unlinkSync(tabsFile()); } catch (e) { gone = e.code === "ENOENT"; }
   if (gone && tabsUnnote() && tabsUnmark()) return true;
@@ -8439,7 +8443,10 @@ function writeSavedTabs(win, file = tabsFile()) {
     }
     if (pendingSavedTabs) {
       const late = JSON.parse(pendingSavedTabs);
-      windowSessions.push(Object.assign({ id: "late", tabs: late.tabs, activeTabId: late.activeTabId }, typingOf(late))); /* plant:tabs-late */
+      /* Typing read late from the tabs' file stays in it, this seal being written over the copy it came from, behind what is typed now:
+         of two drafts under one name the first joined is the one read back. */
+      const now = typingHeld(), typing = tabsTyped(late) ? typingJoin(now ? JSON.parse(now) : null, late.typing) : null; /* plant:typed-now-first */
+      windowSessions.push(Object.assign({ id: "late", tabs: late.tabs, activeTabId: late.activeTabId }, typing ? { typing } : {})); /* plant:tabs-late */ /* plant:tabs-late-typed */
     }
     if (windowSessions.length === 0) return "empty";
     if (!branchSealable()) return false;
@@ -8449,6 +8456,7 @@ function writeSavedTabs(win, file = tabsFile()) {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     if (file === tabsFile()) storeTabsCountAnew();
     writeReplacing(file, sealed);
+    if (file === tabsFile()) tabsOwed = false; /* a new seal may hold typing that the page's next word no longer has */ /* plant:tabs-owed-seal */
     if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false; /* still marked, it would be read by nobody */ /* plant:tabs-unmark */
     return true;
   } catch (e) {
@@ -8506,7 +8514,7 @@ function readSavedTabs(file = tabsFile(), keep = false) {
       result = plain;
     }
     if (result) {
-      if (!keep && file === tabsFile()) tabsSpend(); /* plant:tabs-spend-read */
+      if (!keep && file === tabsFile()) { if (tabsTyped(result)) tabsOwed = true; else tabsSpend(); } /* plant:tabs-owed */ /* plant:tabs-spend-read */
       else if (!keep) try { fs.unlinkSync(file); } catch (e) {}
       return result;
     }
@@ -8518,10 +8526,34 @@ function readSavedTabs(file = tabsFile(), keep = false) {
   }
 }
 
-function handleUpdateClose(wins) {
-  if (typeof typingWrite === "function") typingWrite(); /* no question is asked here, so what is typed is kept */
-  const saved = writeSavedTabs();
-  if (saved === false) return false;
+/* Whether `typed` is in typing.json, or, where the desk does not work, goes into the tabs' file beside its conversations, which is the one
+   place a typing session with no conversation does not go. */
+function typingOnDisk(typed) {
+  if (typingKept === typed) return true;
+  return !signinWorksNow() && [...sessionHeld.values()].every(m => {
+    const text = m.get("eSessionTabs");
+    return !tabsTyped(text) || (JSON.parse(text).tabs || []).length > 0;
+  });
+}
+/* The pages (webContents ids) being closed for the installer: what one says from then on is written and sealed again. */
+const setupClosing = new Set();
+/* Whether a close would lose typing that cannot be sealed: only where nothing can be, and something is typed, here or still to be handed to
+   the page. The Restart asks this before it asks the person. */
+function updateWouldLose() {
+  return !branchSealable() && [pendingSavedTabs, ...[...sessionHeld.values()].map(m => m.get("eSessionTabs"))].some(text => !!text && tabsTyped(text));
+}
+/* The close for an update asks nothing, so it goes on only where what is typed is on disk; conversations are sealed where they can be and
+   never hold it. Answers {closed: true}, or {closed: false, cause} with every window left open: "unsealable" where this computer cannot
+   seal, else "typing", not written. `mayLose` is the person's word, taken beforehand, that typing that cannot be sealed may be lost. */
+function handleUpdateClose(wins, mayLose) {
+  const typed = typingHeld();
+  if (sessionHeld.size) typingNow = typed;
+  typingWrite();
+  const sealable = branchSealable(), owed = !!typed && !typingOver && (sealable || mayLose !== true); /* plant:close-may-lose */
+  const open = { closed: false, cause: sealable ? "typing" : "unsealable" };
+  /* Before the seal: a working desk's seal leaves typing out, so none is made over a copy holding it until typing.json does. */
+  if (owed && !typingOnDisk(typed)) return open; /* plant:close-typing-kept */
+  if (writeSavedTabs() === false && owed && typingKept !== typed) return open; /* plant:close-seal-typing */
   const list = (wins && Array.isArray(wins) ? wins : (typeof BrowserWindow.getAllWindows === "function" ? BrowserWindow.getAllWindows() : []))
     .concat(theWindow ? [theWindow] : []);
   const seen = new Set();
@@ -8529,10 +8561,30 @@ function handleUpdateClose(wins) {
     if (!win || (typeof win.isDestroyed === "function" && win.isDestroyed()) || seen.has(win)) continue;
     seen.add(win);
     win.etiudaInstallerClose = true;
+    if (win.webContents) setupClosing.add(win.webContents.id);
     try { win.close(); } catch (_) {}
   }
-  return saved === true;
+  return { closed: true };
 }
+/* The setup's request, one at a time. The page says its session first, since a key reaches it up to 250 ms late, and a page silent for
+   UPDATE_SAY_MS is taken at what it last said. The window is held from the request, and after it only where a write did not happen. */
+function updateAsked() {
+  if (updateAsking || quitting) return; /* plant:update-quitting */
+  const until = Date.now() + UPDATE_HELD_MS, win = deskWindow(), wc = win && win.webContents;
+  if (updateLossStands() || branchSealable()) updateHeldUntil = until;
+  let timer = null;
+  const answer = () => {
+    clearTimeout(timer);
+    updateAsking = null;
+    const r = handleUpdateClose(null, updateLossStands());
+    updateHeldUntil = r.cause === "typing" ? until : 0;
+  };
+  if (!wc || !sessionHeld.has(wc.id) || (wc.etiudaLost && !wc.etiudaLost.back)) return answer(); /* plant:update-says */
+  updateAsking = { id: wc.id, answer };
+  timer = setTimeout(answer, UPDATE_SAY_MS);
+  wc.send("etiuda:say-session");
+}
+ipcMain.on("etiuda:session-said", (e) => { if (fromEngine(e) && updateAsking && e.sender.id === updateAsking.id) updateAsking.answer(); });
 
 ipcMain.on("etiuda:session", (e, op, key, value) => {
   let out = null;
@@ -8554,6 +8606,10 @@ ipcMain.on("etiuda:session", (e, op, key, value) => {
     else if (op === "del") { m.delete(key); out = true; }
     else if (op === "clear") { m.clear(); out = true; }
     if (op !== "get" && (key === "eSessionTabs" || op === "clear") && typeof typingSoon === "function") typingSoon();
+    if (op === "set" && key === "eSessionTabs") {
+      if (tabsOwed) { typingWrite(); if (typingOver || typingKept === typingHeld()) tabsSpend(); } /* plant:tabs-typing-first */
+      if (setupClosing.has(id)) { typingWrite(); writeSavedTabs(); } /* plant:update-last */
+    }
   }
   e.returnValue = out;
 });
@@ -8660,6 +8716,16 @@ ipcMain.on("etiuda:window", (e, act) => {
    the Windows session, the refusal page's own Close, and the harness's placed windows. */
 const CLOSE_WAIT_MS = 1500;
 let quitting = false;
+/* The setup asks (--update-close) and straight after closes the window as Windows does, once a second for a while (updateAsked). While
+   such a request holds it, that close neither hides the window nor asks; a quit, the tray's or the Menu's, and the session's end go on. */
+const UPDATE_HELD_MS = 5000, UPDATE_SAY_MS = 500, UPDATE_LOSS_MS = 30 * 60 * 1000;
+let updateHeldUntil = 0, updateLossUntil = 0, updateAsking = null;
+const updateHolds = win => Date.now() < updateHeldUntil && !quitting
+  && !(win && (win.etiudaSessionEnd || win.etiudaQuitAsked || win.etiudaCloseOk || win.etiudaInstallerClose));
+/* The Restart's word, for one update, that what cannot be sealed may be lost: it takes it back where the update ends with the desk open. */
+function confirmUpdateLoss() { updateLossUntil = Date.now() + UPDATE_LOSS_MS; }
+function forgetUpdateLoss() { updateLossUntil = 0; }
+const updateLossStands = () => Date.now() < updateLossUntil; /* plant:update-loss */
 let quitDrained = false;
 /* A quit drains the writes still running (the close-time statistics just flushed among them), then quits. */
 app.on("before-quit", (e) => {
@@ -8712,6 +8778,8 @@ function storeQuitOnClose(on) {
   else deskDropOwn(QUIT_ON_CLOSE_KEY);
 }
 function closeHeld(win, e) {
+  if (updateHolds(win)) { e.preventDefault(); return true; } /* plant:update-holds */
+  if (!win.etiudaQuitAsked && updateLossStands() && !branchSealable()) return false;
   let decision = "quit";
   try {
     decision = decideClose({
@@ -13264,6 +13332,7 @@ function tellSignin() {
   if (!signinWorksNow()) hidePicker(false); /* plant:stop-hide-picker */
   else if (signinApart()) hidePicker(false);
   if (typeof storeTabsTurn === "function") storeTabsTurn();
+  if (typeof typingSeated === "function") typingSeated();
   const win = theWindow;
   if (win && !win.isDestroyed()) win.webContents.send("etiuda:signin", signinView());
 }
@@ -13538,6 +13607,7 @@ function signinLeave(s, me, sent) {
     try { unlinkOwn(path.join(desksOf(catalogFolder()), me.id, SEAT_NAME)); } catch { /* not written, or the folder is away */ } /* plant:signout-unlink-own */
   }
   s.held = null;
+  if (typeof forgetUpdateLoss === "function") forgetUpdateLoss(); /* the word was this account's */
   if (typeof storeTabsTurn === "function") storeTabsTurn(); /* before another account's sign-in goes on */
   if (typeof pickForget === "function") pickForget();
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
@@ -15442,16 +15512,20 @@ function typingWait(ms) {
   typingTimer = setTimeout(typingWrite, ms);
   if (typingTimer && typeof typingTimer.unref === "function") typingTimer.unref();
 }
-/* The page has said its session again: what it holds typed is written after a pause, or after TYPING_MOST_MS of typing with none. */
-function typingSoon() {
-  if (!typingOpened || typingOver || !sessionHeld.size || !typingMine()) return;
+/* What the pages hold typed and not saved, as text, "" for none. */
+function typingHeld() {
   let all = null;
   for (const m of sessionHeld.values()) {
     let s = null;
     try { s = JSON.parse(m.get("eSessionTabs") || "null"); } catch { s = null; }
     if (tabsTyped(s)) all = typingJoin(all, s.typing);
   }
-  typingNow = all ? JSON.stringify(all) : "";
+  return all ? JSON.stringify(all) : "";
+}
+/* The page has said its session again: what it holds typed is written after a pause, or after TYPING_MOST_MS of typing with none. */
+function typingSoon() {
+  if (!typingOpened || typingOver || !sessionHeld.size || !typingMine()) return;
+  typingNow = typingHeld();
   if (!typingNow || typingNow === typingKept) { typingWrite(); return; }
   if (!typingTimer) typingSince = Date.now();
   typingWait(Math.max(0, Math.min(TYPING_PAUSE_MS, typingSince + TYPING_MOST_MS - Date.now())));
@@ -15535,6 +15609,10 @@ function typingBack(id, late) {
   m.set("eSessionTabs", typingWith(m.get("eSessionTabs")));
   if (late) typingSoon(); else typingLate = null;
   if (!signinWorksNow()) storeTabsTurn(); /* a sign-in that ended meanwhile seals it with the conversations */
+}
+/* Signed in with no page load: typing that waited is given back to its owner or put by, as at a start, and written from then on. */
+function typingSeated() {
+  if (!typingOpened && tabsWho && typingMine() && !storeHeld()) typingBack([...sessionHeld.keys()].pop(), true); /* plant:typing-seated */
 }
 /* The places a removal of the seated person's conversations is still to be said from; and when the last of them was, or 0. */
 function storeTabsUnsaid() {
@@ -17916,7 +17994,7 @@ function onSecondInstance(argv) {
     return;
   }
   if (args.indexOf("--update-close") > -1) {
-    handleUpdateClose();
+    updateAsked();
     return;
   }
   if (pickFromArgv(args)) {
