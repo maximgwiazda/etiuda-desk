@@ -4007,6 +4007,10 @@ try {
     if (got !== want) mismatches.push(label + " " + q + " " + got + " != " + want);
   };
   worded("held", [{ id: "c-s1", c: "orders", t: "Fee", en: "The fee is 125,00 today." }, { id: "c-s2", c: "orders", t: "Order", en: "Order 12500 is ready." }], "125,00", "c-s1/0");
+  const hyphens = [{ id: "c-h1", c: "orders", t: "Network", en: "Wi-Fi is free." }, { id: "c-h2", c: "orders", t: "Address", en: "Send us an e-mail." },
+    { id: "c-h3", c: "orders", t: "Inbox", en: "Check your email." }];
+  worded("joined", hyphens, "wifi", "c-h1/0");
+  worded("apart", hyphens, "e-mail", "c-h2/0 c-h3/0");
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
   SP.dropCatalogVocab();
   pick7.find = findWas;

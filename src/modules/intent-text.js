@@ -6,7 +6,7 @@ import { BLOCK_TAGS, zForm, plVocative, plGenitive, plFirstName } from "./polish
 import { formatPaxName, paxCouple, paxFirstName, paxRetitled, paxSaidOff, paxSurname } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
-import { foldDiacritics, splitWords } from "./words.js";
+import { foldDiacritics, splitWords, withJoined } from "./words.js";
 import { primaryCatKeys, normalizeCardIntents } from "./card-intent.js";
 import { intentIdAt, intentIsCustom, intentIsOverridden, intentOrder, isIntentHiddenIdx } from "./intent-id.js";
 import { pax, roleSel } from "./dom.js";
@@ -670,7 +670,7 @@ function intentKeywords(){
   for(let i=0;i<intentCount();i++) at.set(intentIdAt(i),i);
   (cards||[]).forEach(m=>{
     if(!m || m._hidden || !m.k) return;   // a hidden card lends no vocabulary, as in macro search
-    const ws=splitWords(foldDiacritics(String(m.k).toLowerCase()));
+    const ws=splitWords(withJoined(foldDiacritics(String(m.k).toLowerCase())));
     /* A link is a position or a stored id; the rows below are read by position. */
     normalizeCardIntents(m).map(id=>at.get(id)).filter(i=>i!=null).forEach(i=>{
       let set=per.get(i); if(!set){ set=new Set(); per.set(i,set); }

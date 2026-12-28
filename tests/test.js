@@ -6655,6 +6655,10 @@ function searchFns() {
     "function sharedPrefixLen(",
     "function wordMatchesTerm(",
     "function splitWords(",
+    "const COMPOUND=",
+    "function joinHyphens(",
+    "function withJoined(",
+    "function queryWord(",
     "const SEARCH_FIELDS=",
     "function normHay(",
     /* The expander flattens the greeting table rather than repeating it, so the sandbox needs
@@ -6764,7 +6768,7 @@ function searchFns() {
                eLabelStats=null; },
              setPicked(idxs){ intentIdxs=idxs||[]; },
              cardMatchesSearch, cardSearchScore, foldDiacritics, FAV_BONUS,
-             cardSearchIndex, termFieldQuality, correctTerm, editDistance1, proximityBonus,
+             cardSearchIndex, termFieldQuality, queryWord, correctTerm, editDistance1, proximityBonus,
              intentAffinityGroups, cardIntentAffinity, affinityWordWeight };
   `;
   return new Function(head + decls + "\n" + glue)();
@@ -6794,7 +6798,7 @@ function rankForQuery(F, cards, query, intentIdx) {
   /* Spell correction happens in cardSearchTerms() in the app, which needs the DOM. Applying the
      same per-term correction here keeps the eval ranking the query the app would actually run. */
   const terms = F.foldDiacritics(String(query || "").trim().toLowerCase()).split(/\s+/).filter(Boolean)
-                 .map(t => F.correctTerm(t) || t);
+                 .map(t => F.queryWord(t)).map(t => F.correctTerm(t) || t);
   if (!terms.length) return [];
   const hits = [];
   cards.forEach((m, i) => { if (m && F.cardMatchesSearch(m, terms)) hits.push({ m, i }); });

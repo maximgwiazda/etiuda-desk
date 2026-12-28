@@ -1,5 +1,5 @@
 import { cardSearchIndex } from "./card-search.js";
-import { foldDiacritics, wordMatchesTerm } from "./words.js";
+import { foldDiacritics, joinHyphens, wordMatchesTerm } from "./words.js";
 import { intentEl } from "./dom.js";
 import { cards } from "./app-state.js";
 
@@ -84,6 +84,8 @@ function correctTerm(term){
   eTypoFix.set(term,fix);
   return fix;
 }
+/* A typed word as the search reads it, its hyphenated form joined as the replies' index joins it. */
+function queryWord(term){ return joinHyphens(term); }
 /* `q` is a query that is not the box's (the picker's); only the box's own fixes are recorded. */
 function cardSearchTerms(q){
   const own=q==null;
@@ -92,9 +94,9 @@ function cardSearchTerms(q){
   const raw=t.split(/\s+/).filter(Boolean);
   const fixes=[];
   const out=raw.map(term=>{
-    const fix=correctTerm(term);
+    const word=queryWord(term), fix=correctTerm(word);
     if(fix){ fixes.push({from:term,to:fix}); return fix; }
-    return term;
+    return word;
   });
   /* Recorded rather than returned, so every existing caller keeps its signature - and there are
      several (render, searchCounts, the pill row), all of which must agree on the same terms or

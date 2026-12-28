@@ -242,11 +242,14 @@ function pickPage() {
     }
     return fix;
   };
+  const joinHyphens = s => s.replace(/[\p{L}\p{N}]+(?:[-\u2010\u2011][\p{L}\p{N}]+)+/gu,
+    w => /\p{L}/u.test(w) ? w.replace(/[-\u2010\u2011]/g, "") : w);
+  const queryWord = term => joinHyphens(term);
   const termsOf = q => {
     const raw = String(q == null ? "" : q).slice(0, 200);
     const t = fold(raw.trim().toLowerCase());
     if (!t) return [];
-    return t.split(/\s+/).filter(Boolean).map(term => correctTerm(term) || term);
+    return t.split(/\s+/).filter(Boolean).map(term => { const word = queryWord(term); return correctTerm(word) || word; });
   };
   const cardMatches = (card, terms) => {
     if (!terms.length) return true;

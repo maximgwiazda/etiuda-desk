@@ -1043,6 +1043,17 @@ const CARD_B = {
     if (!PLANTS_ON) { skipped++; console.log("  SKIP spell.js: lifting plant:typed-held turns the as-typed leg red (ETIUDA_PLANTS=off)"); }
     else await check("spell.js", "lifting plant:typed-held corrects 125,00 to 12500, so the as-typed leg goes red",
       () => withPlanted("spell.js", "typed-held", "  return false;", spell => held(spell) !== true));
+    // [16-3]
+    const joined = search => {
+      scenarios(["Wi-Fi on the train"]);
+      catalog([reply("w", "Wi-Fi is free."), reply("h", "Send us an e-mail."), reply("p", "Check your email."), reply("n", "In 2-3 days.")]);
+      return eq(["wifi", "wi-fi", "email", "e-mail", "23"].map(q => listed(q, SP, search)).concat(matched(box, "wifi"), matched(box, "wi-fi")).join("|"),
+        "w|w|h,p|h,p||0|0");
+    };
+    check("card-search.js", "a hyphenated word is found joined and apart, in replies and scenarios, and a range of digits is left alone", () => joined(CS));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP card-search.js: lifting plant:joined-forms turns the hyphen leg red (ETIUDA_PLANTS=off)"); }
+    else await check("card-search.js", "lifting plant:joined-forms loses wifi, so the hyphen leg goes red",
+      () => withPlanted("card-search.js", "joined-forms", "  return s;", search => joined(search) !== true));
     // [16-end]
     box.value = "";
   } finally {

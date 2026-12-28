@@ -36,6 +36,11 @@ function foldAccents(s){
   return String(s||"").toLocaleLowerCase().replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
     .replace(/[łŁ]/g,"l"); /* plant:l-stroke-fold */
 }
+/* A hyphenated word is one word too, "wi-fi" as "wifi"; digits alone are a range and stay as they are. */
+const COMPOUND=/[\p{L}\p{N}]+(?:[-\u2010\u2011][\p{L}\p{N}]+)+/gu;
+function joinHyphens(s){ return s.replace(COMPOUND, w=>/\p{L}/u.test(w) ? w.replace(/[-\u2010\u2011]/g,"") : w); }
+/* The joined reading ahead of the text as written: both are found, and the joined one can still open the field. */
+function withJoined(s){ const j=joinHyphens(s); return j===s ? s : j+" "+s; }
 /** Words of a haystack, for both the combo filters and macro search. */
 function splitWords(s){
   return foldDiacritics(String(s==null?"":s).toLowerCase()).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -61,6 +66,8 @@ function wordMatchesTerm(word, term){
 export {
   foldDiacritics,
   foldAccents,
+  joinHyphens,
+  withJoined,
   splitWords,
   sharedPrefixLen,
   wordMatchesTerm,
