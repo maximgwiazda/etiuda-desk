@@ -22,6 +22,9 @@
  *   f1  a flagged reply the revision removes is named once in the bubble; one only retired is not said to be removed
  *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
  *   s1  a reply filed in a category this desk does not know reads No category, its stored key kept, and is back in it when it returns
+ *   t1 to t2  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
+ *       Edits made over the later revision stand, and a second hand-over of the same content changes nothing.
+ * Plants, each in a copy of the built page, turn their own t check red.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -33,14 +36,15 @@ const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
 E.belowNormal();
-let fails = 0, checks = 0;
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+let fails = 0, checks = 0, skipped = 0;
 const check = (ok, what, detail) => {
   checks++;
   console.log((ok ? "  ok   " : "  FAIL ") + what + (ok || detail === undefined ? "" : ": " + JSON.stringify(detail)));
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 39;
+const EXPECTED = 43;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -99,16 +103,16 @@ const press = async (page, id, what) => { await page.click('#list .card[data-id=
 const undo = async page => { await page.click("#eUndoBtn"); await sleep(400); };
 const stored = (page, id) => page.evaluate(id => ({ o: (pack.overrides || {})[id] || null, q: (pack.unanswered || {})[id] || null }), id);
 
-/* A desk of its own, its own storage, with revision 12 taken through the offer. */
-async function desk() {
+/* A desk of its own, its own storage, with revision 12 taken through the offer; `first` another catalog, `file` another page. */
+async function desk(first, file) {
   const context = await browser.createBrowserContext(), page = await context.newPage();
   await page.setViewport({ width: 1280, height: 900 });
   await page.evaluateOnNewDocument(() => {
     try { for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"], ["eNameAsked", "1"], ["eStill", "1"], ["eUiLang", "en"]]) localStorage.setItem(k, v); } catch (e) {}
   });
   await seatPage(page);
-  await E.seedCatalog(page, JSON.stringify(catalog(12)));
-  await page.goto(url, { waitUntil: "load", timeout: 60000 });
+  await E.seedCatalog(page, JSON.stringify(first || catalog(12)));
+  await page.goto(file || url, { waitUntil: "load", timeout: 60000 });
   await page.waitForSelector("#ecYes", { timeout: 30000 });
   await page.click("#ecYes");
   await ready(page);
@@ -322,6 +326,83 @@ async function strayRuns() {
   await page.browserContext().close();
 }
 
+/* TWO COMPUTERS OF ONE PERSON. Revision 13 adds a reply and a scenario. What one page stores of the layer is put on the other, as the
+   sync does; a page "wrote nothing" where it then stores what it was handed. */
+const REQUEST = (id, en) => ({ id, kind: "request", clause: { en, pl: en }, topic: { en, pl: en } });
+const two = (rev, change) => {
+  const c = catalog(rev, change);
+  c.tags.push(REQUEST("t-one", "a lamp"), REQUEST("t-two", "a vase"));
+  if (rev > 12) { c.tags.push(REQUEST("t-new", "a new matter")); c.cards.push(reply("c-new", "New in thirteen.", "Nowa w trzynastej.")); }
+  return c;
+};
+const LAYER = ["Pack", "CatOrder", "IntentOrder"];
+const layerOf = page => page.evaluate(names => JSON.stringify(names.map(n => lsGet(eLayer() + n))), LAYER);
+async function hand(from, to) {
+  const held = await layerOf(from);
+  await to.evaluate((names, held) => {
+    const keys = names.map(n => eLayer() + n);
+    JSON.parse(held).forEach((v, i) => { if (v == null) lsDel(keys[i]); else lsSet(keys[i], v); });
+    takeSyncedDesk(keys);
+  }, LAYER, held);
+  await sleep(400);
+  return held;
+}
+/* Both on revision 12, the first then taking 13 where `ahead` is set. */
+async function pair(file, ahead) {
+  const a = await desk(two(12), file), b = await desk(two(12), file);
+  if (ahead) await load(a, two(13));
+  return [a, b];
+}
+const shut = async pages => { for (const p of pages) await p.browserContext().close(); };
+const edit = (page, id, words) => page.evaluate((id, words) => {
+  const b = baseCard(id);
+  putOverride(id, overrideAgainstBase(b, Object.assign({}, b, { en: words })));
+  savePack(); rebuildCards();
+}, id, words);
+const mineOf = page => page.evaluate(() => ({ over: Object.fromEntries(Object.entries(pack.overrides || {}).map(([k, v]) => [k, v.en])),
+  own: (pack.custom || []).length, stars: pack.favourites || [], scen: pack.intentFavourites || [], asked: Object.keys(pack.unanswered || {}) }));
+
+async function editsBehind(file) {
+  const [a, b] = await pair(file);
+  await load(a, two(13, { "c-a": [THEIRS, BASE["c-a"][1]] }));
+  await edit(a, "c-new", "My words for the new one.");
+  await edit(a, "c-a", BASE["c-a"][0]);
+  const held = await hand(a, b);
+  await restart(b);
+  const got = await mineOf(b), now = await layerOf(b);
+  await shut([a, b]);
+  return { t1: got.over["c-new"] === "My words for the new one." && got.own === 0, t2: got.over["c-a"] === BASE["c-a"][0] && now === held, got };
+}
+const TWO = {
+  t1: [editsBehind, "t1 a computer behind, started again, keeps the edit of a reply it does not have yet and makes no second reply"],
+  t2: [editsBehind, "t2 and keeps an edit that says what its older text says, writing nothing"]
+};
+/* Each check's mend taken out of a copy of the built page: [check, the built text, what stands in its place]. */
+const PLANTS = [
+  ["t1", "if (behindEdit(id, rev)) return;", "void 0;"],
+  ["t2", "if (!took && behindEdit(id, rev)) return;", "void 0;"]
+];
+async function twoRuns() {
+  const seen = new Map();
+  for (const [id, [run, line]] of Object.entries(TWO)) {
+    if (!seen.has(run)) seen.set(run, await run());
+    check(seen.get(run)[id] === true, line, seen.get(run));
+  }
+  const page = fs.readFileSync(E.ENGINE_PATH, "utf8");
+  for (const [id, from, to] of PLANTS) {
+    const line = "p " + id + " its mend taken out turns " + id + " red";
+    if (PLANTS_OFF) { skipped++; checks++; console.log("  SKIP " + line); continue; }
+    const n = page.split(from).length - 1;
+    let got = "the plant's anchor is there " + n + " times", red = false;
+    if (n === 1) {
+      fs.writeFileSync(path.join(lab, "planted-" + id + ".html"), page.split(from).join(to));
+      const r = await TWO[id][0](url.replace("etiuda.html", "planted-" + id + ".html"));
+      red = r[id] === false; got = r;
+    }
+    check(red, line, got);
+  }
+}
+
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   const page = await desk();
@@ -401,6 +482,7 @@ try {
   await lowRuns();
   await flagRuns();
   await strayRuns();
+  await twoRuns();
 } catch (e) {
   check(false, "the run finished", String(e && e.stack || e).slice(0, 600));
 } finally {
@@ -408,5 +490,5 @@ try {
 }
 
 if (checks !== EXPECTED) { console.log("  FAIL " + checks + " checks ran of " + EXPECTED + " expected"); fails++; }
-console.log((fails ? "FAIL " : "PASS ") + checks + " checks, " + fails + " failed");
+console.log((fails ? "FAIL " : "PASS ") + checks + " checks, " + fails + " failed" + (skipped ? ", " + skipped + " plants skipped" : ""));
 process.exit(E.exitOf(fails));

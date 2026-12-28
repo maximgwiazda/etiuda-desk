@@ -5,7 +5,7 @@ import { dropNews } from "./revision-news.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
 import { CONTENT_LANGS, catalogLangs, intentFieldKey } from "./content-model.js";
 import { flagSha256 } from "./card-flag.js";
-import { cardValue, keptOver, revOf, wroteOver } from "./edit-over.js";
+import { behindEdit, cardValue, keptOver, revOf, wroteOver } from "./edit-over.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
@@ -201,11 +201,12 @@ function rescuedId(id,edit,alive,removed){
 }
 /* The card an edit was written against: BASE_M while the catalog being put down is still in it,
    else the copy the desk's own save kept (pack.js keepEditBases). One with neither stays dormant. */
-function rescueEdits(alive,pin,lost){
+function rescueEdits(alive,pin,lost,rev){
   const ov=pack.overrides||{}, removed=new Set(pack.removed||[]), bases=pack.editBases||{};
   let kept=0;
   Object.keys(ov).forEach(id=>{
     if(alive.has(id) || removed.has(id)) return;
+    if(behindEdit(id,rev)) return; /* plant:behind-no-rescue */
     const base=BASE_M.find(m=>m.id===id) || bases[id];
     if(!base) return;
     const full=Object.assign({},base,ov[id]), own={};
@@ -343,6 +344,7 @@ function settleEdits(c,list,was){
     const m=now.get(id), o=ov[id];
     if(!m || !o || typeof o!=="object") return;
     const b=old.get(id)||bases[id]||null, took=!!takes && takes.has(id);
+    if(!took && behindEdit(id,rev)) return; /* plant:behind-no-settle */
     const bodies=bodyKeys.filter(k=>k in o), shape=bodies.length ? editShape(o,b,bodies) : null, had=Object.keys(o);
     Object.keys(o).forEach(k=>{
       if(!settled(k) || (shape && SHAPE.indexOf(k)>-1)) return;
@@ -453,7 +455,7 @@ function carryCardLayer(c){
     const o=pack.overrides[id];
     if(o&&o.intents) o.intents=pin(id,o.intents);
   });
-  const kept=rescueEdits(alive,pin,lost);
+  const kept=rescueEdits(alive,pin,lost,revOf(c));
   setLinksAside(lost);
   carryIntentLayer(find);
   keepOwnShelves((c&&c.categories)||{});
@@ -473,7 +475,7 @@ function carryAtBoot(){
     // The edition this build replaced is not here to read, so no own card counts as one it already held.
     const settled=[settleEdits(null,BASE_M,[]), settleScenarios(storedCatalog())].some(Boolean);
     // No catalog is put down here, so the links stay as written: the boot re-pins nothing.
-    bootKept=rescueEdits(alive,(id,l)=>l,{});
+    bootKept=rescueEdits(alive,(id,l)=>l,{},revOf(storedCatalog()));
     if(bootKept) keepOwnShelves(BASE_CATS);
     if(moved+bootKept || settled) savePack();
     bootStars=(pack.favourites||[]).filter(id=>!alive.has(id)).length;

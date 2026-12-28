@@ -17,6 +17,12 @@ const text=v=>String(v==null?"":v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const revOf=c=>c && c.rev!=null && Number.isFinite(+c.rev) ? +c.rev : null;
 function teamTextHash(v){ return flagSha256(new TextEncoder().encode(text(v))); }
+/* Whether a catalog at `rev` is older than one this desk's edit of reply `id` was written over, kept over or asked about in, on another
+   computer. Such a computer neither settles the edit nor makes it an own reply. */
+function behindEdit(id,rev){
+  const o=(pack.editOver||{})[id]||{}, q=(pack.unanswered||{})[id]||{};
+  return rev!=null && [o.r,o.kept,q.r].some(r=>r!=null && r>rev);
+}
 
 /* The fields a record follows, by their name in the layer, each with its path in the file a leader reads. */
 function cardPaths(){
@@ -126,5 +132,6 @@ export {
   keptOver,
   teamTextHash,
   editsOverSent,
-  revOf
+  revOf,
+  behindEdit
 };

@@ -22179,6 +22179,10 @@ What is typed here stays in this browser.`;
   function teamTextHash(v) {
     return flagSha256(new TextEncoder().encode(text(v)));
   }
+  function behindEdit(id, rev) {
+    const o = (pack.editOver || {})[id] || {}, q = (pack.unanswered || {})[id] || {};
+    return rev != null && [o.r, o.kept, q.r].some((r) => r != null && r > rev);
+  }
   function cardPaths() {
     const out = { c: "shelf", alt: "bodyShape", seq: "bodyShape", lockLang: "lockLang", intents: "requests", next: "next" }, name = { t: "title" };
     CARD_SHARED_FIELDS.forEach((k) => {
@@ -22528,11 +22532,12 @@ What is typed here stays in this browser.`;
     const own = "u:r" + flagSha256(new TextEncoder().encode(JSON.stringify([id, edit.changedAt]))).slice(0, 15);
     return alive.has(own) || removed.has(own) ? uid("u:") : own;
   }
-  function rescueEdits(alive, pin, lost) {
+  function rescueEdits(alive, pin, lost, rev) {
     const ov = pack.overrides || {}, removed = new Set(pack.removed || []), bases = pack.editBases || {};
     let kept = 0;
     Object.keys(ov).forEach((id) => {
       if (alive.has(id) || removed.has(id)) return;
+      if (behindEdit(id, rev)) return;
       const base = BASE_M.find((m) => m.id === id) || bases[id];
       if (!base) return;
       const full = Object.assign({}, base, ov[id]), own = {};
@@ -22675,6 +22680,7 @@ What is typed here stays in this browser.`;
       const m = now2.get(id), o = ov[id];
       if (!m || !o || typeof o !== "object") return;
       const b = old.get(id) || bases[id] || null, took = !!takes && takes.has(id);
+      if (!took && behindEdit(id, rev)) return;
       const bodies = bodyKeys.filter((k) => k in o), shape = bodies.length ? editShape(o, b, bodies) : null, had = Object.keys(o);
       Object.keys(o).forEach((k) => {
         if (!settled(k) || shape && SHAPE.indexOf(k) > -1) return;
@@ -22803,7 +22809,7 @@ What is typed here stays in this browser.`;
       const o = pack.overrides[id];
       if (o && o.intents) o.intents = pin(id, o.intents);
     });
-    const kept = rescueEdits(alive, pin, lost);
+    const kept = rescueEdits(alive, pin, lost, revOf(c));
     setLinksAside(lost);
     carryIntentLayer(find);
     keepOwnShelves(c && c.categories || {});
@@ -22825,7 +22831,7 @@ What is typed here stays in this browser.`;
       });
       const moved = rekeyOldCards(BASE_M, alive) + rekeyOldShelves(BASE_CATS);
       const settled = [settleEdits(null, BASE_M, []), settleScenarios(storedCatalog())].some(Boolean);
-      bootKept = rescueEdits(alive, (id, l) => l, {});
+      bootKept = rescueEdits(alive, (id, l) => l, {}, revOf(storedCatalog()));
       if (bootKept) keepOwnShelves(BASE_CATS);
       if (moved + bootKept || settled) savePack();
       bootStars = (pack.favourites || []).filter((id) => !alive.has(id)).length;
