@@ -41,6 +41,9 @@ const MOD = n => pathToFileURL(join(MODDIR, n)).href;
 /* A PLANT IN A SCRATCH COPY OF ONE MODULE: its tagged line replaced, its imports pointed back at src/modules, so it shares the
    state a leg has set there, and `fn` is given it. A string, which fails the check, where the tag is not on exactly one line. */
 const PLANTS_ON = process.env.ETIUDA_PLANTS !== "off";
+/* A body unlike any other card's, so no two fixtures count as near twins. */
+const ownWords = id => { let h = 7, s = ""; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  for (let i = 0; i < 40; i++) { h = (h * 1103515245 + 12345) >>> 0; s += String.fromCharCode(97 + (h >>> 16) % 26); } return s; };
 const withPlanted = async (file, tag, line, fn) => {
   const fs = await import("node:fs"), os = await import("node:os");
   const lines = fs.readFileSync(join(MODDIR, file), "utf8").split("\n");
@@ -3988,8 +3991,8 @@ const CARD_B = {
   const SC = await import(MOD("shortcuts.js"));
   const CH = await import(MOD("card-chain.js"));
   const fs = await import("node:fs");
-  const card = (id, next) => (next ? { id, c: "orders", en: "Body of " + id, t: "Title " + id, next: next.map(to => ({ to })) }
-    : { id, c: "orders", en: "Body of " + id, t: "Title " + id });
+  const card = (id, next) => (next ? { id, c: "orders", en: ownWords(id), t: "Title " + id, next: next.map(to => ({ to })) }
+    : { id, c: "orders", en: ownWords(id), t: "Title " + id });
   const liveOf = list => new Map(list.map(m => [m.id, m]));
   const said = rows => rows.map(r => r.id + (r.learnt ? "~" + r.n : "")).join(",");
     const L1 = [card("c-nd-a", ["c-nd-b", "c-nd-gone", "c-nd-a", "c-nd-c"]), card("c-nd-b"), card("c-nd-c"), card("c-nd-d"),
@@ -4025,7 +4028,7 @@ const CARD_B = {
         if (from < 0 || to < 0) return "dockList is absent from next-dock.js";
         const pad = "\n  [...live.keys()].forEach(id=>{ if(out.length<DOCK_MAX && !taken.has(id)){ taken.add(id); out.push({id:id, learnt:false, n:0}); } });\n  return out;";
         const body = src.slice(from, to).replace(/\n  return out;$/, pad);
-        const f = new Function("nextLive", "DOCK_MAX", "DOCK_LEARNT_MIN", body + "\n}\nreturn dockList;")(CH.nextLive, ND.DOCK_MAX, ND.DOCK_LEARNT_MIN);
+        const f = new Function("nextLive", "DOCK_MAX", "DOCK_LEARNT_MIN", "nearTwin", body + "\n}\nreturn dockList;")(CH.nextLive, ND.DOCK_MAX, ND.DOCK_LEARNT_MIN, ND.nearTwin);
         return eq(padRows(f) === "c-nd-m1,c-nd-m2~3|", false);
       });
   }
@@ -4089,6 +4092,29 @@ const CARD_B = {
         check("next-dock.js", "814X1 a reply with no list and nothing learnt offers no list and no digit, the desk's most-used cards notwithstanding; a reply with its own list shows only that list, and the digit and the beads agree",
           () => eq(bare + " | " + lead, 'hidden - still  null | shown 1 pulse c-nd-u4 {"sent":1,"more":false,"open":true}'));
       } finally { PK.resetPack(); Object.assign(PK.pack, JSON.parse(held)); }
+    }
+    /* A reply near alike the one just sent corrected it: the pair is neither offered nor drawn as a chain, however often it was copied. */
+    {
+      const PK = await import(MOD("pack.js"));
+      const DS = await import(MOD("desk-stats.js"));
+      const held = JSON.stringify(PK.pack);
+      try {
+        PK.resetPack();
+        const said2 = (id, days) => ({ id, c: "orders", t: "Title " + id, en: "The parcel left our warehouse today and arrives within " + days + " working days." });
+        const one = said2("c-nd-w1", "two"), twin = said2("c-nd-w2", "five");
+        const other = { id: "c-nd-w3", c: "orders", t: "Title other", en: "Your refund is on its way back to the card you paid with." };
+        const planned = Object.assign({}, one, { next: [{ to: "c-nd-w2" }] });
+        PK.pack.dayIds = ["c-nd-w1", "c-nd-w2", "c-nd-w3"];
+        PK.pack.days = { [DS.statsYmd()]: { c: { 0: 4 }, i: {}, p: { 0: { 1: 4, 2: 3 } }, m: 0, l: {} } };
+        AS.setCards([one, twin, other]);
+        const offers = M => eq([said(M.dockList("c-nd-w1", liveOf([one, twin, other]), DS.statsLearntAfter(PK.pack, "c-nd-w1"), new Set())),
+          said(M.dockList("c-nd-w1", liveOf([planned, twin]), [], new Set())), JSON.stringify(M.pathBeads(["c-nd-w1", "c-nd-w2"]))].join("|"),
+          "c-nd-w3~3|c-nd-w2|null");
+        check("next-dock.js", "814T1 a learnt reply near alike the one just sent is not offered and makes no chain with it, where the card's own list keeps one",
+          () => offers(ND));
+        if (PLANTS_ON) await check("next-dock.js", "814T1p with no likeness judged the near alike reply is offered again",
+          () => withPlanted("next-dock.js", "near-twin", "  return false;", M => offers(M) !== true));
+      } finally { PK.resetPack(); Object.assign(PK.pack, JSON.parse(held)); AS.setCards(hadCards); }
     }
     // A switch of tab finishes on the next frame, which reads hooks put back below.
     await new Promise(r => setTimeout(r, 20));
@@ -4563,8 +4589,8 @@ const CARD_B = {
   const LP = await import(MOD("list-pointer.js"));
   const ST = await import(MOD("storage.js"));
   const fs = await import("node:fs");
-  const card = (id, next) => (next ? { id, c: "orders", en: "Body of " + id, t: "Title " + id, next: next.map(to => ({ to })) }
-    : { id, c: "orders", en: "Body of " + id, t: "Title " + id });
+  const card = (id, next) => (next ? { id, c: "orders", en: ownWords(id), t: "Title " + id, next: next.map(to => ({ to })) }
+    : { id, c: "orders", en: ownWords(id), t: "Title " + id });
   const pairs = new Set(["a>b", "b>c", "c>d", "d>e"]), linked = (a, b) => pairs.has(a + ">" + b);
   const said = b => (b ? b.sent + (b.more ? "+" : "") + (b.open ? "o" : "") : "none");
   check("next-dock.js", "814bd1 the beads are the linked run at the path's end, at most three and a lead-in past them, an open one while replies wait, and none for a lone reply with nothing waiting",

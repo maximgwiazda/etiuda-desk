@@ -1,4 +1,6 @@
-import { cardCommits, cardLang, cardTitle, parts } from "./card-model.js";
+import { cardCommits, cardLang, cardText, cardTitle, parts } from "./card-model.js";
+import { CONTENT_LANGS } from "./content-model.js";
+import { splitWords } from "./words.js";
 import { cards, lang } from "./app-state.js";
 import { pack } from "./pack.js";
 import { statsLearntAfter } from "./desk-stats.js";
@@ -21,12 +23,27 @@ import { $ } from "./dom.js";
 const DOCK_MAX=NEXT_KEYS;
 const DOCK_LEARNT_MIN=2;
 const DOCK_W=640;
+/* How alike two bodies may be, from 0 to 1, before the one copied after the other counts as that one put right. */
+const NEAR_TWIN=0.75;
+/** Whether two replies say near enough the same in the primary language: the pairs of letters they share (Dice). */
+function nearTwin(a,b){
+  const pairs=m=>{
+    const s=splitWords(cardText(m,"body",CONTENT_LANGS[0])).join(" "), out=new Map();
+    for(let i=0;i+1<s.length;i++){ const k=s.slice(i,i+2); out.set(k,(out.get(k)||0)+1); }
+    return out;
+  };
+  const x=pairs(a), y=pairs(b);
+  let shared=0, all=0;
+  x.forEach((n,k)=>{ all+=n; shared+=Math.min(n,y.get(k)||0); });
+  y.forEach(n=>{ all+=n; });
+  return all>0 && 2*shared/all>=NEAR_TWIN; /* plant:near-twin */
+}
 // Hover opens it after a short wait; it folds once the pointer has been away this long, this far out.
 const DOCK_HOVER_MS=150, DOCK_LEAVE_MS=700, DOCK_NEAR=48, DOCK_GAP=12;
 
 /** The replies offered after `from`, at most DOCK_MAX, as {id, learnt, n}. `live` maps an id to its card,
  *  `learnt` is statsLearntAfter's answer, and `sent` holds the ids this conversation has sent: a learnt
- *  reply already sent is passed over, the card's own list is kept whole. */
+ *  reply already sent, or a near twin of `from`, is passed over; the card's own list is kept whole. */
 function dockList(from, live, learnt, sent){
   const m=from!=null && live ? live.get(String(from)) : null;
   if(!m) return [];
@@ -37,6 +54,7 @@ function dockList(from, live, learnt, sent){
   (Array.isArray(learnt)?learnt:[]).forEach(o=>{
     const id=String(o&&o.id!=null?o.id:""), n=o ? o.n|0 : 0;
     if(out.length>=DOCK_MAX || !id || taken.has(id) || !live.has(id) || n<DOCK_LEARNT_MIN || (sent && sent.has(id))) return;
+    if(nearTwin(m, live.get(id))) return;
     taken.add(id);
     out.push({id:id, learnt:true, n:n});
   });
@@ -64,7 +82,7 @@ function pathBeads(path){
   const linked=(a,b)=>{
     const m=live.get(a);
     if(m && nextLive(m.next, a, live).some(e=>e.to===b)) return true;
-    return statsLearntAfter(pack, a).some(o=>o && String(o.id)===b && (o.n|0)>=DOCK_LEARNT_MIN);
+    return !(m && live.has(b) && nearTwin(m, live.get(b))) && statsLearntAfter(pack, a).some(o=>o && String(o.id)===b && (o.n|0)>=DOCK_LEARNT_MIN);
   };
   const last=p[p.length-1];
   return chainBeads(p, linked, dockList(last, live, statsLearntAfter(pack, last), new Set(p)).length>0);
@@ -256,6 +274,7 @@ export {
   DOCK_MAX,
   DOCK_LEARNT_MIN,
   BEADS_MAX,
+  nearTwin,
   chainBeads,
   pathBeads,
   tabBeadsOf,

@@ -52628,6 +52628,7 @@ What is typed here stays in this browser.`;
     dockNear: () => dockNear,
     dockNow: () => dockNow,
     foldNextDock: () => foldNextDock,
+    nearTwin: () => nearTwin,
     nextDockOpen: () => nextDockOpen,
     pathBeads: () => pathBeads,
     syncNextDock: () => syncNextDock,
@@ -52638,6 +52639,27 @@ What is typed here stays in this browser.`;
   var DOCK_MAX = NEXT_KEYS;
   var DOCK_LEARNT_MIN = 2;
   var DOCK_W = 640;
+  var NEAR_TWIN = 0.75;
+  function nearTwin(a, b) {
+    const pairs = (m) => {
+      const s = splitWords(cardText(m, "body", CONTENT_LANGS[0])).join(" "), out = /* @__PURE__ */ new Map();
+      for (let i = 0; i + 1 < s.length; i++) {
+        const k = s.slice(i, i + 2);
+        out.set(k, (out.get(k) || 0) + 1);
+      }
+      return out;
+    };
+    const x = pairs(a), y = pairs(b);
+    let shared = 0, all = 0;
+    x.forEach((n, k) => {
+      all += n;
+      shared += Math.min(n, y.get(k) || 0);
+    });
+    y.forEach((n) => {
+      all += n;
+    });
+    return all > 0 && 2 * shared / all >= NEAR_TWIN;
+  }
   var DOCK_HOVER_MS = 150;
   var DOCK_LEAVE_MS = 700;
   var DOCK_NEAR = 48;
@@ -52652,6 +52674,7 @@ What is typed here stays in this browser.`;
     (Array.isArray(learnt) ? learnt : []).forEach((o) => {
       const id = String(o && o.id != null ? o.id : ""), n = o ? o.n | 0 : 0;
       if (out.length >= DOCK_MAX || !id || taken.has(id) || !live.has(id) || n < DOCK_LEARNT_MIN || sent && sent.has(id)) return;
+      if (nearTwin(m, live.get(id))) return;
       taken.add(id);
       out.push({ id, learnt: true, n });
     });
@@ -52673,7 +52696,7 @@ What is typed here stays in this browser.`;
     const linked = (a, b) => {
       const m = live.get(a);
       if (m && nextLive(m.next, a, live).some((e) => e.to === b)) return true;
-      return statsLearntAfter(pack, a).some((o) => o && String(o.id) === b && (o.n | 0) >= DOCK_LEARNT_MIN);
+      return !(m && live.has(b) && nearTwin(m, live.get(b))) && statsLearntAfter(pack, a).some((o) => o && String(o.id) === b && (o.n | 0) >= DOCK_LEARNT_MIN);
     };
     const last = p[p.length - 1];
     return chainBeads(p, linked, dockList(last, live, statsLearntAfter(pack, last), new Set(p)).length > 0);
