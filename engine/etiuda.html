@@ -15210,13 +15210,21 @@ What is typed here stays in this browser.`;
   function paxCouple(name) {
     return PAX_PAIR.test(String(name || ""));
   }
+  var PAX_CASE_ENDS = ["a", "u", "y", "i", "ie", "e", "o", "owi", "em", "iem", "om"];
+  function paxCased(a, b) {
+    return [a, a.replace(/[ao]$/, ""), a.replace(/e(?=[^aeiouy]$)/, "")].some((s) => s.length > 2 && b.startsWith(s) && PAX_CASE_ENDS.indexOf(b.slice(s.length)) >= 0);
+  }
   function paxOtherPerson(was, now2) {
-    const words = (s) => paxSaidOff(formatPaxName(s)).toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/\p{M}/gu, "").split(" ").filter(Boolean);
+    const words = (s) => paxSaidOff(formatPaxName(s)).replace(/\./g, " ").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/\p{M}/gu, "").split(" ").filter(Boolean);
     const first = (s) => words(paxSaidOff(paxFirstName(s)))[0] || "";
     const a = first(was), b = first(now2);
-    if (!a || !b || a.startsWith(b) || b.startsWith(a) || a.slice(0, 3) === b.slice(0, 3)) return false;
+    if (!a || !b) return false;
+    if (a.length === 1 && b[0] === a || b.length === 1 && a[0] === b) return false;
+    const far = slips(a, b);
+    if (far <= 2 && (a.startsWith(b) || b.startsWith(a) || a.slice(0, 3) === b.slice(0, 3))) return false;
+    if (paxCased(a, b) || paxCased(b, a)) return false;
     if (words(now2).length === 1 && words(was).indexOf(b) >= 0 || words(was).length === 1 && words(now2).indexOf(a) >= 0) return false;
-    return slips(a, b) > (Math.min(a.length, b.length) >= 6 ? 2 : 1);
+    return far > (Math.min(a.length, b.length) >= 6 ? 2 : 1);
   }
   function slips(a, b) {
     const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);

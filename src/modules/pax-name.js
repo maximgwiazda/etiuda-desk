@@ -108,15 +108,25 @@ function paxSaidOff(name){
   return words.length>1 && (words[0]==="p." || PAX_FEMALE.test(words[0]) || PAX_MALE.test(words[0])) ? words.slice(1).join(" ") : String(name||"");
 }
 function paxCouple(name){ return PAX_PAIR.test(String(name||"")); }
-/* Whether two names typed into one box are two people: their first names plainly differ. A slip or a changed letter, a diacritic, a cut
-   or a grown form, and a surname added or typed alone are one name set right. */
+/* One name in another Polish case: its stem, with the e that drops out, and a case ending. */
+const PAX_CASE_ENDS=["a","u","y","i","ie","e","o","owi","em","iem","om"];
+function paxCased(a,b){
+  return [a, a.replace(/[ao]$/,""), a.replace(/e(?=[^aeiouy]$)/,"")].some(s=>s.length>2 && b.startsWith(s) && PAX_CASE_ENDS.indexOf(b.slice(s.length))>=0);
+}
+/* Whether two names typed into one box are two people: their first names plainly differ. A slip, a changed letter, a diacritic, a cut
+   or a grown form two letters away, another Polish case, and a surname added or typed alone are one name set right. */
 function paxOtherPerson(was,now){
-  const words=s=>paxSaidOff(formatPaxName(s)).toLowerCase().replace(/ł/g,"l").normalize("NFD").replace(/\p{M}/gu,"").split(" ").filter(Boolean);
+  const words=s=>paxSaidOff(formatPaxName(s)).replace(/\./g," ").toLowerCase().replace(/ł/g,"l").normalize("NFD").replace(/\p{M}/gu,"").split(" ").filter(Boolean);
   const first=s=>words(paxSaidOff(paxFirstName(s)))[0]||"";
   const a=first(was), b=first(now);
-  if(!a || !b || a.startsWith(b) || b.startsWith(a) || a.slice(0,3)===b.slice(0,3)) return false;
+  if(!a || !b) return false;
+  /* An initial and the name it starts. */
+  if((a.length===1 && b[0]===a) || (b.length===1 && a[0]===b)) return false;
+  const far=slips(a,b);
+  if(far<=2 && (a.startsWith(b) || b.startsWith(a) || a.slice(0,3)===b.slice(0,3))) return false;
+  if(paxCased(a,b) || paxCased(b,a)) return false;
   if((words(now).length===1 && words(was).indexOf(b)>=0) || (words(was).length===1 && words(now).indexOf(a)>=0)) return false;
-  return slips(a,b) > (Math.min(a.length,b.length)>=6 ? 2 : 1);
+  return far > (Math.min(a.length,b.length)>=6 ? 2 : 1);
 }
 /* Letters added, dropped, changed or swapped to turn one word into the other. */
 function slips(a,b){
