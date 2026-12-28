@@ -3054,6 +3054,22 @@ async function insidePress(page, name = "Restart") {
   }
   throw new NoVerdict("the desk showed no " + name + " to press within 30 s: " + await insideStood(page));
 }
+/* About brought up from the Menu, where the offer stands at every moment; its bubble folds at a key typed in an editor. The first click on a
+   dimmed desk only puts its editors away, so the Menu is clicked until it opens. */
+async function insideAbout(page) {
+  const spot = (sel) => page.evaluate((q) => {
+    const b = document.querySelector(q), r = b && b.getBoundingClientRect();
+    return r && r.width && r.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  }, sel);
+  for (let i = 0; i < 10; i++) {
+    const row = await spot('#settingsMenu:not([hidden]) button[data-act="about"]');
+    if (row) { await page.mouse.click(row.x, row.y); await sleep(1500); return; }
+    const menu = await spot("#settingsBtn");
+    if (menu) await page.mouse.click(menu.x, menu.y);
+    await sleep(1500);
+  }
+  throw new NoVerdict("the Menu did not open for About: " + await insideStood(page));
+}
 async function updateInside(rec, all) {
   const wall = E.windowWallRefusal(WHO);
   if (wall) throw new NoVerdict("the leg opens the installed desk and the window wall refuses: " + wall[0]);
@@ -3162,6 +3178,7 @@ async function updateInside(rec, all) {
       const other = oneLine(ps("tryopen", ["-Target", held]));
       if (!/being used by another process/i.test(other)) throw new NoVerdict("the file did not stay held: " + other);
       const was = new Set(procsOf(prog).map((p) => p.pid));
+      await insideAbout(at.page);
       await insidePress(at.page);
       at.leave();
       let closed = false;
@@ -3178,6 +3195,7 @@ async function updateInside(rec, all) {
       await sleep(1500);
     }
 
+    await insideAbout(at.page);
     await insidePress(at.page, all ? "Restart" : "Try again");
     at.leave();
     at = await insidePage(UI_PORT.b, 900);
