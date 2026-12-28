@@ -641,7 +641,7 @@ async function running1618(rec) {
 /* ---- (c) system-bare ------------------------------------------------------------------------------------------- */
 
 async function systemBare(rec) {
-  const dir = path.join(LAB, "as-system");
+  const dir = path.join(adminOnly(path.join(LAB, "as-system")), "app");
   const args = P.plainArgs(dir);
   rec.after("uninstall", async () => {
     const said = [];
@@ -678,7 +678,7 @@ async function systemBare(rec) {
       neither key.
    2. the first start by a person: a standard account made here (as running-1618 makes one), never used to install, starts
       the program the all-users Start-menu shortcut names, with no argument. Holds where its copy runs as that account and,
-      within 90 s, that first run has written the shipped sample catalog, byte for byte, into <its profile>\Documents\Etiuda
+      within 90 s, that first run has written the shipped sample catalog, byte for byte, into <its profile>\Documents\Etiuda\catalogs
       and desk.json (carrying the sampled mark) into <its profile>\AppData\Roaming\<package name>: the installed code read its
       own package and wrote as the person, with nothing of the installing context in the way.
    3. the removal: the uninstaller the HKLM entry names, with P.uninstallArgs("machine"), in a one-shot task as SYSTEM, after
@@ -769,7 +769,7 @@ async function systemPush(rec) {
     copies = procsOf(exe).filter((p) => String(p.user).toLowerCase() === name.toLowerCase());
     if (!profile) { const p = ps("profileof", ["-Name", name]); if (/^[A-Za-z]:\\/.test(p)) profile = p; }
     if (!profile) continue;
-    const sample = path.join(profile, "Documents", "Etiuda", path.basename(SAMPLE));
+    const sample = path.join(profile, "Documents", "Etiuda", "catalogs", path.basename(SAMPLE));
     const desk = path.join(profile, "AppData", "Roaming", T.packageName, "desk.json");
     sampleSaid = !fs.existsSync(sample) ? "absent" : shaOr(sample) === wantSample ? "same" : "differs";
     deskSaid = !fs.existsSync(desk) ? "absent" : (() => { try { return /"e~sampled"/.test(fs.readFileSync(desk, "utf8")) ? "sampled" : "unmarked"; } catch (e) { return "unreadable"; } })();
@@ -841,7 +841,7 @@ async function extClaimed(rec) {
    Apps entry or shortcut is left behind. Both builds are the test identity's (the config tsSetup writes puts the Test
    Service config on the ordinary test build), and the lab file is invented: the same staging service address and placeholder
    client ids tests/test-service.mjs holds, so nothing of the owner's reaches the runner. "Read" is measured by the first run's own
-   mark: the sample a first run writes into Documents\Etiuda is taken away before each later start, and a copy that read its
+   mark: the sample a first run writes into Documents\Etiuda\catalogs is taken away before each later start, and a copy that read its
    desk.json (which carries "e~sampled") does not write it again. */
 const TS_SUFFIX = " Test Service";
 const TS_LAB = { service: "https://etiuda.dev/licence-staging/v1/",
@@ -925,7 +925,7 @@ async function tsCycle(rec) {
   /* Documents confined to the lab, as the launch door wants: these builds carry the test door's mark, so an installed copy
      honours ETIUDA_TEST_DOCUMENTS (shell/main.js TEST_DOOR). */
   const docsRoot = path.join(LAB, "documents");
-  const docs = path.join(docsRoot, "Etiuda"), sample = path.join(docs, path.basename(SAMPLE));
+  const docs = path.join(docsRoot, "Etiuda", "catalogs"), sample = path.join(docs, path.basename(SAMPLE));
   const desk = path.join(ud, "desk.json"), marker = path.join(ud, "ts-cycle-marker.bin");
   for (const p of [ud, docs]) if (fs.existsSync(p)) throw new NoVerdict(p + " is already there, so this account is not a fresh one to measure");
   fs.mkdirSync(docsRoot, { recursive: true }); /* the launch door wants the confined Documents to be a folder before the start */
@@ -1201,7 +1201,7 @@ async function nonPersistent(rec) {
   if (!process.env.APPDATA) throw new NoVerdict("APPDATA is not set, so the profile's data folder cannot be named");
   const dir = await installMachine(rec, NEWER, "install");
   const prog = path.join(dir, PRODUCT + ".exe");
-  const ud = path.join(process.env.APPDATA, T.packageName), docsRoot = path.join(LAB, "np-documents"), docs = path.join(docsRoot, "Etiuda");
+  const ud = path.join(process.env.APPDATA, T.packageName), docsRoot = path.join(LAB, "np-documents"), docs = path.join(docsRoot, "Etiuda", "catalogs");
   if (fs.existsSync(ud)) throw new NoVerdict(ud + " is already there, so this account is not a fresh one to measure");
   fs.mkdirSync(docsRoot, { recursive: true });
   /* Every aside sits beside the profile on its own drive, never in the lab: the lab is on D: on a hosted runner and APPDATA on C:,
