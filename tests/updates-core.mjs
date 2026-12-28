@@ -283,6 +283,12 @@ const CASES = {
     g.again(Object.assign(next("2.0.1"), { fs: held })); await g.u.start(); g.u.opened(); await rest(60); g.outcome({ code: 0, stage: "ended" });
     return until(() => { try { return !!g.recorded().opened; } catch { return false; } }, 1500);
   }, [["update-opened-late"]]],
+  openedheld: ["the record held by the helper's own read as the program answers: the answer is made again until it is written", async L => {
+    const g = rig(L); if (!await g.ready()) return false; let no = 2;
+    g.again({ write: (f, t) => { if (f.endsWith("outcome.json") && no-- > 0) throw Object.assign(new Error("read"), { code: "EPERM" }); fs.writeFileSync(f, t); } });
+    await g.u.start(); g.u.opened(); await g.u.act("restart"); g.outcome({ code: 31, stage: "ended" }); g.spawned[0].c.stdout.emit("data", "ended 31\n"); await until(() => g.is() === "refused");
+    const first = !g.recorded().opened; return await until(() => { try { return !!g.recorded().opened; } catch { return false; } }, 1500) && first && no === -1;
+  }, [["update-opened-again"]]],
   alone: ["a helper ended while its setup works: the program stays covered and refuses a close, for three minutes from the setup's own first request, which no close of the person's starts; once the setup has ended it goes on", async L => {
     const g = rig(L); if (!await g.ready()) return false; let runs = true, t = 1000; const busy = { now: () => t, fs: Object.assign({}, fs, { openSync: (f, how, ...a) => { if (runs && how === "r+" && String(f).endsWith("setup.exe")) throw Object.assign(new Error("busy"), { code: "EBUSY" }); return fs.openSync(f, how, ...a); } }) };
     const closes = async () => { const got = [g.is() + " " + g.u.refuses()]; t += 200000; got.push(g.u.refuses(true)); t += 179000; got.push(g.u.refuses()); t += 2000; got.push(g.u.refuses()); return got.join(); };

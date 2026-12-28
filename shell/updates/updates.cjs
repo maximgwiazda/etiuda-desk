@@ -369,11 +369,17 @@ function createUpdates(o) {
   }
   const lost = off => ends(off.version, sizeOf(here(off).at) ? "check" : "gone");
   const outcomeIn = version => { try { return obj(JSON.parse(F.readFileSync(path.join(dirOf(version), OUTCOME), "utf8"))); } catch { return null; } };
-  /* The helper waits for this: the program it opened, or left open, has a page that answers. */
+  /* The helper waits for this: the program it opened, or left open, has a page that answers. It reads the record twice a second, and Windows
+     refuses a write that meets a read, so one refused is made again at once: unanswered, the helper would open a program closed meanwhile. */
+  let again = null;
   function sayOpened() {
+    clearT(again);
     const out = owed && pageUp && outcomeIn(owed);
     if (!out) return;
-    if (!out.opened) { try { writeRecord(path.join(dirOf(owed), OUTCOME), JSON.stringify(Object.assign(out, { opened: new Date(now()).toISOString() }))); } catch { return; } }
+    if (!out.opened) { try { writeRecord(path.join(dirOf(owed), OUTCOME), JSON.stringify(Object.assign(out, { opened: new Date(now()).toISOString() }))); } catch {
+      again = later(sayOpened, TELL_MS); /* plant:update-opened-again */
+      return;
+    } }
     owed = "";
   }
   async function restart(lose) {
