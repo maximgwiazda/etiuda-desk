@@ -3036,23 +3036,23 @@ async function insideStood(page) {
     return oneLine(await Promise.race([page.evaluate(() => JSON.stringify({ update: window.E_HOST.updateState(), dialog: !!document.querySelector("#modal:not([hidden])"), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 900) })), sleep(5000).then(() => "the page did not answer in 5 s")]));
   } catch (e) { return "the page could not be read: " + oneLine(e.message); }
 }
-/* Restart pressed as a person presses it, on the button the desk shows of itself. */
-async function insidePress(page) {
-  const seen = () => page.evaluate(() => {
+/* The offer's button pressed as a person presses it, where the desk shows it of itself: Restart, or Try again once an update was refused. */
+async function insidePress(page, name = "Restart") {
+  const seen = () => page.evaluate((name) => {
     for (const b of document.querySelectorAll("button")) {
       const r = b.getBoundingClientRect();
-      if (!/^restart( now)?$/i.test(b.innerText.trim()) || !r.width || !r.height || b.disabled) continue;
+      if (b.innerText.trim().toLowerCase() !== name.toLowerCase() || !r.width || !r.height || b.disabled) continue;
       const x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
       if (hit && (hit === b || b.contains(hit))) return { x, y };
     }
     return null;
-  });
+  }, name);
   for (let i = 0; i < 30; i++) {
     const at = await seen();
     if (at) { await page.mouse.click(at.x, at.y); return; }
     await sleep(1000);
   }
-  throw new NoVerdict("the desk showed no Restart to press within 30 s: " + await insideStood(page));
+  throw new NoVerdict("the desk showed no " + name + " to press within 30 s: " + await insideStood(page));
 }
 async function updateInside(rec, all) {
   const wall = E.windowWallRefusal(WHO);
@@ -3178,7 +3178,7 @@ async function updateInside(rec, all) {
       await sleep(1500);
     }
 
-    await insidePress(at.page);
+    await insidePress(at.page, all ? "Restart" : "Try again");
     at.leave();
     at = await insidePage(UI_PORT.b, 900);
     if (!at.page) {
