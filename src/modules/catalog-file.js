@@ -21,7 +21,7 @@ import { BASE_CATS, BASE_M, pack, whoOptions, flushStats, retiredCards } from ".
 import { catIconKey, catSlot } from "./cat-identity.js";
 import { catPackKey, catCatalogLabel } from "./cat-set.js";
 import { normalizeCardIntents } from "./card-intent.js";
-import { intentIdAt, intentIdxFromId, intentOrder } from "./intent-id.js";
+import { BASE_N, intentIdAt, intentIdxFromId, intentOrder } from "./intent-id.js";
 import { rebuildCards } from "./rebuild.js";
 import { cards } from "./app-state.js";
 import { hooks } from "./hooks.js";
@@ -183,10 +183,10 @@ function currentCatalog(opts){
      clears that one. A licensed file has none, and none is written. */
   const publishedMark=deskMarkOf(origin);
   if(publishedMark) out.evaluation=publishedMark;
-  /* The file's request ids, re-indexed onto what survived the removals. The array is aligned
-     with the ORIGINAL order, so an intent added at this desk is past its end and has none. */
+  /* The file's request ids, re-indexed onto what survived the removals. A scenario made at this desk leaves under its own
+     id, never one read off its place in the list, which another desk's scenario would share. */
   const wasIds=(origin&&Array.isArray(origin.intentIds))?origin.intentIds:[];
-  const keptIds=keep.map(oldIdx=>(oldIdx<wasIds.length)?String(wasIds[oldIdx]||""):"");
+  const keptIds=keep.map(oldIdx=>String(wasIds[oldIdx]||((pack.intentCustom||[])[oldIdx-BASE_N]||{}).id||"")); /* plant:own-scenario-id */
   if(keptIds.some(x=>x)) out.intentIds=keptIds;
   // The catalog's dates for the shelves and requests that survived, under the ids they arrived with.
   const dates={};

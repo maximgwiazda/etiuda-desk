@@ -903,6 +903,38 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     partsPl(twoB("alts", "[alt]\nYes.\n\n[alt]\nNo.", "[alt]\nTak.\n\n[alt]\nNie."), "Mine.\n\nOr mine.", twoB("plain", "One text.", "Jeden tekst."))];
   check("51b the language the agent did not edit is copied as it was where the edition wrote it in another shape than the edit's: never two alternatives as one message, nor one message in pieces; a single block arrives with the edition",
     JSON.stringify(otherLang) === JSON.stringify([["Tak czy nie."], ["Tak.", "Nie."], ["Jeden tekst."]]), JSON.stringify(otherLang));
+  /* WHAT AN AGENT'S CHANGE CARRIES TO ITS LEADER: the desk's own file as the page builds it, taken where the page hands it to its host,
+     and what the edition that answers it leaves on the desk. */
+  const II = await import(MOD("intent-id.js")), CS = await import(MOD("catalog-scope.js"));
+  const WHO = { id: "k-" + "0a".repeat(8), key: "0b".repeat(32), box: "0c".repeat(32) };
+  const twoReq = (rev, f) => { const d = next(x => { x.rev = rev; x.langs = [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }];
+    x.tags = [{ id: "t-op", kind: "shelf", label: { en: "Openers" } }, { id: "t-rep", kind: "request", clause: { en: "lamp repair" } }]; });
+    if (f) f(d); return d; };
+  const takes = (d, had) => {
+    const cat = Object.assign(CT.parseCatalogFile(JSON.stringify(d)), { pin: "sha256:" + String(d.rev).repeat(64).slice(0, 64) });
+    ST.lsSet(CT.E_CATALOG_STORE, JSON.stringify(cat), true);
+    if (had) (had.CS || CS).carryCatalogState(cat, true);
+    CT.eApplyCatalog(cat); II.resetIntentIds(); II.snapshotBaseIntents();
+    PK.pack.baseCards = null; RB.rebuildCards();
+  };
+  const startsOn = d => { PK.resetPack(); takes(d); };
+  const deskFile = async from => {
+    let text = null;
+    globalThis.window.E_HOST = { branchIdentity: async () => WHO, writeBranch: async (stem, t) => { text = t; return { ok: true }; } };
+    try { await (from || CF).writeDeskBranch(); } finally { delete globalThis.window.E_HOST; }
+    return text ? JSON.parse(text) : null;
+  };
+  const twoDesks = async from => {
+    const one = async (id, words) => { startsOn(twoReq(1)); PK.pack.intentCustom = [{ id, en: words }];
+      PK.pack.custom = [{ id: "u:" + words.length, c: "t-op", t: "Mine", en: "Mine.", intents: [id] }]; RB.rebuildCards();
+      const f = await deskFile(from), t = f && f.tags.find(x => x.kind === "request" && x.clause.en === words); return t && f.cards.find(c => c.title.en === "Mine").requests.join() === t.id ? t.id : "none"; };
+    return [await one("ui:late", "late delivery"), await one("ui:gift", "gift wrapping")].join();
+  };
+  const ids54 = await twoDesks();
+  check("54 a scenario made here leaves in the desk's file under its own id, so two desks' scenarios are never one", ids54 === "ui:late,ui:gift", ids54);
+  if (!PLANTS_ON) console.log("  SKIP 54p lifting plant:own-scenario-id turns 54 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("catalog-file.js", "own-scenario-id", "  const keptIds=keep.map(oldIdx=>String(wasIds[oldIdx]||\"\"));", twoDesks);
+    check("54p lifting plant:own-scenario-id in a scratch copy gives both the id of one place in the list, so 54 goes red", r === "t-r1,t-r1", String(r)); }
   /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
      text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq
      drives host.js with a `from` the test supplies. Here the real exportCatalog() reaches a host, from a catalog stored
