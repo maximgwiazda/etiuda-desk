@@ -52724,7 +52724,7 @@ What is typed here stays in this browser.`;
     dockLive = now2.live;
     dockKey = key;
     const lanes = lanesShown();
-    fab.hidden = !n && !now2.path.length && !lanes;
+    fab.hidden = !n && !lanes;
     const badge = fab.querySelector(".fab-badge");
     if (badge) badge.textContent = n ? String(n) : "";
     fab.title = t(lanes ? "Back to the replies" : "Show the next replies");

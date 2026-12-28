@@ -4087,7 +4087,7 @@ const CARD_B = {
         LP.bumpUseCount("c-nd-lead", "en");
         const lead = shown() + " " + said(ND.dockNow().rows) + " " + JSON.stringify(ND.pathBeads(["c-nd-lead"]));
         check("next-dock.js", "814X1 a reply with no list and nothing learnt offers no list and no digit, the desk's most-used cards notwithstanding; a reply with its own list shows only that list, and the digit and the beads agree",
-          () => eq(bare + " | " + lead, 'shown - still  null | shown 1 pulse c-nd-u4 {"sent":1,"more":false,"open":true}'));
+          () => eq(bare + " | " + lead, 'hidden - still  null | shown 1 pulse c-nd-u4 {"sent":1,"more":false,"open":true}'));
       } finally { PK.resetPack(); Object.assign(PK.pack, JSON.parse(held)); }
     }
     // A switch of tab finishes on the next frame, which reads hooks put back below.
@@ -4257,12 +4257,12 @@ const CARD_B = {
     const typed = LN.lanesKey();
     box.value = ""; const opened = LN.lanesKey(); seen.push(state());
     document.activeElement = body; const closed = LN.lanesKey(); seen.push(state());
-    // A reply with nothing after it leaves the button there, digitless, as the door to the lanes.
+    // A reply with nothing that can follow takes the button away: only the open page keeps it.
     LP.bumpUseCount("c-ln-d", "en"); seen.push(state() + " digit:" + (badge.textContent || "-"));
-    check("lanes.js", "814ln4 the button and Space switch to the lanes and back: a line before the first reply, the reply now and its next after a copy, typing in the search box gives the cards back whole, and the button stays once a reply was sent",
+    check("lanes.js", "814ln4 the button and Space switch to the lanes and back: a line before the first reply, the reply now and its next after a copy, typing in the search box gives the cards back whole, and the button leaves where nothing can follow",
       () => eq(seen.join(" | ") + " | " + [empty, drawn, typed, opened, closed].join(";"),
         "cards live hidden nofab false | lanes inert shown fab true | cards live hidden fab false emptied | lanes inert shown fab true | cards live hidden fab false"
-        + " | cards live hidden fab false digit:-"
+        + " | cards live hidden nofab false digit:-"
         + " | true;true,2,true,true;false;true;true"));
     /* The Timeline shows the card's list and edits nothing: the list is edited in the card editor's Next fold
        (814A to 814C, 814R), so a row here carries no grip, no remove, no add, no way back to the catalog's and no

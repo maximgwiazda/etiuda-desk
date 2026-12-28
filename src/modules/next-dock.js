@@ -116,8 +116,8 @@ function syncNextDock(arrived){
   const changed=key!==dockKey;
   dockRows=now.rows; dockFrom=now.from; dockLive=now.live; dockKey=key;
   const lanes=lanesShown();
-  // The button is the door to the lanes too, so it stays once the conversation has sent a reply.
-  fab.hidden=!n && !now.path.length && !lanes;
+  // With nothing that can follow there is no button, except as the way back from the open lanes.
+  fab.hidden=!n && !lanes;
   const badge=fab.querySelector(".fab-badge");
   if(badge) badge.textContent=n ? String(n) : "";
   fab.title=t(lanes ? "Back to the replies" : "Show the next replies");
