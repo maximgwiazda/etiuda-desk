@@ -2644,7 +2644,7 @@ check(sc.ok, "im24 the patched template unpacks the program and copies the setup
 
 /* ---- im27: an update's downloads are cleared as the person ---- */
 const updatesWhere = (nsh, c) => {
-  const un = code(macro(nsh, "customUnInstall")).map(l => l.replace(/\s+# ?plant:\S+$/, "")), from = un.indexOf("${IfNot} ${isUpdated}"), out = [];
+  const raw = code(macro(nsh, "customUnInstall")), from = raw.findIndex(l => l.endsWith("# plant:updates-cleared")), un = raw.map(l => l.replace(/\s+# ?plant:\S+$/, "")), out = [];
   const exec = (lines, env) => {
     const open = [];
     for (const l of lines) {
