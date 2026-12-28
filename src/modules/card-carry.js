@@ -286,6 +286,13 @@ function keepShape(o,m,b,shape,bodies,left,took,all){
 }
 /* THE OPEN QUESTION a changed reply raises over their wording (choices.js): per body field still theirs and not what the team wrote, the
    text it was written over, kept from the first revision that moved it, so a later one asks about the newest text and loses none of it. */
+/* The team's text an edit's words were written over: the record's where it knows, else the copy kept beside the edit. That copy
+   can be an older computer's, newer than nothing, so it never outranks the record. null where neither tells. */
+function writtenOver(id,k,b){
+  const was=((pack.editOver||{})[id]||{}).was||{};
+  if(was[k]!=null) return was[k]; /* plant:due-by-record */
+  return b ? String(b[k]==null?"":b[k]) : null;
+}
 function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
   const q=pack.unanswered||(pack.unanswered={}), rec=q[id];
   if(answered){ delete q[id]; return false; }
@@ -293,13 +300,16 @@ function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
   const seen=((pack.editOver||{})[id]||{}).seen||{};
   let left=bodyKeys.filter(k=>o[k]!=null && !same(k,o[k],m[k]));
   left=left.filter(k=>seen[k]!==teamTextHash(m[k])); /* plant:answered-not-asked */
-  const moved=left.filter(k=>b && !same(k,b[k],m[k]));
+  const moved=left.filter(k=>writtenOver(id,k,b)!=null && !same(k,writtenOver(id,k,b),m[k]));
   if(!left.length){ delete q[id]; return false; }
   const was={};
   left.forEach(k=>{
     // A language back to the text their words were written over asks nothing more.
+    // Words written over the text that stands raise nothing, whatever an older copy says.
+    const over=writtenOver(id,k,b);
+    if(over!=null && same(k,over,m[k])) return;
     if(rec && k in rec.was){ if(!same(k,rec.was[k],m[k])) was[k]=rec.was[k]; }
-    else if(moved.indexOf(k)>-1) was[k]=String(b[k]==null?"":b[k]);
+    else if(moved.indexOf(k)>-1) was[k]=over;
   });
   if(!Object.keys(was).length){
     delete q[id];
@@ -307,7 +317,8 @@ function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
     if(rec && Object.keys(rec.was).every(k=>same(k,rec.was[k],m[k])) && dropRestoredMark(id,m)) dropNews(id);
     return false;
   }
-  const name=moved.length || !rec ? editionNameOf(c||storedCatalog()) : rec;
+  // The question is renamed to the revision in use only where the team's text moved with it.
+  const name=!rec || moved.some(k=>b && !same(k,b[k],m[k])) ? editionNameOf(c||storedCatalog()) : rec;
   const next={was:was, r:name.r, e:name.e||""};
   if(JSON.stringify(next)===JSON.stringify(rec)) return false;
   q[id]=next;
@@ -363,16 +374,20 @@ function settleEdits(c,list,was){
     if(!m || !o || typeof o!=="object") return;
     const b=old.get(id)||bases[id]||null, took=!!takes && takes.has(id);
     if(!took && behindEdit(id,rev)) return; /* plant:behind-no-settle */
-    const bodies=bodyKeys.filter(k=>k in o), shape=bodies.length ? editShape(o,b,bodies) : null, had=Object.keys(o);
+    // Words written over this revision are read in its card's shape: the copy kept beside them may be an older computer's.
+    const r=((pack.editOver||{})[id]||{}).r;
+    let over=b;
+    if(r!=null && rev!=null && r>=rev) over=m; /* plant:shape-by-record */
+    const bodies=bodyKeys.filter(k=>k in o), shape=bodies.length ? editShape(o,over,bodies) : null, had=Object.keys(o);
     Object.keys(o).forEach(k=>{
       if(!settled(k) || (shape && SHAPE.indexOf(k)>-1)) return;
       if(same(k,o[k],m[k]) || (took && text.has(k) && b && !same(k,b[k],m[k]))){ delete o[k]; moved++; }
     });
-    if(shape && keepShape(o,m,b,shape,bodies,bodies.filter(k=>k in o),took,bodyKeys)) moved++; /* plant:edit-keeps-shape */
+    if(shape && keepShape(o,m,over,shape,bodies,bodies.filter(k=>k in o),took,bodyKeys)) moved++; /* plant:edit-keeps-shape */
     // What the shape's keeping put in the edit is the team's text before this one, and is recorded as that.
-    wroteOver("editOver",id,Object.keys(o).filter(k=>had.indexOf(k)<0),b ? k=>cardValue(b,k) : null,rev);
+    wroteOver("editOver",id,Object.keys(o).filter(k=>had.indexOf(k)<0),over ? k=>cardValue(over,k) : null,rev);
     const kept=!!keptFor.get(c) && keptFor.get(c).has(id);
-    if(kept) bodies.filter(k=>k in o && b && !same(k,b[k],m[k])).forEach(k=>keptOver(id,k,m[k],rev));
+    if(kept) bodies.filter(k=>k in o && writtenOver(id,k,b)!=null && !same(k,writtenOver(id,k,b),m[k])).forEach(k=>keptOver(id,k,m[k],rev));
     if(noteChoice(c,id,o,b,m,bodyKeys,same,took || kept)) moved++; /* plant:choice-noted */
     // The date stays with what is left of the edit, and alone is no edit.
     if(!Object.keys(o).some(k=>k!=="changedAt")){ delete ov[id]; moved++; }

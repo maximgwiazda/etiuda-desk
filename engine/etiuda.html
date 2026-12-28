@@ -22643,6 +22643,11 @@ What is typed here stays in this browser.`;
     }
     return JSON.stringify(o) !== was;
   }
+  function writtenOver(id, k, b) {
+    const was = ((pack.editOver || {})[id] || {}).was || {};
+    if (was[k] != null) return was[k];
+    return b ? String(b[k] == null ? "" : b[k]) : null;
+  }
   function noteChoice(c, id, o, b, m, bodyKeys, same2, answered2) {
     const q = pack.unanswered || (pack.unanswered = {}), rec = q[id];
     if (answered2) {
@@ -22652,23 +22657,25 @@ What is typed here stays in this browser.`;
     const seen = ((pack.editOver || {})[id] || {}).seen || {};
     let left = bodyKeys.filter((k) => o[k] != null && !same2(k, o[k], m[k]));
     left = left.filter((k) => seen[k] !== teamTextHash(m[k]));
-    const moved = left.filter((k) => b && !same2(k, b[k], m[k]));
+    const moved = left.filter((k) => writtenOver(id, k, b) != null && !same2(k, writtenOver(id, k, b), m[k]));
     if (!left.length) {
       delete q[id];
       return false;
     }
     const was = {};
     left.forEach((k) => {
+      const over = writtenOver(id, k, b);
+      if (over != null && same2(k, over, m[k])) return;
       if (rec && k in rec.was) {
         if (!same2(k, rec.was[k], m[k])) was[k] = rec.was[k];
-      } else if (moved.indexOf(k) > -1) was[k] = String(b[k] == null ? "" : b[k]);
+      } else if (moved.indexOf(k) > -1) was[k] = over;
     });
     if (!Object.keys(was).length) {
       delete q[id];
       if (rec && Object.keys(rec.was).every((k) => same2(k, rec.was[k], m[k])) && dropRestoredMark(id, m)) dropNews(id);
       return false;
     }
-    const name = moved.length || !rec ? editionNameOf(c || storedCatalog()) : rec;
+    const name = !rec || moved.some((k) => b && !same2(k, b[k], m[k])) ? editionNameOf(c || storedCatalog()) : rec;
     const next = { was, r: name.r, e: name.e || "" };
     if (JSON.stringify(next) === JSON.stringify(rec)) return false;
     q[id] = next;
@@ -22717,7 +22724,10 @@ What is typed here stays in this browser.`;
       if (!m || !o || typeof o !== "object") return;
       const b = old.get(id) || bases[id] || null, took = !!takes && takes.has(id);
       if (!took && behindEdit(id, rev)) return;
-      const bodies = bodyKeys.filter((k) => k in o), shape = bodies.length ? editShape(o, b, bodies) : null, had = Object.keys(o);
+      const r = ((pack.editOver || {})[id] || {}).r;
+      let over = b;
+      if (r != null && rev != null && r >= rev) over = m;
+      const bodies = bodyKeys.filter((k) => k in o), shape = bodies.length ? editShape(o, over, bodies) : null, had = Object.keys(o);
       Object.keys(o).forEach((k) => {
         if (!settled(k) || shape && SHAPE.indexOf(k) > -1) return;
         if (same2(k, o[k], m[k]) || took && text2.has(k) && b && !same2(k, b[k], m[k])) {
@@ -22725,10 +22735,10 @@ What is typed here stays in this browser.`;
           moved++;
         }
       });
-      if (shape && keepShape(o, m, b, shape, bodies, bodies.filter((k) => k in o), took, bodyKeys)) moved++;
-      wroteOver("editOver", id, Object.keys(o).filter((k) => had.indexOf(k) < 0), b ? (k) => cardValue(b, k) : null, rev);
+      if (shape && keepShape(o, m, over, shape, bodies, bodies.filter((k) => k in o), took, bodyKeys)) moved++;
+      wroteOver("editOver", id, Object.keys(o).filter((k) => had.indexOf(k) < 0), over ? (k) => cardValue(over, k) : null, rev);
       const kept = !!keptFor.get(c) && keptFor.get(c).has(id);
-      if (kept) bodies.filter((k) => k in o && b && !same2(k, b[k], m[k])).forEach((k) => keptOver(id, k, m[k], rev));
+      if (kept) bodies.filter((k) => k in o && writtenOver(id, k, b) != null && !same2(k, writtenOver(id, k, b), m[k])).forEach((k) => keptOver(id, k, m[k], rev));
       if (noteChoice(c, id, o, b, m, bodyKeys, same2, took || kept)) moved++;
       if (!Object.keys(o).some((k) => k !== "changedAt")) {
         delete ov[id];

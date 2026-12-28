@@ -426,16 +426,25 @@ async function askedBehind(file) {
   await hand(a, b);
   await load(a, two(13, CHANGED));
   const open = await hand(a, b);
-  let at = await card(b, "c-a");
+  const at = await card(b, "c-a");
   await restart(b);
   const older = at.offered === "" && (await card(b, "c-a")).offered === "" && (await layerOf(b)) === open;
+  await shut([a, b]);
+  return { t9: older, at };
+}
+/* Answered two revisions on, the other computer standing between: it took 13, and the answer is to 14's text. */
+async function answeredBetween(file) {
+  const [a, b] = await pair(file);
+  await edit(a, "c-a", MINE["c-a"]);
+  await hand(a, b);
+  await load(b, two(13, CHANGED));
+  await load(a, two(14, { "c-a": ["It is on its way, a week at most.", BASE["c-a"][1]] }));
   await press(a, "c-a", "keep");
   const done = await hand(a, b);
   await restart(b);
-  at = await card(b, "c-a");
-  const quiet = at.offered === "" && (await layerOf(b)) === done;
+  const at = await card(b, "c-a"), now = await layerOf(b);
   await shut([a, b]);
-  return { t8: quiet, t9: older, at };
+  return { t8: at.offered === "" && now === done, at };
 }
 const TWO = {
   t1: [editsBehind, "t1 a computer behind, started again, keeps the edit of a reply it does not have yet and makes no second reply"],
@@ -445,7 +454,7 @@ const TWO = {
   t5: [orderBehind, "t5 an order of scenarios taken from the other computer is drawn and not written again, either way"],
   t6: [orderBehind, "t6 a scenario moved on the computer behind leaves the one it does not have in its place"],
   t7: [answeredBehind, "t7 Keep mine answered on one computer is not asked on the other once it takes the revision"],
-  t8: [askedBehind, "t8 nor does the other, still behind, ask after the answer or write anything"],
+  t8: [answeredBetween, "t8 nor does a computer between the two revisions ask after the answer or write anything"],
   t9: [askedBehind, "t9 while behind it offers no text, and leaves the other's question standing"]
 };
 /* Each check's mend taken out of a copy of the built page: [check, the built text, what stands in its place]. */

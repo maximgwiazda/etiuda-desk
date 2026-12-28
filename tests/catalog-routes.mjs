@@ -1126,6 +1126,79 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   else { const r = await withPlanted("card-carry.js", "newer-words-over", "    if(Object.keys(left).length && !(pack.intentOverrides||{})[to]) layOwn(pack.intentOverrides||(pack.intentOverrides={}),\"intentOver\",to,left,revOf(c));",
       M => brought(() => { PK.loadPack(); M.settleSynced(); RB.rebuildCards(); }));
     check("61p lifting plant:newer-words-over in a scratch copy drops the newer words, so 61 goes red", JSON.parse(r)[1] === "older words", String(r)); }
+  /* TWO COMPUTERS THROUGH THE MERGE, each on its own revision: `at` opens one (taking revision `d` first where given), `over` syncs
+     the first's layer to the second, which settles it as the page does. */
+  const CR = await import(MOD("card-carry.js")), OC2 = await import(MOD("card-order.js"));
+  HK.hooks.storedCatalog = CT.storedCatalog;
+  let clock = 1000;
+  const merged = (c, other) => {
+    const theirs = other && other.own ? [SY.syncRead(other.own, other.me)] : [];
+    const r = SY.mergeOnce({ me: c.me, now: (clock += 100), state: c.state, local: SY.localItems({ [LK]: c.text }), theirs });
+    c.state = r.state; c.own = r.own[SY.syncRel(c.me)] || c.own; c.text = SY.layerText(r.after, LK) || c.text;
+  };
+  const at = (c, act, d) => {
+    startsOn(c.cat); layStored(c.text);
+    if (d) { takes(d, x => CS.carryCatalogState(x, true)); c.cat = d; }
+    if (act) act();
+    c.text = JSON.stringify(PK.pack);
+  };
+  const over = (from, to, settle) => { merged(from); merged(to, from); at(to, settle || (() => CR.settleSynced())); merged(to); };
+  const seats = (one, two) => {
+    startsOn(one);
+    const a = { me: MA, cat: one, state: { ledger: {}, kept: [] }, text: JSON.stringify(PK.pack) }, b = Object.assign({}, a, { me: MB, cat: two });
+    merged(a); merged(b, a); merged(a, b);
+    return [a, b];
+  };
+  const reword = (M, words) => { const base = CMD.baseCard("c-a"); CMD.putOverride("c-a", M.overrideAgainstBase(base, Object.assign({}, CMD.findCard("c-a"), words))); PK.savePack(); RB.rebuildCards(); };
+  const starOther = () => { CR.settleSynced(); PK.pack.favourites = ["c-b"]; PK.savePack(); };
+  const editOf = () => { const o = (PK.pack.overrides || {})["c-a"] || {}; return Object.fromEntries(Object.keys(o).filter(k => k !== "changedAt").sort().map(k => [k, o[k]])); };
+  /* Revision 2 makes the two alternatives one text. */
+  const shaped = rev => twoReq(rev, d => { const c = d.cards[0];
+    if (rev < 2) { c.bodyShape = "alts"; c.body = { en: "[alt]\nOne.\n\n[alt]\nTwo.", pl: "[alt]\nRaz.\n\n[alt]\nDwa." }; }
+    else c.body = { en: "One.\n\nTwo.", pl: "Raz.\n\nDwa." }; });
+  const shapeScene = settle => {
+    const [a, b] = seats(shaped(2), shaped(1));
+    at(a, () => reword(CMD, { en: "Mine." }));
+    over(a, b, starOther);
+    over(b, a, settle);
+    let got; at(a, () => { got = JSON.stringify(editOf()); });
+    return got;
+  };
+  const got65 = shapeScene();
+  check("65 words written over one text stay one text, and the other language the team's, after a computer still on the two alternatives saved beside them",
+    got65 === JSON.stringify({ en: "Mine." }), got65);
+  if (!PLANTS_ON) console.log("  SKIP 65p lifting plant:shape-by-record turns 65 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-carry.js", "shape-by-record", "", M => shapeScene(() => M.settleSynced()));
+    check("65p lifting plant:shape-by-record gives the edit the older shape, so 65 goes red", r !== got65, String(r)); }
+  const costs = (rev, n) => twoReq(rev, d => { bodyIs(d, "c-a", "It costs " + n + "."); d.cards[0].body.pl = "Kosztuje."; });
+  const r1 = costs(1, 14), r2 = costs(2, 18), r3 = costs(3, 21);
+  const asking = () => JSON.stringify((PK.pack.unanswered || {})["c-a"] || null);
+  const dueScene = settle => {
+    /* The computer behind keeps its words over revision 2's text while the one ahead is asking about revision 3's. */
+    let [a, b] = seats(r1, r1);
+    at(a, () => reword(CMD, { en: "Mine." }));
+    over(a, b);
+    at(b, null, r2); over(b, a);
+    at(a, null, r3);
+    merged(a);   // the one ahead has published its question, unseen by the other
+    at(b, () => CH.answerChoice("c-a", "en", false));
+    over(b, a, settle);
+    let kept; at(a, () => { kept = asking(); });
+    /* Words written over revision 3's text, then saved beside on the computer still on 2. */
+    [a, b] = seats(r3, r2);
+    at(a, () => reword(CMD, { en: "Mine." }));
+    over(a, b, starOther);
+    over(b, a, settle);
+    let none; at(a, () => { none = asking(); });
+    return [kept, none].join(" // ");
+  };
+  const got66 = dueScene();
+  check("66 an answer given to an older revision's text leaves the later question asked, and words written over the text that stands raise none",
+    got66 === JSON.stringify({ was: { en: "It costs 14." }, r: 3, e: "" }) + " // null", got66);
+  if (!PLANTS_ON) console.log("  SKIP 66p lifting plant:due-by-record turns 66 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-carry.js", "due-by-record", "", M => dueScene(() => M.settleSynced()));
+    check("66p lifting plant:due-by-record judges by the older computer's copy, so 66 goes red", r !== got66, String(r)); }
+  delete HK.hooks.storedCatalog;
   /* A reply made here, filed under a scenario and given a next reply after it was sent, before the revision that takes it. */
   const sentThen = async (carry, own, theirs) => {
     startsOn(twoReq(1)); PK.pack.custom = [Object.assign({ id: "u:m", c: "t-op", t: "Mine", en: "Mine." }, own)]; PK.savePack(); RB.rebuildCards();
