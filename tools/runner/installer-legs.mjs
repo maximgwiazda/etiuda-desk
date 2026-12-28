@@ -232,6 +232,18 @@ const PS = {
     "    try { if (!OpenProcessToken(p, 8, out t)) return \"unread \" + Marshal.GetLastWin32Error();",
     "      try { int v, n; return GetTokenInformation(t, 20, out v, 4, out n) ? (v != 0 ? \"yes\" : \"no\") : \"unread \" + Marshal.GetLastWin32Error(); } finally { CloseHandle(t); } } finally { CloseHandle(p); } } }'",
     "[Tk]::Read($Id)"],
+  /* A program started as the account the way Windows signs a person in, in this session: an administrator's token is then the filtered one,
+     which a task's password logon is not sure to give. Nothing of this run's environment goes with it. */
+  runlogon: ["param([string]$Name, [string]$Exe)",
+    "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Lg {",
+    "  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct SI { public int cb; public string r, d, t; public int x, y, w, h, cx, cy, fill, flags; public short show, n; public IntPtr b, i, o, e; }",
+    "  [StructLayout(LayoutKind.Sequential)] public struct PI { public IntPtr p, t; public int pid, tid; }",
+    "  [DllImport(\"kernel32.dll\")] static extern bool CloseHandle(IntPtr h);",
+    "  [DllImport(\"advapi32.dll\", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcessWithLogonW(string u, string d, string p, int how, string app, System.Text.StringBuilder line, int flags, IntPtr env, string dir, ref SI s, out PI i);",
+    "  public static string Go(string u, string p, string exe) { SI s = new SI(); s.cb = Marshal.SizeOf(typeof(SI)); PI i;",
+    "    if (!CreateProcessWithLogonW(u, \".\", p, 1, exe, new System.Text.StringBuilder(\"\\\"\" + exe + \"\\\"\"), 0, IntPtr.Zero, System.IO.Path.GetDirectoryName(exe), ref s, out i)) return \"refused: Windows error \" + Marshal.GetLastWin32Error();",
+    "    CloseHandle(i.t); CloseHandle(i.p); return \"started\"; } }'",
+    "[Lg]::Go($Name, $env:LEG_PW, $Exe)"],
   rmuser: ["param([string]$Name)",
     "try { Remove-LocalUser -Name $Name -ErrorAction Stop; 'removed' } catch { 'not removed: ' + $_.Exception.Message }"],
   runas: ["param([string]$Task, [string]$Name, [string]$Exe, [string]$Ud)",
@@ -3055,6 +3067,19 @@ async function insideStood(page) {
     return oneLine(await Promise.race([page.evaluate(() => JSON.stringify({ update: window.E_HOST.updateState(), dialog: !!document.querySelector("#modal:not([hidden])"), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 900) })), sleep(5000).then(() => "the page did not answer in 5 s")]));
   } catch (e) { return "the page could not be read: " + oneLine(e.message); }
 }
+/* What the desk has of its catalog, and what stands on its page, where no catalog comes: recorded in facts of their own, none of them cut. */
+async function insideCatalog(rec, page, ud) {
+  let kept = {};
+  try { kept = JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8")).keys || {}; } catch (e) { kept = { unread: e.message }; }
+  rec.f("desk-folder", kept.eCatalogFolder || kept.unread || "none"); rec.f("desk-tour", (kept.eTourDone_v3 || "-") + "/" + (kept.eTourInvite_v3 || "-")); rec.f("desk-keys", Object.keys(kept).length);
+  try { rec.f("store", JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(ud, "store.json"), "utf8"))).filter(([k]) => ["turn", "apart", "aside"].includes(k))))); } catch (e) { rec.f("store", e.code || "unread"); }
+  const seen = await Promise.race([page.evaluate(async () => {
+    const files = await window.E_HOST.catalogFiles().catch((e) => String(e)), text = document.body.innerText.replace(/\s+/g, " ");
+    return { files: Array.isArray(files) ? files.map((f) => f.name || f.file || "?").join(",") || "none" : String(files), body: document.body.className, shown: document.visibilityState,
+      up: [...document.querySelectorAll(".bub, [role=dialog], [role=alertdialog]")].filter((n) => n.getClientRects().length).map((n) => (n.id || n.className) + ": " + n.innerText.replace(/\s+/g, " ").slice(0, 160)).join(" | ") || "none", end: text.slice(-400) };
+  }), sleep(10000).then(() => ({ files: "no answer in 10 s" }))]).catch((e) => ({ files: "unread: " + oneLine(e.message) }));
+  for (const k of Object.keys(seen)) rec.f("page-" + k, seen[k]);
+}
 /* The offer's button pressed as a person presses it, where the desk shows it of itself: Restart, or Try again once an update was refused. */
 async function insidePress(page, name = "Restart") {
   const seen = () => page.evaluate((name) => {
@@ -3147,17 +3172,22 @@ async function updateInside(rec, all) {
   if (!all) { const f = fs.openSync(waiting, "r+"), at = Math.floor(fs.fstatSync(f).size / 2), b = Buffer.alloc(1); fs.readSync(f, b, 0, 1, at); b[0] ^= 0xff; fs.writeSync(f, b, 0, 1, at); fs.closeSync(f); }
 
   const task = "etst-inside-" + acct.name;
-  rec.after("task-desk", () => ps("unreg", ["-Task", task]));
-  const started = ps("runplain", ["-Task", task, "-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
+  if (!all) rec.after("task-desk", () => ps("unreg", ["-Task", task]));
+  const started = all ? ps("runlogon", ["-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret })
+    : ps("runplain", ["-Task", task, "-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
   if (started !== "started") throw new NoVerdict("the desk could not be started as the account: " + started);
   let at = await insidePage(UI_PORT.a, 120);
   rec.after("page", () => { at.leave(); return "left"; });
-  if (!at.page) throw new NoVerdict("the older desk showed no page (" + at.why + "; task " + ps("taskinfo", ["-Task", task]) + ")");
+  if (!at.page) throw new NoVerdict("the older desk showed no page (" + at.why + (all ? "" : "; task " + ps("taskinfo", ["-Task", task])) + ")");
   const bad = [], fail = (ok, what) => { if (!ok) bad.push(what); return ok; };
   const roots = () => { const p = procsOf(prog), ids = new Set(p.map((x) => x.pid)); return p.filter((x) => !ids.has(x.parent)); };
   try {
     await seat.seat(at.page, { timeout: 60000 });
-    await at.page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 60000 });
+    const way = await at.page.evaluate(() => (window.E_HOST.updateState() || {}).act || "");
+    rec.f("started-rights", roots().map((p) => ps("elevof", ["-Id", String(p.pid)])).join(",")); rec.f("installs-by", way);
+    await at.page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 60000 })
+      .catch(async (e) => { await insideCatalog(rec, at.page, ud); throw new NoVerdict("the desk offered no catalog within 60 s, so nothing was pressed: " + oneLine(e.message)); });
+    if (way !== "restart") throw new NoVerdict("this account's copy is not one the desk updates by Restart (" + (way || "not known") + "), so nothing was pressed");
     if (await at.page.$("#ecYes")) await at.page.click("#ecYes");
     await at.page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes"), { timeout: 60000 });
     const offered = await insideState(at.page);
