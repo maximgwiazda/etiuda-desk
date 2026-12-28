@@ -7631,6 +7631,7 @@ What is typed here stays in this browser.`;
     VAR_INLINE_ONLY: () => VAR_INLINE_ONLY,
     VAR_NAME_RE: () => VAR_NAME_RE,
     VAR_OPS: () => VAR_OPS,
+    VAR_TITLES: () => VAR_TITLES,
     VAR_TOKEN_RE: () => VAR_TOKEN_RE,
     VAR_WORD_FACT: () => VAR_WORD_FACT,
     VAR_WORD_RE: () => VAR_WORD_RE,
@@ -15010,6 +15011,17 @@ What is typed here stays in this browser.`;
     const words = String(name || "").split(" ");
     return words.length > 1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name || "");
   }
+  var PAX_OWN_TITLE = {
+    en: /^(?:mr|mrs|ms|miss|mstr|sir|madam)\.?$/i,
+    de: /^(?:herr|frau|hr)\.?$/i,
+    pl: /^(?:pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i
+  };
+  function paxRetitled(name, lang2, titles) {
+    const words = String(name || "").split(" "), own = PAX_OWN_TITLE[lang2];
+    if (words.length !== 2 || !own || !titles || own.test(words[0])) return String(name || "");
+    const g = PAX_FEMALE.test(words[0]) ? "f" : PAX_MALE.test(words[0]) ? "m" : "";
+    return g ? titles[g] + " " + words[1] : String(name || "");
+  }
   function paxSaidOff(name) {
     const words = String(name || "").split(" ");
     return words.length > 1 && (words[0] === "p." || PAX_FEMALE.test(words[0]) || PAX_MALE.test(words[0])) ? words.slice(1).join(" ") : String(name || "");
@@ -18904,8 +18916,9 @@ What is typed here stays in this browser.`;
     const address = (primaryVar, fallbackVar) => {
       if (!n || !m || !s.includes("{" + primaryVar + "}")) return n;
       const def = catalogVariable(primaryVar, X.vars || null) || catalogVariable(fallbackVar, X.vars || null);
-      if (def) return varWritten(def, m, L, facts(), X);
-      const first = paxFirstName(n);
+      const said2 = paxFirstName(n), first = paxRetitled(said2, L, VAR_TITLES[L]);
+      const voc = () => L === "pl" ? plVocative(first, X.gender) : first;
+      if (def) return varWritten(def, m, L, first === said2 ? facts() : Object.assign({}, facts(), { first, firstVoc: voc() }), X);
       return L === "pl" ? plVocative(first, X.gender) : first;
     };
     const nPax = address("PAX", "NAME_VOCATIVE");

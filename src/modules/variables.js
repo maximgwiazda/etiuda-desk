@@ -342,7 +342,7 @@ const VAR_TOKEN_RE=/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g;
 export {
   VAR_NAME_RE, VAR_FACTS, VAR_FACT_GROUPS, VAR_OPS, VAR_DAYPARTS, VAR_GENDERS, VAR_WORD_FACT,
   VAR_GREETINGS, VAR_HOURS, VAR_BUILTIN_NAMES, VAR_BUILTIN_EDITABLE, VAR_INLINE_ONLY,
-  VAR_ADDRESS_PL, VAR_ADDRESS_EN, VAR_TOKEN_RE, VAR_WORD_RE,
+  VAR_ADDRESS_PL, VAR_ADDRESS_EN, VAR_TITLES, VAR_TOKEN_RE, VAR_WORD_RE,
   varMinutes, varClock, setCatalogVariables, catalogVariables, catalogVariable, varHours, varDayPart,
   varFirstKey, nameGender, condHolds, ruleHolds, varRuleAt, varWordsOf, varFillWords, varPutName, varResolve, varInlinePick,
   varBuiltin, varAddressRules, varAddressOf

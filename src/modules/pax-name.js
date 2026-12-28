@@ -91,10 +91,20 @@ function paxUntitled(name){
   const words=String(name||"").split(" ");
   return words.length>1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name||"");
 }
+/* The titles each of these languages writes, to tell one of another. */
+const PAX_OWN_TITLE={ en:/^(?:mr|mrs|ms|miss|mstr|sir|madam)\.?$/i, de:/^(?:herr|frau|hr)\.?$/i,
+  pl:/^(?:pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i };
+/* One gendered title of another language before one word, written as `titles` has it for `lang`; Dr, Prof. and the rest stand. */
+function paxRetitled(name,lang,titles){
+  const words=String(name||"").split(" "), own=PAX_OWN_TITLE[lang];
+  if(words.length!==2 || !own || !titles || own.test(words[0])) return String(name||"");
+  const g=PAX_FEMALE.test(words[0]) ? "f" : PAX_MALE.test(words[0]) ? "m" : "";
+  return g ? titles[g]+" "+words[1] : String(name||"");
+}
 /* The name without the Pan, Pani, Mr, Ms or "p." it was typed with, and whether it is a name of two, kept as it is. */
 function paxSaidOff(name){
   const words=String(name||"").split(" ");
   return words.length>1 && (words[0]==="p." || PAX_FEMALE.test(words[0]) || PAX_MALE.test(words[0])) ? words.slice(1).join(" ") : String(name||"");
 }
 function paxCouple(name){ return PAX_PAIR.test(String(name||"")); }
-export { formatPaxName, paxCouple, paxFirstName, paxSaidOff, paxSurname, paxTitleGender, paxUntitled };
+export { formatPaxName, paxCouple, paxFirstName, paxRetitled, paxSaidOff, paxSurname, paxTitleGender, paxUntitled };

@@ -137,7 +137,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 92;
+const EXPECTED = 94;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -260,6 +260,13 @@ eq("fc39", [say("Zajmiemy się {SCENARIO_INSTRUMENTAL}.", "pl", { intents: [mail
   ["Zajmiemy się mailem oraz zmianą rezerwacji.", "Z mailem oraz ze zmianą rezerwacji i przed mailem oraz zmianą rezerwacji",
     "z mailem oraz ze zmianą rezerwacji"],
   "the last of several scenarios takes its own z or ze only where the reply wrote one before the variable, a team's own words for them alike");
+const byTitle = (pax, L, gender) => say("{NAME_VOCATIVE}", L, { pax, gender });
+const teamFirst = { list: [{ name: "NAME_VOCATIVE", rules: [{ when: [], write: { pl: "{@first-voc}" } }] }] };
+eq("fc40", [byTitle("Mr Kowalski", "pl", "m"), byTitle("Mrs Smith", "pl", "f"), byTitle("Pani Kowalska", "en", "f"), byTitle("Pan Kowalski", "en", "m"),
+  byTitle("Mrs Smith", "en", "f"), byTitle("Dr Nowak", "pl", "m"),
+  say("{NAME_VOCATIVE}|{NAME_GENITIVE}", "pl", { pax: "Mr Kowalski", gender: "m", vars: teamFirst })],
+  ["Panie Kowalski", "Pani Smith", "Ms Kowalska", "Mr Kowalski", "Mrs Smith", "Dr Nowak", "Panie Kowalski|Mr Kowalski"],
+  "a title typed in the other language takes the reply's in the address, by Etiuda's own and a team's alike; one of the reply's own, one that tells no gender and the genitive stay");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 /* The words a picked file carries: import refuses each former spelling with what to write instead, in a body, a scenario form
    and a rule's words alike; the same file without it reads, and handed over at boot, as a desk's own, it still opens. */
@@ -641,6 +648,7 @@ const PLANTS = [
   ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return words(\"clause\",l) || words(\"topic\",comment);"],
   ["fc-z", "fc05", "src/modules/intent-text.js", "    if(it && L===\"pl\") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>prep+sp);"],
   ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
+  ["fc-title-lang", "fc40", "src/modules/intent-text.js", "    const said=paxFirstName(n), first=said;"],
   ["fc-z-again", "fc39", "src/modules/intent-text.js", "    s=s.replace(/\\u0007/g,\"\");"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-retired-import", "fc28", "src/modules/catalog.js", ""],

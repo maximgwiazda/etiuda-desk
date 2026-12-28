@@ -3,7 +3,7 @@ import { intentArr, intentCount, CONTENT_LANGS, commentLang } from "./content-mo
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
 import { BLOCK_TAGS, zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
-import { formatPaxName, paxCouple, paxFirstName, paxSaidOff, paxSurname } from "./pax-name.js";
+import { formatPaxName, paxCouple, paxFirstName, paxRetitled, paxSaidOff, paxSurname } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
 import { foldDiacritics, splitWords } from "./words.js";
@@ -13,7 +13,7 @@ import { pax, roleSel } from "./dom.js";
 import { agentName, agentParts } from "./agent.js";
 import { lang, intentIdxs, intentText, cards } from "./app-state.js";
 import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePick, varWordsOf, varRuleAt, VAR_TOKEN_RE,
-  VAR_WORD_RE, VAR_DAYPARTS, varPutName } from "./variables.js";
+  VAR_WORD_RE, VAR_DAYPARTS, VAR_TITLES, varPutName } from "./variables.js";
 import { custGender } from "./gender-drum.js";
 
 // The instrumental for a card: a chip selection is an index (the form follows the language
@@ -480,8 +480,10 @@ function fill(s,m,mark,inL,X){
   const address=(primaryVar,fallbackVar)=>{
     if(!n || !m || !s.includes("{"+primaryVar+"}")) return n;
     const def=catalogVariable(primaryVar,X.vars||null) || catalogVariable(fallbackVar,X.vars||null);
-    if(def) return varWritten(def,m,L,facts(),X); /* plant:fc-address */
-    const first=paxFirstName(n);
+    /* A title typed in another language takes this reply's, in the address alone. */
+    const said=paxFirstName(n), first=paxRetitled(said,L,VAR_TITLES[L]); /* plant:fc-title-lang */
+    const voc=()=>L==="pl" ? plVocative(first,X.gender) : first;
+    if(def) return varWritten(def,m,L,first===said ? facts() : Object.assign({},facts(),{first, firstVoc:voc()}),X); /* plant:fc-address */
     return L==="pl" ? plVocative(first,X.gender) : first; /* plant:fc-voc-gender */
   };
   const nPax=address("PAX","NAME_VOCATIVE"); /* plant:fc-legacy */
