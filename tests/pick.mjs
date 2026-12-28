@@ -4012,6 +4012,8 @@ try {
   worded("joined", hyphens, "wifi", "c-h1/0");
   worded("apart", hyphens, "e-mail", "c-h2/0 c-h3/0");
   worded("signs", hyphens, "„wifi”,", "c-h1/0");
+  worded("cased", [{ id: "c-y", c: "orders", t: "Pass", en: "Karty pokładowe." }, { id: "c-a", c: "orders", t: "Card", en: "Karta jest ważna." },
+    { id: "c-x", c: "orders", t: "Box", en: "Karton pod drzwiami." }], "karta", "c-a/0 c-y/0");
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
   SP.dropCatalogVocab();
   pick7.find = findWas;

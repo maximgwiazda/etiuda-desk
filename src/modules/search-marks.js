@@ -5,7 +5,7 @@
 import { list } from "./dom.js";
 import { mgReduceMotion, afterPaint } from "./motion.js";
 import { pageScroller } from "./page-scroll.js";
-import { foldDiacritics, sharedPrefixLen, wordMatchesTerm } from "./words.js";
+import { foldDiacritics, sharedPrefixLen, wordMatchesTerm, caseEndingMatch } from "./words.js";
 
 const HIT_WORD=/[\p{L}\p{N}]+/gu;
 let eHitTerms="", eHitInT=0, eHitScrollT=0, eHitScrollOn=false;
@@ -21,7 +21,7 @@ function clearSearchMarks(){
 }
 // How much of a folded word the term accounts for, or 0 when the search would not match it.
 function hitLen(word, term){
-  if(!wordMatchesTerm(word, term)) return 0;
+  if(!wordMatchesTerm(word, term) && !caseEndingMatch(word, term)) return 0;
   if(word.indexOf(term)===0) return term.length;
   if(term.indexOf(word)===0) return word.length;
   return sharedPrefixLen(word, term);

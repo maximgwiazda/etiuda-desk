@@ -1,7 +1,7 @@
 import { cardFieldKey, cardFieldKeys, searchLangs, CARD_SHARED_FIELDS } from "./card-fields.js";
 import { CATS } from "./content-model.js";
 import { fill, expandSearchPlaceholders } from "./intent-text.js";
-import { foldDiacritics, splitWords, withJoined, wordMatchesTerm } from "./words.js";
+import { foldDiacritics, splitWords, withJoined, wordMatchesTerm, caseEndingMatch } from "./words.js";
 import { hooks } from "./hooks.js";
 
 /* Search fields: title, keys, meta (the category label), body (every declared language's text, raw +
@@ -124,7 +124,7 @@ function cardMatchesSearch(m, terms){
   if(!hit){
     // Each language appears about three times over in the haystack, so its words are scanned once each.
     const uniq=idx.uniq||(idx.uniq=[...new Set(idx.allWords)]);
-    hit=terms.every(t => hay.indexOf(t)!==-1 || uniq.some(w=>wordMatchesTerm(w,t)));
+    hit=terms.every(t => hay.indexOf(t)!==-1 || uniq.some(w=>wordMatchesTerm(w,t) || caseEndingMatch(w,t))); /* plant:case-ending */
   }
   idx.mTerms=terms.slice(); idx.match=hit;
   return hit;

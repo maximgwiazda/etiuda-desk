@@ -1,5 +1,5 @@
 import { SEARCH_FIELDS } from "./card-search.js";
-import { sharedPrefixLen, wordMatchesTerm, WORD_PREFIX_MIN, WORD_STEM_MIN } from "./words.js";
+import { sharedPrefixLen, wordMatchesTerm, caseEndingMatch, WORD_PREFIX_MIN, WORD_STEM_MIN } from "./words.js";
 
 /* Relevance ranking (macro search only). Filter first, score the survivors: a query
    leaves 15-30 of ~200 entries, so the cost follows the result set. Two tiers sit above
@@ -29,7 +29,7 @@ function termWordQuality(word, term){
      different kinds of evidence that must not share one grade. Bounded by the same floors
      wordMatchesTerm uses, so par/partner and pass/passport stay unmatched. */
   if(term.length>=WORD_PREFIX_MIN && sharedPrefixLen(word,term)>=WORD_PREFIX_MIN) return Q_PREFIX;
-  return wordMatchesTerm(word,term) ? Q_LOOSE : 0;
+  return wordMatchesTerm(word,term) || caseEndingMatch(word,term) ? Q_LOOSE : 0;
 }
 function termFieldQuality(idx, field, term){
   const words=idx.words[field]||[];

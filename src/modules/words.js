@@ -63,7 +63,15 @@ function wordMatchesTerm(word, term){
   return sharedPrefixLen(word,term)>=WORD_PREFIX_MIN;
 }
 
+/* A SHORT POLISH WORD WEARS ITS CASE IN ITS LAST LETTERS, so it shares only four with its other cases: the same four
+   and both rests among these endings. Lowest grade, so a word found as typed stands first. */
+const CASE_ENDINGS=new Set(["a","y","i","e","o","u","om","ami","ach","ow","em"]);
+function caseEndingMatch(word, term){
+  return CASE_ENDINGS.has(term.slice(4)) && CASE_ENDINGS.has(word.slice(4)) && word.slice(0,4)===term.slice(0,4);
+}
+
 export {
+  caseEndingMatch,
   foldDiacritics,
   foldAccents,
   joinHyphens,

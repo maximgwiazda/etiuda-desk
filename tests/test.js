@@ -6655,6 +6655,8 @@ function searchFns() {
     "function sharedPrefixLen(",
     "function wordMatchesTerm(",
     "function splitWords(",
+    "const CASE_ENDINGS=",
+    "function caseEndingMatch(",
     "const COMPOUND=",
     "function joinHyphens(",
     "function withJoined(",

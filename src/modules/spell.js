@@ -1,5 +1,5 @@
 import { cardSearchIndex } from "./card-search.js";
-import { foldDiacritics, joinHyphens, splitWords, wordMatchesTerm } from "./words.js";
+import { foldDiacritics, joinHyphens, splitWords, wordMatchesTerm, caseEndingMatch } from "./words.js";
 import { intentRows, intentRowText } from "./intent-text.js";
 import { intentEl } from "./dom.js";
 import { cards } from "./app-state.js";
@@ -73,7 +73,7 @@ function termReachesSomething(term){
   const v=catalogVocab();
   for(const w of v.keys()){
     if(w.indexOf(term)!==-1) return true;       // covers the substring rule ("fund" in "refund")
-    if(wordMatchesTerm(w,term)) return true;
+    if(wordMatchesTerm(w,term) || caseEndingMatch(w,term)) return true;
   }
   return (cards||[]).some(m=>m && cardSearchIndex(m).hay.indexOf(term)!==-1); /* plant:typed-held */
 }

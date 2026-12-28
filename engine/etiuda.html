@@ -7289,6 +7289,7 @@ What is typed here stays in this browser.`;
   __export(words_exports, {
     WORD_PREFIX_MIN: () => WORD_PREFIX_MIN,
     WORD_STEM_MIN: () => WORD_STEM_MIN,
+    caseEndingMatch: () => caseEndingMatch,
     foldAccents: () => foldAccents,
     foldDiacritics: () => foldDiacritics,
     joinHyphens: () => joinHyphens,
@@ -7419,6 +7420,10 @@ What is typed here stays in this browser.`;
     if (word.length >= WORD_STEM_MIN && term.indexOf(word) === 0) return true;
     if (term.length < WORD_PREFIX_MIN) return false;
     return sharedPrefixLen(word, term) >= WORD_PREFIX_MIN;
+  }
+  var CASE_ENDINGS = /* @__PURE__ */ new Set(["a", "y", "i", "e", "o", "u", "om", "ami", "ach", "ow", "em"]);
+  function caseEndingMatch(word, term) {
+    return CASE_ENDINGS.has(term.slice(4)) && CASE_ENDINGS.has(word.slice(4)) && word.slice(0, 4) === term.slice(0, 4);
   }
 
   // src/modules/greeting.js
@@ -19174,7 +19179,7 @@ What is typed here stays in this browser.`;
     let hit = terms.every((t2) => hay.indexOf(t2) !== -1);
     if (!hit) {
       const uniq = idx.uniq || (idx.uniq = [...new Set(idx.allWords)]);
-      hit = terms.every((t2) => hay.indexOf(t2) !== -1 || uniq.some((w) => wordMatchesTerm(w, t2)));
+      hit = terms.every((t2) => hay.indexOf(t2) !== -1 || uniq.some((w) => wordMatchesTerm(w, t2) || caseEndingMatch(w, t2)));
     }
     idx.mTerms = terms.slice();
     idx.match = hit;
@@ -19206,7 +19211,7 @@ What is typed here stays in this browser.`;
     if (word.indexOf(term) === 0) return Q_PREFIX;
     if (word.length >= WORD_STEM_MIN && term.indexOf(word) === 0) return Q_PREFIX;
     if (term.length >= WORD_PREFIX_MIN && sharedPrefixLen(word, term) >= WORD_PREFIX_MIN) return Q_PREFIX;
-    return wordMatchesTerm(word, term) ? Q_LOOSE : 0;
+    return wordMatchesTerm(word, term) || caseEndingMatch(word, term) ? Q_LOOSE : 0;
   }
   function termFieldQuality(idx, field, term) {
     const words = idx.words[field] || [];
@@ -24266,7 +24271,7 @@ What is typed here stays in this browser.`;
     const v = catalogVocab();
     for (const w of v.keys()) {
       if (w.indexOf(term) !== -1) return true;
-      if (wordMatchesTerm(w, term)) return true;
+      if (wordMatchesTerm(w, term) || caseEndingMatch(w, term)) return true;
     }
     return (cards || []).some((m) => m && cardSearchIndex(m).hay.indexOf(term) !== -1);
   }
@@ -31684,7 +31689,7 @@ What is typed here stays in this browser.`;
       if (words.indexOf(t2) > -1) q = 3;
       else if (hay.indexOf(t2) !== -1) q = 2;
       else if (words.some((w) => wordMatchesTerm(w, t2))) q = 2;
-      else if (r.kw && r.kw.has(t2)) q = 1;
+      else if (r.kw && r.kw.has(t2) || words.some((w) => caseEndingMatch(w, t2))) q = 1;
       if (!q) return 0;
       s += q;
     }
@@ -35249,7 +35254,7 @@ What is typed here stays in this browser.`;
     CSS.highlights.delete("e-hit-in");
   }
   function hitLen(word, term) {
-    if (!wordMatchesTerm(word, term)) return 0;
+    if (!wordMatchesTerm(word, term) && !caseEndingMatch(word, term)) return 0;
     if (word.indexOf(term) === 0) return term.length;
     if (term.indexOf(word) === 0) return word.length;
     return sharedPrefixLen(word, term);

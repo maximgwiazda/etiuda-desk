@@ -212,6 +212,9 @@ function pickPage() {
     if (term.length < WORD_PREFIX_MIN) return false;
     return sharedPrefixLen(word, term) >= WORD_PREFIX_MIN;
   };
+  const CASE_ENDINGS = new Set(["a", "y", "i", "e", "o", "u", "om", "ami", "ach", "ow", "em"]);
+  const caseEndingMatch = (word, term) =>
+    CASE_ENDINGS.has(term.slice(4)) && CASE_ENDINGS.has(word.slice(4)) && word.slice(0, 4) === term.slice(0, 4);
   const editDistance1 = (a, b) => {
     if (a === b) return false;
     const la = a.length, lb = b.length;
@@ -228,7 +231,7 @@ function pickPage() {
     for (let i = 0; i < vocab.length; i++) {
       const w = vocab[i][0];
       if (w.indexOf(term) !== -1) return true;
-      if (wordMatchesTerm(w, term)) return true;
+      if (wordMatchesTerm(w, term) || caseEndingMatch(w, term)) return true;
     }
     return !!bank && bank.some(c => (c.hay || "").indexOf(term) !== -1);
   };
@@ -256,14 +259,14 @@ function pickPage() {
     const hay = card.hay || "";
     if (terms.every(t => hay.indexOf(t) !== -1)) return true;
     const uniq = card.uniq || [];
-    return terms.every(t => hay.indexOf(t) !== -1 || uniq.some(w => wordMatchesTerm(w, t)));
+    return terms.every(t => hay.indexOf(t) !== -1 || uniq.some(w => wordMatchesTerm(w, t) || caseEndingMatch(w, t)));
   };
   const termWordQuality = (word, term) => {
     if (word === term) return Q_EXACT;
     if (word.indexOf(term) === 0) return Q_PREFIX;
     if (word.length >= WORD_STEM_MIN && term.indexOf(word) === 0) return Q_PREFIX;
     if (term.length >= WORD_PREFIX_MIN && sharedPrefixLen(word, term) >= WORD_PREFIX_MIN) return Q_PREFIX;
-    return wordMatchesTerm(word, term) ? Q_LOOSE : 0;
+    return wordMatchesTerm(word, term) || caseEndingMatch(word, term) ? Q_LOOSE : 0;
   };
   const termFieldQuality = (idx, field, term) => {
     const words = (idx.words && idx.words[field]) || [];

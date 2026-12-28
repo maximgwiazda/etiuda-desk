@@ -6,7 +6,7 @@ import { intentPickedLine, intentRows, intentRowText, fill } from "./intent-text
 import { mgReduceMotion, E_EASE, M_MS } from "./motion.js";
 import { scheduleTabSave, activeHeard } from "./tabs.js";
 import { t, toast, toastUnsaved } from "./ui-lang.js";
-import { splitWords, wordMatchesTerm } from "./words.js";
+import { splitWords, wordMatchesTerm, caseEndingMatch } from "./words.js";
 import { cardSearchTerms } from "./spell.js";
 import { isIntentFavourite, ePackEpoch, pack, saveStats } from "./pack.js";
 import { bumpMiss } from "./desk-stats.js";
@@ -137,7 +137,7 @@ function railScore(r, terms){
     if(words.indexOf(t)>-1) q=3;
     else if(hay.indexOf(t)!==-1) q=2;
     else if(words.some(w=>wordMatchesTerm(w,t))) q=2;
-    else if(r.kw && r.kw.has(t)) q=1;
+    else if((r.kw && r.kw.has(t)) || words.some(w=>caseEndingMatch(w,t))) q=1;
     if(!q) return 0;
     s+=q;
   }

@@ -1073,6 +1073,18 @@ const CARD_B = {
     if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:rail-corrected turns the mistyped leg red (ETIUDA_PLANTS=off)"); }
     else await check("rail-list.js", "lifting plant:rail-corrected scores the scenarios by the raw words, so the mistyped leg goes red",
       () => withPlanted("rail-list.js", "rail-corrected", "  const terms=railQuery()?splitWords(railQuery()):[];", rail => mistyped(rail) !== true));
+    // [16-4]
+    const SC = await import(MOD("scoring.js"));
+    const cased = search => {
+      scenarios([]);
+      catalog([reply("y", "Karty pokładowe."), reply("a", "Karta jest ważna."), reply("x", "Karton pod drzwiami.")]);
+      const grade = m => SC.termFieldQuality(CS.cardSearchIndex(m), "body", "karta");
+      return eq(listed("karta", SP, search) + "|" + (grade(AS.cards[0]) === 1) + "|" + (grade(AS.cards[1]) > 1), "y,a|true|true");
+    };
+    check("card-search.js", "a short Polish word finds its other case endings, at the lowest grade, and not a longer word", () => cased(CS));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP card-search.js: lifting plant:case-ending turns the endings leg red (ETIUDA_PLANTS=off)"); }
+    else await check("card-search.js", "lifting plant:case-ending loses karty, so the endings leg goes red",
+      () => withPlanted("card-search.js", "case-ending", "    hit=terms.every(t => hay.indexOf(t)!==-1 || uniq.some(w=>wordMatchesTerm(w,t)));", search => cased(search) !== true));
     // [16-end]
     box.value = "";
   } finally {
