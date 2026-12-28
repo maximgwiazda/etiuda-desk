@@ -4344,7 +4344,7 @@ function launchFollowsTests() {
     doc.querySelectorAll = s => (s === '[role="dialog"]' && o.shownDialog ? [{ getClientRects: () => [{}] }] : []);
     const sb = { document: doc, requestAnimationFrame: fn => frames.push(fn), setTimeout: () => 0, setInterval: () => 0,
       ssGet: () => "1", ssSet: () => {}, mgReduceMotion: () => false, markCovered: () => false,
-      afterShown: fn => fn(), greeting: () => "", dayPart: () => 0, render: () => {}, applyUiLang: () => {}, warmMenu: () => {},
+      afterShown: fn => fn(), greeting: () => "", dayPart: () => 0, clockWords: () => "", render: () => {}, applyUiLang: () => {}, warmMenu: () => {},
       bootFirstSignin: () => {}, firstSigninStands: () => false, onFirstSigninClosed: fn => fn(), /* no first sign-in to show */
       launchMark: () => ({}), setEntrySel: () => {}, dialogStanding: () => !!o.dialog,
       listEntryEls: () => (o.cards ? [{ dataset: { v: "0" }, closest: () => ({ dataset: { id: "c1" } }) }] : []),
