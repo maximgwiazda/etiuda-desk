@@ -60,15 +60,15 @@ function editDistance1(a,b){
   // one longer: drop its extra character and require the rest to line up
   return la>lb ? a.slice(i+1)===b.slice(i) : b.slice(i+1)===a.slice(i);
 }
-/** Does this term reach anything at all, by any of the normal rules? Vocabulary-only, so it
- *  costs a scan of the distinct words rather than of every card and every field. */
+/** Does this term reach anything at all, by any of the normal rules? The distinct words first; a term
+ *  that reaches none of them is then looked for in the replies' own text, where signs inside it survive. */
 function termReachesSomething(term){
   const v=catalogVocab();
   for(const w of v.keys()){
     if(w.indexOf(term)!==-1) return true;       // covers the substring rule ("fund" in "refund")
     if(wordMatchesTerm(w,term)) return true;
   }
-  return false;
+  return (cards||[]).some(m=>m && cardSearchIndex(m).hay.indexOf(term)!==-1); /* plant:typed-held */
 }
 /** The correction for a term that reaches nothing, or "" when there is no confident one. */
 function correctTerm(term){

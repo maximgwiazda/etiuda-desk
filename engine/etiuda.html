@@ -24247,7 +24247,7 @@ What is typed here stays in this browser.`;
       if (w.indexOf(term) !== -1) return true;
       if (wordMatchesTerm(w, term)) return true;
     }
-    return false;
+    return (cards || []).some((m) => m && cardSearchIndex(m).hay.indexOf(term) !== -1);
   }
   function correctTerm(term) {
     if (eTypoFix.has(term)) return eTypoFix.get(term);

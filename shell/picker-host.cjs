@@ -230,7 +230,7 @@ function pickPage() {
       if (w.indexOf(term) !== -1) return true;
       if (wordMatchesTerm(w, term)) return true;
     }
-    return false;
+    return !!bank && bank.some(c => (c.hay || "").indexOf(term) !== -1);
   };
   const correctTerm = term => {
     if (term.length < 5 || reaches(term)) return "";

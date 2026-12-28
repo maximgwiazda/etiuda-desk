@@ -3998,6 +3998,15 @@ try {
   if (pickAnswer("find", { q: "kettle" }).count !== "Teksty: 50 z 60") mismatches.push("pl desk " + pickAnswer("find", { q: "kettle" }).count);
   ST.lsDel("eUiLang");
   AS.putLang("en");
+  /* The picker's own copy of the rule for which words match, held to the desk's rows on the cases that rule turns on. */
+  const worded = (label, list, q, want) => {
+    prep(list);
+    openNow();
+    trackFind(label, q);
+    const got = ids(pickAnswer("find", { q: q }).rows);
+    if (got !== want) mismatches.push(label + " " + q + " " + got + " != " + want);
+  };
+  worded("held", [{ id: "c-s1", c: "orders", t: "Fee", en: "The fee is 125,00 today." }, { id: "c-s2", c: "orders", t: "Order", en: "Order 12500 is ready." }], "125,00", "c-s1/0");
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
   SP.dropCatalogVocab();
   pick7.find = findWas;

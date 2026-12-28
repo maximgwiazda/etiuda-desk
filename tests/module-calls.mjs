@@ -1002,6 +1002,58 @@ const CARD_B = {
   } finally { CM.setContentLangs(wasLangs); }
 }
 
+/* ------------------------------------------------------------------ spell.js, card-search.js, rail-list.js: the words that match */
+{
+  const SP = await import(MOD("spell.js"));
+  const CS = await import(MOD("card-search.js"));
+  const RL = await import(MOD("rail-list.js"));
+  const CM = await import(MOD("content-model.js"));
+  const II = await import(MOD("intent-id.js"));
+  const AS = await import(MOD("app-state.js"));
+  const DM = await import(MOD("dom.js"));
+  const had = { en: CM.SW_STORE.en.slice(), pl: CM.SW_STORE.pl.slice(), ids: CM.SW_IDS.slice(), order: II.intentOrder,
+    cards: AS.cards, doc: globalThis.document };
+  const reply = (id, en) => ({ id, c: "gen", t: "Reply " + id, en });
+  const catalog = list => { AS.setCards(list); SP.dropCatalogVocab(); };
+  /* The ids the desk lists for a typed query. */
+  const listed = (q, spell = SP, search = CS) => {
+    const terms = spell.cardSearchTerms(q);
+    return AS.cards.filter(m => search.cardMatchesSearch(m, terms)).map(m => m.id).join();
+  };
+  const grab = box => {
+    globalThis.document = { querySelector: s => (s === "#intent" ? box : null), createElement: () => ({ getContext: () => null }), createRange: () => null };
+    DM.grabDom();
+  };
+  const put = (key, list) => { CM.SW_STORE[key].length = 0; list.forEach(v => CM.SW_STORE[key].push(v)); };
+  const scenarios = list => {
+    put("en", list); put("pl", list);
+    CM.setIntentIds(list.map((_, i) => "q-w" + i)); II.snapshotBaseIntents(); II.setIntentOrder(list.map((_, i) => i));
+  };
+  /* The scenarios the panel matches for what is in the box. */
+  const matched = (box, q, rail = RL) => { box.value = q; rail.displayIntentRows(); return AS.railOrder.join(); };
+  const box = { value: "" };
+  grab(box);
+  try {
+    // [16-2]
+    const held = spell => {
+      catalog([reply("a", "The fee is 125,00 today."), reply("b", "Order 12500 is ready."), reply("c", "Change of e-mail address."), reply("d", "Your email is noted.")]);
+      return eq([listed("125,00", spell), listed("e-mail", spell).split(",").includes("c")].join("|"), "a|true");
+    };
+    check("spell.js", "a word a reply holds as typed is not corrected away: a sum, and e-mail beside replies that say email", () => held(SP));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP spell.js: lifting plant:typed-held turns the as-typed leg red (ETIUDA_PLANTS=off)"); }
+    else await check("spell.js", "lifting plant:typed-held corrects 125,00 to 12500, so the as-typed leg goes red",
+      () => withPlanted("spell.js", "typed-held", "  return false;", spell => held(spell) !== true));
+    // [16-end]
+    box.value = "";
+  } finally {
+    grab(null);
+    if (had.doc === undefined) delete globalThis.document; else globalThis.document = had.doc;
+    AS.setCards(had.cards); SP.dropCatalogVocab();
+    put("en", had.en); put("pl", had.pl);
+    CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+  }
+}
+
 /* ------------------------------------------------------------------ card-model.js */
 {
   const M = await import(MOD("card-model.js"));
