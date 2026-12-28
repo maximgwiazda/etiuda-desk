@@ -1083,7 +1083,7 @@ async function plantLegs() {
     ["tabs-spend-said", "tabs", "tabsSpend();", "try { fs.unlinkSync(tabsFile()); } catch (e) {}", "conversations read and not removed go by themselves"],
     ["tabs-owed", "tabs", "tabsOwed = 0;", "tabsSpend();", "conversations handed to a page stay on disk"],
     ["tabs-owed-seal", "tabs", "tabsOwed = null;", "", "a seal written before the page has spoken"],
-    ["close-typing-kept", "tabs", "!typingOnDisk(typed, saved)", "false", "an update close leaves the desk open where the typing is not written"],
+    ["close-typing-kept", "tabs", "!typingOnDisk(typed)", "false", "an update close leaves the desk open where the typing is not written"],
     ["close-may-lose", "tabs", "mayLose === true && !sealable", "mayLose === true", "that word does not pass over conversations"],
     ["update-holds", "tabs", "updateHolds(win)", "false", "after a refusal the setup's close of the window"],
     ["update-says", "tabs", "!wc ||", "true ||", "an update close asks the page for its session first"],
