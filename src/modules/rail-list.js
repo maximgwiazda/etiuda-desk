@@ -796,10 +796,11 @@ function wireRailPointer(){
         for(let i=0;i<intentCount();i++) intentOrder.push(i);
         setIntentOrderLoaded(true);
         hooks.syncIntentOrder();
+        saveIntentOrder();
       });
       drawIntentRail();
       if(was.join()===intentOrder.join()) toast("Scenario order reset");
-      else offerUndo("Scenario order reset", ()=>animateRailReorder(()=>{ setIntentOrder(was.slice()); hooks.syncIntentOrder(); }));
+      else offerUndo("Scenario order reset", ()=>animateRailReorder(()=>{ setIntentOrder(was.slice()); hooks.syncIntentOrder(); saveIntentOrder(); }));
     };
   }
   addEventListener("pointermove",e=>{

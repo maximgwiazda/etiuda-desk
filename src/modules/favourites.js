@@ -54,7 +54,8 @@ function toggleFavourite(id){
  *  Hidden intents stay in this order (greyed in Manage) - filtered out only when drawing the rail/combo. */
 /* Normaliser only: every live intent exactly once, invalid entries dropped, order
    otherwise untouched. Favourites are a DISPLAY band (intentRows) - intentOrder is purely
-   the user's drag order, so unstarring is a true undo with nothing to remember. */
+   the user's drag order, so unstarring is a true undo with nothing to remember. A redraw runs it, so it
+   stores nothing: the act that moved the order does (saveIntentOrder). */
 function syncIntentOrder(){
   if(!Array.isArray(intentOrder)) setIntentOrder([]);
   const seen={}, out=[];
@@ -66,7 +67,6 @@ function syncIntentOrder(){
   intentOrder.forEach(place);
   for(let i=0;i<intentCount();i++) place(i);
   setIntentOrder(out);
-  saveIntentOrder();
 }
 /* Removal is the third state, below hidden: gone from the interface and from an export. A built-in
    is listed in the pack, so its Undo brings it back, and Clear local changes with every other edit;

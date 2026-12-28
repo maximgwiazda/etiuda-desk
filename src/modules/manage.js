@@ -24,7 +24,7 @@ import { isFavourite, isIntentFavourite, pack, whoOptions, savePack, packSnapsho
 import { removeCard, removeIntent, setIntentHidden, syncIntentOrder, toggleFavourite, toggleIntentFavourite } from "./favourites.js";
 import { primaryCatKeys, intentCardCounts, normalizeCardIntents } from "./card-intent.js";
 import { catMarkHtml } from "./cat-identity.js";
-import { intentIdAt, intentIdxFromId, intentIsCustom, intentIsOverridden, intentOrder, isIntentHiddenIdx } from "./intent-id.js";
+import { intentIdAt, intentIdxFromId, intentIsCustom, intentIsOverridden, intentOrder, isIntentHiddenIdx, saveIntentOrder } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
 import { syncRoleDrum } from "./role-drum.js";
@@ -871,6 +871,7 @@ function endMgDrag(){
      same list depending on which one you happened to be looking at. */
   else if(kind==="intent"){
     syncIntentOrder();
+    saveIntentOrder();
     drawIntentRail();
   }
   else savePack();

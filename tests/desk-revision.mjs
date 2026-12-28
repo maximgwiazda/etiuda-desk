@@ -22,8 +22,8 @@
  *   f1  a flagged reply the revision removes is named once in the bubble; one only retired is not said to be removed
  *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
  *   s1  a reply filed in a category this desk does not know reads No category, its stored key kept, and is back in it when it returns
- *   t1 to t4  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
- *       Edits and stars made over the later revision stand, and a second hand-over of the same content changes nothing.
+ *   t1 to t6  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
+ *       Edits, stars and the order made over the later revision stand, and a second hand-over of the same content changes nothing.
  * Plants, each in a copy of the built page, turn their own t check red.
  */
 import fs from "node:fs";
@@ -44,7 +44,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 47;
+const EXPECTED = 51;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -387,18 +387,41 @@ async function starsBehind(file) {
   await shut([a, b]);
   return { t3: one.stars.indexOf("c-new") > -1 && !/off your list/.test(said) && now === held, t4: got.scen.indexOf("t:t-new") > -1, got, said };
 }
+const orderOf = page => page.evaluate(() => JSON.parse(lsGet(eLayer() + "IntentOrder") || "[]"));
+async function orderBehind(file) {
+  const [a, b] = await pair(file, true);
+  // The newer computer handed an order made without the new scenario, and the older one an order that holds it.
+  await b.evaluate(() => { lsSet(eLayer() + "IntentOrder", JSON.stringify(["t:t-two", "t:t-one"])); });
+  const short = await hand(b, a), kept = await layerOf(a);
+  await a.evaluate(() => { lsSet(eLayer() + "IntentOrder", JSON.stringify(["t:t-new", "t:t-one", "t:t-two"])); });
+  const full = await hand(a, b), same = await layerOf(b);
+  // A real drag on the older computer: the second row above the first.
+  const at = await b.evaluate(() => Array.from(document.querySelectorAll("#intentRailList .rail-item[data-si]")).map(n => { const r = n.getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; }));
+  if (at.length === 2) {
+    await b.mouse.move(at[1][0], at[1][1]); await b.mouse.down();
+    await b.mouse.move(at[1][0], at[1][1] - 8, { steps: 3 }); await b.mouse.move(at[0][0], at[0][1], { steps: 8 });
+    await sleep(300); await b.mouse.up(); await sleep(300);
+  }
+  const moved = await orderOf(b);
+  await shut([a, b]);
+  return { t5: kept === short && same === full, t6: moved.join() === "t:t-new,t:t-two,t:t-one", moved, rows: at.length };
+}
 const TWO = {
   t1: [editsBehind, "t1 a computer behind, started again, keeps the edit of a reply it does not have yet and makes no second reply"],
   t2: [editsBehind, "t2 and keeps an edit that says what its older text says, writing nothing"],
   t3: [starsBehind, "t3 a star on a reply it does not have yet stands through its start and another star, and nothing is said"],
-  t4: [starsBehind, "t4 and so does a star on a scenario it does not have yet"]
+  t4: [starsBehind, "t4 and so does a star on a scenario it does not have yet"],
+  t5: [orderBehind, "t5 an order of scenarios taken from the other computer is drawn and not written again, either way"],
+  t6: [orderBehind, "t6 a scenario moved on the computer behind leaves the one it does not have in its place"]
 };
 /* Each check's mend taken out of a copy of the built page: [check, the built text, what stands in its place]. */
 const PLANTS = [
   ["t1", "if (behindEdit(id, rev)) return;", "void 0;"],
   ["t2", "if (!took && behindEdit(id, rev)) return;", "void 0;"],
   ["t3", "const hasCatalog = (cards || []).some((m) => m && !m._custom);", "const hasCatalog = (cards || []).some((m) => m && !m._custom); if (hasCatalog) pack.favourites = (pack.favourites || []).filter((id) => alive.has(id));"],
-  ["t4", "pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);\n    }\n    savePack();\n    drawIntentRail();", "pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);\n    }\n    pack.intentFavourites = pack.intentFavourites.filter((x) => Array.from({ length: intentCount() }, (_, j) => intentIdAt(j)).includes(x));\n    savePack();\n    drawIntentRail();"]
+  ["t4", "pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);\n    }\n    savePack();\n    drawIntentRail();", "pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);\n    }\n    pack.intentFavourites = pack.intentFavourites.filter((x) => Array.from({ length: intentCount() }, (_, j) => intentIdAt(j)).includes(x));\n    savePack();\n    drawIntentRail();"],
+  ["t5", "for (let i = 0; i < intentCount(); i++) place2(i);\n    setIntentOrder(out);", "for (let i = 0; i < intentCount(); i++) place2(i);\n    setIntentOrder(out); saveIntentOrder();"],
+  ["t6", "if (intentIdxFromId(id) < 0) out.splice(at, 0, id);", "void 0;"]
 ];
 async function twoRuns() {
   const seen = new Map();

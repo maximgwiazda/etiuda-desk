@@ -15303,8 +15303,17 @@ What is typed here stays in this browser.`;
     return raw.map((v) => intentIdxFromId(v)).filter((i) => i >= 0);
   }
   function saveIntentOrder() {
+    const out = intentOrder.map((i) => intentIdAt(i));
+    let was = null;
     try {
-      lySet("IntentOrder", JSON.stringify(intentOrder.map((i) => intentIdAt(i))));
+      was = JSON.parse(lyGet("IntentOrder") || "null");
+    } catch (e) {
+    }
+    if (Array.isArray(was)) was.forEach((id, at) => {
+      if (intentIdxFromId(id) < 0) out.splice(at, 0, id);
+    });
+    try {
+      lySet("IntentOrder", JSON.stringify(out));
     } catch (e) {
     }
   }
@@ -33768,12 +33777,14 @@ What is typed here stays in this browser.`;
           for (let i = 0; i < intentCount(); i++) intentOrder.push(i);
           setIntentOrderLoaded(true);
           hooks.syncIntentOrder();
+          saveIntentOrder();
         });
         drawIntentRail();
         if (was.join() === intentOrder.join()) toast("Scenario order reset");
         else offerUndo("Scenario order reset", () => animateRailReorder(() => {
           setIntentOrder(was.slice());
           hooks.syncIntentOrder();
+          saveIntentOrder();
         }));
       };
     }
@@ -33961,7 +33972,6 @@ What is typed here stays in this browser.`;
     intentOrder.forEach(place2);
     for (let i = 0; i < intentCount(); i++) place2(i);
     setIntentOrder(out);
-    saveIntentOrder();
   }
   function removeCard(id, from, also) {
     if (!id) return false;
@@ -46028,6 +46038,7 @@ What is typed here stays in this browser.`;
       const done = isNew ? null : edSaving();
       const stored = savePack();
       refreshAfterIntents();
+      if (isNew) saveIntentOrder();
       const said2 = (at) => (ok) => {
         if (!ok) return;
         toast(isNew ? "Scenario added" : "Scenario saved");
@@ -49241,6 +49252,7 @@ What is typed here stays in this browser.`;
       drawPills();
     } else if (kind2 === "intent") {
       syncIntentOrder();
+      saveIntentOrder();
       drawIntentRail();
     } else savePack();
     render();

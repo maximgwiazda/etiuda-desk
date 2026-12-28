@@ -15,7 +15,7 @@ import { markCutText } from "./cut-text.js";
 import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { removeIntent } from "./favourites.js";
 import { catIconAuto, catIconFor, catIconKey, catIconSvg, catSlot, catSlotAuto, categoryIsOverridden, hueIsOffered, resetCategory } from "./cat-identity.js";
-import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden } from "./intent-id.js";
+import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden, saveIntentOrder } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
 import { eWhenStored } from "./storage.js";
@@ -505,6 +505,7 @@ function openIntentEditor(idx, fromManage, onMade){
     }
     const done=isNew ? null : edSaving();
     const stored=savePack(); refreshAfterIntents();
+    if(isNew) saveIntentOrder();
     const said=at=>ok=>{ if(!ok) return; toast(isNew?"Scenario added":"Scenario saved"); const el=at(); if(el) edPanelSaved(el); };
     /* As in the card editor: Save keeps the screen, and a new intent is re-opened on the
        index it landed at so a second Save edits it rather than adding another. */
