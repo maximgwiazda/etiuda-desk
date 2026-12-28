@@ -1200,7 +1200,7 @@ async function plantLegs() {
     ["tabs-typing-first", "tabs", "typingKept === typingHeld()", "true", "the tabs' file goes once typing.json holds"],
     ["tabs-unread", "tabs", "savedTabsLate(true)", "savedTabsLate(false)", "a page's word leaves the tabs' file while"],
     ["update-quits", "tabs", "updatePreparing()", "false", "while an update is made ready no close is a stay"],
-    ["update-refuses-ask", "tabs", "updateRefuses()", "false", "a setup whose helper has gone"],
+    ["update-refuses-ask", "tabs", "updateRefuses(true)", "false", "a setup whose helper has gone"],
     ["update-refuses-close", "tabs", "!updateRefuses()", "true", "a setup whose helper has gone"],
     ["update-quits-tray", "tabs", "handleUpdateClose(null, updateLossStands()).closed", "true", "under the cover the tray's Quit"],
     ["update-no-picker", "tabs", "updatePreparing()", "false", "while an update is made ready quick replies"],

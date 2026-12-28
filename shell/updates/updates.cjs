@@ -20,7 +20,7 @@ const LOOK_MS = 30 * 1000;                     // one look at the note, whole
 const RELOOK_MS = 8 * 1000;                    // the same at a press on Restart, which goes on without an answer
 const IDLE_MS = 60 * 1000;                     // a download that brings nothing for this long is cut
 const TELL_MS = 250;
-const REFUSE_MS = 60 * 1000;                   // a setup asks for about 20 seconds, and longer where each of its questions is slow
+const REFUSE_MS = 3 * 60 * 1000;                // a setup asks 21 times, a second apart and longer where each of its questions is slow
 const HELPER_POLL_MS = 1000, HELPER_POLL_MAX = 20 * 60;
 const SWEEP_AGAIN_MS = 60 * 1000;              // the helper holds its own copy for a while after a start
 const PLAN = "plan.json", OUTCOME = "outcome.json";
@@ -519,12 +519,12 @@ function createUpdates(o) {
     state, act, start, look: ms => lookNow(ms),
     /* The page is up: what the helper waits for is said, once. */
     opened() { pageUp = true; sayOpened(); },
-    /* Whether the setup's close is refused now: its helper has gone, so nobody would open the program again. It gives up by itself, with
-       nothing changed; from REFUSE_MS after its first request closing works as ever. */
-    refuses() {
+    /* Whether a close is refused now: the setup works on and its helper has gone, so nobody would open the program again. The setup gives up
+       by itself, with nothing changed. Its own request (`asked`) starts REFUSE_MS, past which closing works as ever; the person's close does not. */
+    refuses(asked) {
       if (!alone) return false;
-      if (!refusedFrom) refusedFrom = now();
-      return now() - refusedFrom < REFUSE_MS; /* plant:update-refuses */
+      if (asked && !refusedFrom) refusedFrom = now(); /* plant:update-refuses-from */
+      return !refusedFrom || now() - refusedFrom < REFUSE_MS; /* plant:update-refuses */
     },
     /* The page about the offered release, or the running one just installed, in `lang`; "" where there is none. */
     pageUrl(lang) {

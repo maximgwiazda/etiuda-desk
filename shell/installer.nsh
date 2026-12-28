@@ -2242,6 +2242,19 @@ FunctionEnd
   Pop $R0
 !macroend
 
+# An update's downloads, in the local folder of the account this runs as; run as the person (etiudaAsUser) from an all-users uninstall.
+!macro etiudaUpdatesClear
+  Push "$LOCALAPPDATA\${APP_PACKAGE_NAME}\updates"
+  Call un.etiudaRemoveTree
+  RMDir "$LOCALAPPDATA\${APP_PACKAGE_NAME}"
+!macroend
+!macro etiudaUpdatesRun
+  SetShellVarContext current
+  !insertmacro etiudaUpdatesClear
+  SetShellVarContext all
+  StrCpy $R9 "ran"
+!macroend
+
 # THE DESK'S OWN INIT AND PAGES START AT THIS HEADING. Studio's cut of this file (installerHooksFrom in its src/engine.mjs) runs from
 # the top to here, less each bare !ifdef BUILD_UNINSTALLER block outside a macro: the hooks, the swap and the hand-off reach its build.
 
@@ -2407,18 +2420,6 @@ Var etiudaKeptFolder
       Call un.ClearDeskFolder
     !endif
   !endif
-!macroend
-# An update's downloads, in the local folder of the account this runs as; run as the person (etiudaAsUser) from an all-users uninstall.
-!macro etiudaUpdatesClear
-  Push "$LOCALAPPDATA\${APP_PACKAGE_NAME}\updates"
-  Call un.etiudaRemoveTree
-  RMDir "$LOCALAPPDATA\${APP_PACKAGE_NAME}"
-!macroend
-!macro etiudaUpdatesRun
-  SetShellVarContext current
-  !insertmacro etiudaUpdatesClear
-  SetShellVarContext all
-  StrCpy $R9 "ran"
 !macroend
 # Run as the person (etiudaAsUser), the elevated instance's own $APPDATA in $R8: another profile is cleared here and $R9 reads "ran";
 # the same profile is left to the elevated instance, which clears it as before. An all-users run's context is put back after, as customUnInstall does.
