@@ -2941,6 +2941,7 @@ function createChannel(opts) {
        and nothing else, is told and asked again; a rate is the door's refused hellos, which a turned-away desk also meets. */
     const judged = x => {
       const t = refusalOf(x);
+      t.atDoor = true;
       let full = t.reason === "door-full" || t.reason === "rate";
       full = t.reason === "door-full"; /* plant:door-full-own */
       if (full) { t.doorFull = true; doorFullTell(true); return t; }
@@ -3851,9 +3852,10 @@ function createChannel(opts) {
             backoff = Math.min(backoff * 2, RETRY_MAX_MS);
           } else {
             if (r && !r.ok && r.reason) sayOnce("the server: " + saidOf(r.reason, r.said));
-            /* A server error or too many calls passes by itself, so it goes again as a dropped call does. */
+            /* A server error or too many calls passes by itself, so it goes again as a dropped call does. A rate at the door is the
+               door's refused hellos, which a turned-away desk also meets: it is not knocked at again for it. */
             let passing = false;
-            passing = !!r && !r.ok && /^(rate|status-(5\d\d|429))$/.test(String(r.reason)); /* plant:passing-retry */
+            passing = !!r && !r.ok && /^(rate|status-(5\d\d|429))$/.test(String(r.reason)) && !(r.atDoor && /rate|429/.test(r.reason)); /* plant:passing-retry */
             if (passing) {
               clearTimeout(retryTimer);
               if (running) { retryTimer = setTimeout(kick, backoff); if (retryTimer.unref) retryTimer.unref(); }
