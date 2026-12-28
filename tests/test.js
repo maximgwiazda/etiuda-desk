@@ -6658,6 +6658,7 @@ function searchFns() {
     "const COMPOUND=",
     "function joinHyphens(",
     "function withJoined(",
+    "const bareWord=",
     "function queryWord(",
     "const SEARCH_FIELDS=",
     "function normHay(",

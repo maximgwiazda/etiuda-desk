@@ -84,8 +84,10 @@ function correctTerm(term){
   eTypoFix.set(term,fix);
   return fix;
 }
-/* A typed word as the search reads it, its hyphenated form joined as the replies' index joins it. */
-function queryWord(term){ return joinHyphens(term); }
+/* Signs round a word belong to the sentence around it; a sign typed alone is what was asked for. */
+const bareWord=term=>term.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,"")||term; /* plant:bare-word */
+/* A typed word as the search reads it: bare, and its hyphenated form joined as the replies' index joins it. */
+function queryWord(term){ return joinHyphens(bareWord(term)); }
 /* `q` is a query that is not the box's (the picker's); only the box's own fixes are recorded. */
 function cardSearchTerms(q){
   const own=q==null;

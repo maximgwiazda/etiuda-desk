@@ -24276,8 +24276,9 @@ What is typed here stays in this browser.`;
     eTypoFix.set(term, fix);
     return fix;
   }
+  var bareWord = (term) => term.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") || term;
   function queryWord(term) {
-    return joinHyphens(term);
+    return joinHyphens(bareWord(term));
   }
   function cardSearchTerms(q) {
     const own = q == null;

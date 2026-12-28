@@ -244,7 +244,7 @@ function pickPage() {
   };
   const joinHyphens = s => s.replace(/[\p{L}\p{N}]+(?:[-\u2010\u2011][\p{L}\p{N}]+)+/gu,
     w => /\p{L}/u.test(w) ? w.replace(/[-\u2010\u2011]/g, "") : w);
-  const queryWord = term => joinHyphens(term);
+  const queryWord = term => joinHyphens(term.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") || term);
   const termsOf = q => {
     const raw = String(q == null ? "" : q).slice(0, 200);
     const t = fold(raw.trim().toLowerCase());

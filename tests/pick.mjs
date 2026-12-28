@@ -4011,6 +4011,7 @@ try {
     { id: "c-h3", c: "orders", t: "Inbox", en: "Check your email." }];
   worded("joined", hyphens, "wifi", "c-h1/0");
   worded("apart", hyphens, "e-mail", "c-h2/0 c-h3/0");
+  worded("signs", hyphens, "„wifi”,", "c-h1/0");
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
   SP.dropCatalogVocab();
   pick7.find = findWas;

@@ -1054,6 +1054,15 @@ const CARD_B = {
     if (!PLANTS_ON) { skipped++; console.log("  SKIP card-search.js: lifting plant:joined-forms turns the hyphen leg red (ETIUDA_PLANTS=off)"); }
     else await check("card-search.js", "lifting plant:joined-forms loses wifi, so the hyphen leg goes red",
       () => withPlanted("card-search.js", "joined-forms", "  return s;", search => joined(search) !== true));
+    // [16-m1]
+    const signs = spell => {
+      catalog([reply("g", "A glaze."), reply("m", "A mug, €12.")]);
+      return eq(["\"glaze\"", "„glaze”", "(glaze)", "mug.", "#mug", "€"].map(q => listed(q, spell)).join("|"), "g|g|g|m|m|m");
+    };
+    check("spell.js", "signs round a typed word do not count, and a sign typed alone stays", () => signs(SP));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP spell.js: lifting plant:bare-word turns the signs leg red (ETIUDA_PLANTS=off)"); }
+    else await check("spell.js", "lifting plant:bare-word keeps the quotation marks, so the signs leg goes red",
+      () => withPlanted("spell.js", "bare-word", "const bareWord=term=>term;", spell => signs(spell) !== true));
     // [16-end]
     box.value = "";
   } finally {
