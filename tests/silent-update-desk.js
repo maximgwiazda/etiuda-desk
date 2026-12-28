@@ -55,6 +55,17 @@ async function connected(port, proc) {
   return E.connectShell({ port: port, child: proc });
 }
 
+/* The page a step is being made on, for a step that finds nothing there: what stood on it goes to the log. */
+let looking = null;
+async function standing() {
+  if (!looking) return "no page in hand";
+  try {
+    const seen = looking.evaluate(() => JSON.stringify({ body: document.body.className, cards: document.querySelectorAll("#list .card").length,
+      dialog: !!document.querySelector("#modal:not([hidden])"), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 1500) }));
+    return await Promise.race([seen, sleep(5000).then(() => "the page did not answer in 5 s")]);
+  } catch (e) { return "the page could not be read: " + e.message; }
+}
+
 async function main() {
   const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-silent-update-"));
   const ud = path.join(lab, "user-data");
@@ -103,6 +114,7 @@ async function main() {
 
     const pages = await browser.pages();
     const page = pages[0];
+    looking = page;
     await waitLaunchGone(page, { who: WHO, ready: "typeof window.E_VERSION === \"string\"" });
 
     await seat.seat(page);
@@ -119,7 +131,8 @@ async function main() {
     await sleep(700);
 
     // An editor with words not saved, the last of them typed as the installer asks
-    await page.evaluate(() => document.querySelector('#list .card [data-act="edit"]').click());
+    // (opened by its id: the message typed above narrows the list, and can leave no card in it to press)
+    await page.evaluate(() => openCardEditor(cards[0].id));
     await page.waitForSelector("#modalCard .edp", { timeout: 10000 });
     await page.click('#modalCard .edp-s[data-sec="keys"]');
     await page.waitForSelector("#modalCard #me_k", { visible: true, timeout: 10000 });
@@ -130,6 +143,7 @@ async function main() {
       "1152p the desk has the draft and the editor's words before it is asked to close: " + JSON.stringify(typed));
 
     // Disconnect Puppeteer before sending the installer signal so CDP does not hold the process
+    looking = null;
     browser.disconnect();
     browser = null;
 
@@ -169,6 +183,7 @@ async function main() {
     E.lowerTree(child2.pid);
     const pages2 = await browser2.pages();
     const page2 = pages2[0];
+    looking = page2;
     await waitLaunchGone(page2, { who: WHO + " 2", ready: "typeof window.E_VERSION === \"string\"" });
 
     await page2.waitForSelector("#pax", { timeout: 10000 });
@@ -209,6 +224,9 @@ async function main() {
     if (!firstExited && E.pidAlive(first.pid)) E.killTree(first.pid);
     check(firstCleanExit,
       "1152n a first instance with --update-close exits at once with no window (" + elapsedFirst + " ms)");
+  } catch (e) {
+    console.log("       on the page as it stopped: " + await standing());
+    throw e;
   } finally {
     if (browser) { try { browser.disconnect(); } catch {} }
     if (child && E.pidAlive(child.pid)) E.killTree(child.pid);
@@ -222,7 +240,7 @@ async function main() {
 }
 
 main().catch(err => {
-  console.error("  FAIL " + (err && err.message || err));
+  console.error("  FAIL " + (err && err.stack || err));
   console.log("#counts checks=" + checks + " failed=" + fails);
   process.exit(1);
 });
