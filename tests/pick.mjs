@@ -2830,7 +2830,7 @@ try {
     const caretToolNames = (shellBare.match(/\bcaretTool\b/g) || []).length;
     const caretPlaces = /function caretTool\(\)\{if\(process\.platform!=="win32"\)return null;const at=app\.isPackaged\?path\.join\(process\.resourcesPath,"caret\.exe"\):path\.join\(__dirname,"\.\.","dist","\.caret","caret\.exe"\);return fs\.existsSync\(at\)\?at:null\}/.test(shellCode);
     const helperPinned = /function updateHelper\(\)\{return app\.isPackaged\?path\.join\(process\.resourcesPath,"update-helper\.exe"\):path\.join\(__dirname,"\.\.","dist","\.caret","update-helper\.exe"\)\}/.test(shellCode)
-      && (shellBare.match(/\bspawn\b/g) || []).length === 2 && /,ask:updateAsk,spawn,words:/.test(shellCode);
+      && (shellBare.match(/\bspawn\b/g) || []).length === 3 && /,ask:updateAsk,spawn,words:/.test(shellCode) && /\bo\.spawn\(helper,\["run",plan\],/.test(shellCode);
     const loaders = shellBare.match(/\bimport\s*\(|\bprocess\s*\.\s*(?:binding|_linkedBinding|dlopen)\b|\bcreateRequire\b|\bmodule\s*\.\s*require\b|\brequire\s*\.\s*(?:cache|main)\b/g) || [];
     const cpNames = cps.map(m => m[1].split(",").map(x => x.trim()).sort().join(","));
     const winCalls = (winSrc.match(/\bexecFile\s*\(/g) || []).length, winPinned = winCalls === 1 && /\bexecFile\s*\(\s*REG_TOOL\b/.test(winSrc);
@@ -2907,7 +2907,7 @@ try {
   const pressedValues = [...new Set(pressed.map(k => /^VK_\w+$/.test(k) ? vk[k] : NaN))].sort((a, b) => a - b);
   const builder = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
   const builds = /path\.resolve\(__dirname, "shell", "caret\.cs"\)/.test(builder) && /"-noconfig"/.test(builder) && /"-r:System\.dll"/.test(builder)
-    && /"-r:UIAutomationClient\.dll", "-r:UIAutomationTypes\.dll"/.test(builder) && (builder.match(/"-r:[^"]+"/g) || []).length === 3;
+    && /"-r:UIAutomationClient\.dll", "-r:UIAutomationTypes\.dll"/.test(builder) && (builder.slice(0, builder.indexOf('"shell", "caret.cs"')).match(/"-r:[^"]+"/g) || []).length === 3;
   /* WIDENED for Quick replies on the selection:
      the helper reads the focused control's selected text through UI Automation. Exactly that is added:
      three usings (System.Text, System.Windows.Automation and its .Text), the two UI Automation client libraries at the

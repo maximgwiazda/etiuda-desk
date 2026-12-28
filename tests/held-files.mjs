@@ -720,6 +720,24 @@ async function tabsLeg() {
     + " e = { prevented: false, preventDefault() { this.prevented = true; } }, held = closeHeld(w, e); clearTimeout(w.etiudaCloseWait); return { held, hid: w.hides, asks: w.sent.filter(c => c === \"etiuda:ask-close\").length }; };"
     + " __test.T.confirm = () => typeof confirmUpdateLoss === \"function\" && confirmUpdateLoss(); __test.T.forgetLoss = () => typeof forgetUpdateLoss === \"function\" && forgetUpdateLoss(); __test.T.tell = () => tellSignin(); __test.T.leaving = () => { quitting = true; }; __test.T.leave = () => signinLeave({ held: null }, null);";
   const setup = (ud, works = true, main) => { const S = boot(ud, { main, tail: asking }); S.ask("etiuda:desk"); S.T.seated(works); S.T.whose(works ? WHO_A : ""); S.ask("etiuda:session", "get", "eSessionTabs"); S.T.typingBack(); return S; };
+  /* From a Restart to its end the program may be left as ever, with no question: the setup then finds it closed. */
+  { const more2 = " __test.T.preparing = on => { updatePreparing = () => on; theWindow = win; }; __test.T.pressed = () => { let asked = 0; signinApart = () => false; caretSelection = () => { asked++; return new Promise(() => {}); }; pickToggle(); return asked; };";
+    const begin = ud => { const S = boot(ud, { tail: asking + more2 }); S.ask("etiuda:desk"); S.T.seated(true); S.T.whose(WHO_A); S.ask("etiuda:session", "get", "eSessionTabs"); S.T.typingBack(); says(S, { one: "typed" }, "t1"); S.T.preparing(true); return S; };
+    const ud = scratch("tabs"), S = begin(ud), hid = S.T.press({}), quit = S.T.press({ etiudaQuitAsked: true });
+    await rest(50);
+    const shut = S.T.win().closes, S2 = begin(scratch("tabs")), close = S2.T.press({}, true);
+    await rest(50);
+    const shut2 = S2.T.win().closes, ud3 = scratch("tabs"), S3 = begin(ud3);
+    fs.writeFileSync(path.join(ud3, "typing.json"), "held"); hold(path.join(ud3, "typing.json"), "EPERM", Infinity, ["renameSync"]);
+    S3.T.press({ etiudaQuitAsked: true });
+    await rest(50);
+    const stays = S3.T.win().closes;
+    release();
+    check(hid.hid === 1 && quit.asks === 0 && shut === 1 && inTyping(ud) === "one" && close.asks === 0 && close.hid === 0 && shut2 === 1 && stays === 0,
+      "while an update is made ready a quit or a close asks nothing and keeps what is typed: " + brief({ hid, quit, shut, kept: inTyping(ud), close, shut2, stays }));
+    const during = S.T.pressed();
+    S.T.preparing(false);
+    check(during === 0 && S.T.pressed() === 1, "while an update is made ready quick replies do not open: " + brief({ during })); }
   /* The page's answer to being asked for its session; a shell that asked nothing has no handler for it. */
   const pageSaid = S => { try { S.ask("etiuda:session-said"); } catch { /* nothing asked */ } };
   const answered = S => { S.T.setup(); pageSaid(S); return S.T.win(); };
@@ -1165,6 +1183,8 @@ async function plantLegs() {
     ["update-last", "tabs", "setupClosing.has(id)", "false", "what a page says while closing for the installer"],
     ["tabs-typing-first", "tabs", "typingKept === typingHeld()", "true", "the tabs' file goes once typing.json holds"],
     ["tabs-unread", "tabs", "savedTabsLate(true)", "savedTabsLate(false)", "a page's word leaves the tabs' file while"],
+    ["update-quits", "tabs", "updatePreparing()", "false", "while an update is made ready a quit or a close"],
+    ["update-no-picker", "tabs", "updatePreparing()", "false", "while an update is made ready quick replies"],
     ["update-quitting", "tabs", " || quitting", "", "a setup's request while the program is leaving"],
     ["tabs-unmark", "tabs", "if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false;", "", "a quit keeps what is open over conversations read and not removed"],
     ["tabs-note-stays", "tabs", "if (!tabsSpend()) return;", "tabsSpend();", "the note saying whose copy it is goes only once"],

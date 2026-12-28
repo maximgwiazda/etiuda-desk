@@ -8808,6 +8808,7 @@ function closeHeld(win, e) {
   if (win && (win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose)) return false;
   if (win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
   e.preventDefault();
+  if (typeof updatePreparing === "function" && updatePreparing()) { setImmediate(updateQuits, win); return true; } /* plant:update-quits */
   /* A close while the question is up is held too: a live page answers "asked" again and keeps its one bubble, and a page
      that hung after asking says nothing, so the wait ends it. */
   if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
@@ -16184,6 +16185,12 @@ function updates() {
   });
   return updatesMade;
 }
+/* From a Restart to its end: quick replies stay shut, and a close or a quit asks nothing. */
+function updatePreparing() { return !!updatesMade && updatesMade.state().is === "preparing"; }
+/* A close that would have asked keeps what is typed as the setup's own close does; where that is not written the window stays open. */
+function updateQuits(win) {
+  if (!handleUpdateClose(null, updateLossStands()).closed) win.etiudaQuitAsked = false;
+}
 /* How the last Restart ended, and what it left cleared. */
 function startUpdates() { updates().start().catch(e => { console.error("etiuda: the last update could not be settled - " + e.message); }); }
 /* A first look a minute after the window opens, then hourly. Never from the harness's own window, so no leg reaches out. */
@@ -16948,6 +16955,7 @@ async function orgSearch(q) {
    for what to show, the picker is filled while hidden and shown only once its page says it has
    drawn, so no opening shows the last one's rows. */
 function pickToggle() {
+  if (typeof updatePreparing === "function" && updatePreparing()) return; /* plant:update-no-picker */
   if (pickWin && !pickWin.isDestroyed() && pickWin.isVisible()) { hidePicker(true); return; }
   if (pickOpening || !theWindow || theWindow.isDestroyed()) return;
   /* A desk that does not work opens no quick replies: its own window comes forward instead. */
