@@ -15363,12 +15363,12 @@ function tabsWork(text) {
 function tabsTyped(s) {
   if (typeof s === "string") try { s = JSON.parse(s); } catch { return false; }
   const t = s && s.typing;
-  return !!t && typeof t === "object" && ((Array.isArray(t.editors) && t.editors.length > 0) || (!!t.facts && typeof t.facts === "object" && Object.keys(t.facts).length > 0) || !!(t.flag && typeof t.flag.note === "string"));
+  return !!t && typeof t === "object" && ((Array.isArray(t.editors) && t.editors.length > 0) || (!!t.facts && typeof t.facts === "object" && Object.keys(t.facts).length > 0) || (Array.isArray(t.flag) && t.flag.length > 0));
 }
 function typingJoin(a, b) {
   const eds = x => (x && Array.isArray(x.editors) ? x.editors : []), facts = x => (x && x.facts && typeof x.facts === "object" ? x.facts : {});
-  const flag = (a && a.flag) || (b && b.flag);
-  return Object.assign({ editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) }, flag ? { flag } : {});
+  const flags = x => (x && Array.isArray(x.flag) ? x.flag : []), flag = flags(a).concat(flags(b).filter(x => !flags(a).some(y => y.card === x.card && y.at === x.at)));
+  return Object.assign({ editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) }, flag.length ? { flag } : {});
 }
 /* A session holding work: a conversation with something in it, or typing not saved. */
 const tabsHeld = text => tabsWork(text).length > 0 || tabsTyped(text);

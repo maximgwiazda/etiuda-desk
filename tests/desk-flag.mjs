@@ -1,4 +1,4 @@
-/* "THIS LOOKS WRONG" ON THE DESK: the card's own button, its blue bubble and the line under the reply.
+/* A REPORTED ISSUE ON THE DESK: the card's own button, its blue bubble and the line under the reply.
  *
  *   node tests/desk-flag.mjs [--engine <file>]
  *
@@ -7,22 +7,22 @@
  * Polish light and Polish dark, as the eye finds it:
  *   f1  offered: the button on every card on screen, second after edit; not offered: no card has it, and the row of buttons
  *       closes over the place it would take
- *   f2  one click: the flag stands before the bubble is put on the page; the bubble's words are the copywriter's, it hangs
- *       below the reply's words, and its words do not select
- *   f3  the note is saved however the bubble is left: Enter, Esc, Done, a press elsewhere, the card's own button, another
- *       conversation, another card's bubble, and typing kept over a restart; a break or a tab is a space; a note the computer
- *       refuses is said; the one press that leaves it still copies; Take it back removes the flag with an Undo that brings it back with its note
- *   f4  sent: the button lit, and under the reply one line with the note, Change the note and Take it back; a click on the lit
- *       button opens the note again
+ *   f2  one press sends nothing: the bubble opens with its words, hangs below the reply's words, and they do not select
+ *   f3  Send sends the flag, bare or with its description in one write; Cancel and Esc send nothing and drop what was typed;
+ *       left any other way (a press elsewhere, the card's own button, another conversation, another card's bubble, a restart)
+ *       nothing is sent and the typing is there when the bubble is opened again; the one press that leaves it still copies
+ *   f4  sent: the button lit, and under the reply one line with the description, Change the description and Withdraw; on a standing report
+ *       the bubble has its own title and no line, Cancel leaves it as it stood and Send sends the description as it reads
  *   f5  answered, each outcome: the line says so until it is closed; a card the edition took away shows nothing
  *   f6  an answer arriving with an edition while the page is open changes the line with no reload and PAX left as typed
  *   f7  nothing of this in the top bar
- *   f8  the keyboard: Tab from edit reaches the button, Enter sends and opens, Esc closes and gives the focus back
- *   f9  the 101st press and a write refused: nothing sent, a refusal said in the copywriter's words, no bubble; a flag taken back
- *       or answered leaves the count of a hundred
- * Inline plant proofs in scratch copies of the page: the bubble shown before the flag is sent turns f2 red, a greyed button
- * drawn where no flag can be made turns f1 red, a note dropped on a press elsewhere turns f3 red, an answer's line that stays
- * after it was closed turns f5 red, and the button pressed while its bubble stands acting on the flag turns f3 red; each is
+ *   f8  the keyboard: Tab from edit reaches the button, Enter opens, Esc closes and gives the focus back, Enter sends
+ *   f9  Send on the 101st flag and on a write refused: nothing sent, a refusal said, the bubble and its words stay; a flag
+ *       taken back or answered leaves the count of a hundred
+ * Inline plant proofs in scratch copies of the page turn these red: a greyed button drawn where no flag can be made (f1), a
+ * press that sends (f2), a bare Send dropped (f3), a description not sent (f3), Cancel keeping the typing (f3), typing lost
+ * when the bubble is left (f3), Cancel sending on a standing flag (f4), an answer's line that stays after it was closed (f5),
+ * the button pressed while its bubble stands opening it again (f3), and a refusal that closes the bubble (f9); each is
  * skipped with a NOT RUN line when ETIUDA_PLANTS=off. With DESK_FLAG_STILLS naming a folder, stills of each state are written
  * there, and nowhere otherwise.
  *
@@ -42,7 +42,7 @@ console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " +
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STILLS = process.env.DESK_FLAG_STILLS ? path.resolve(process.env.DESK_FLAG_STILLS) : "";
-const EXPECTED = 154;
+const EXPECTED = 123;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -56,18 +56,20 @@ const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
 
 const WORDS = {
-  en: { button: "This looks wrong", title: "Sent to the team leader", again: "Note to the team leader",
-    line: "The answer is shown under the reply.", hint: "What looks wrong? (optional)", back: "Take it back", done: "Done",
-    sent: "With the team leader", add: "Add a note", change: "Change the note", kept: "The team leader has looked and left it as it is.",
-    changed: "The team leader has corrected this reply.", author: "The catalog's author has changed this reply.", passed: "The team leader has passed this on to the catalog's author.", authorKept: "The catalog's author has looked and left it as it is.", unlisted: "The team no longer uses this catalog, so this will not be answered.", taken: "Taken back from the team leader",
-    refused: "The note was not saved: this computer refused it. The flag itself was sent.",
-    full: "Not sent: 100 of your flags still wait for an answer.", unwritten: "Not sent: the flag could not be saved on this computer." },
-  pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu", again: "Notatka do lidera zespołu",
-    line: "Wynik zgłoszenia pojawi się pod tą odpowiedzią.", hint: "Co się nie zgadza? (nieobowiązkowo)", back: "Wycofaj", done: "Gotowe",
-    sent: "U lidera zespołu", add: "Dodaj notatkę", change: "Zmień notatkę", kept: "Lider zespołu sprawdził i zostawił bez zmian.",
-    changed: "Lider zespołu poprawił tę odpowiedź.", author: "Autor katalogu zmienił tę odpowiedź.", passed: "Lider zespołu przekazał to autorowi katalogu.", authorKept: "Autor katalogu sprawdził i zostawił bez zmian.", unlisted: "Zespół nie korzysta już z tego katalogu, więc nie będzie odpowiedzi.", taken: "Wycofano od lidera zespołu",
-    refused: "Nie zapisano notatki na tym komputerze. Samo zgłoszenie zostało wysłane.",
-    full: "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.", unwritten: "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze." },
+  en: { button: "Report an issue with this reply", title: "Report an issue with this reply", reported: "Issue reported", standing: "Description for the team leader",
+    line: "Asks the team leader to review this reply. A description helps them assess the issue.",
+    hint: "Description (optional)", cancel: "Cancel", send: "Send", back: "Withdraw",
+    sent: "Issue reported to the team leader", add: "Add a description", change: "Change the description", kept: "The team leader has looked and left it as it is.",
+    changed: "The team leader has corrected this reply.", author: "The catalog's author has changed this reply.", passed: "The team leader has passed this on to the catalog's author.", authorKept: "The catalog's author has looked and left it as it is.", unlisted: "The team no longer uses this catalog, so this report is closed.", taken: "Report withdrawn",
+    refused: "The description could not be saved on this computer. The report itself was kept.",
+    full: "Not sent: 100 of your reports are open, which is the limit. Withdrawing one makes room.", unwritten: "Not sent: the report could not be saved on this computer." },
+  pl: { button: "Zgłoś problem z\u00a0tą odpowiedzią", title: "Zgłoś problem z\u00a0tą odpowiedzią", reported: "Problem zgłoszony", standing: "Opis dla lidera zespołu",
+    line: "Prosi lidera zespołu o\u00a0sprawdzenie tej odpowiedzi. Opis ułatwia ocenę problemu.",
+    hint: "Opis (nieobowiązkowo)", cancel: "Anuluj", send: "Wyślij", back: "Wycofaj",
+    sent: "Problem zgłoszony liderowi zespołu", add: "Dodaj opis", change: "Zmień opis", kept: "Lider zespołu sprawdził i zostawił bez zmian.",
+    changed: "Lider zespołu poprawił tę odpowiedź.", author: "Autor katalogu zmienił tę odpowiedź.", passed: "Lider zespołu przekazał to autorowi katalogu.", authorKept: "Autor katalogu sprawdził i zostawił bez zmian.", unlisted: "Zespół nie korzysta już z\u00a0tego katalogu, więc zgłoszenie jest zamknięte.", taken: "Wycofano zgłoszenie",
+    refused: "Nie udało się zapisać opisu na tym komputerze. Samo zgłoszenie zostało zachowane.",
+    full: "Nie wysłano: otwartych jest już 100\u00a0zgłoszeń, czyli tyle, ile wynosi limit. Wycofanie jednego zwolni miejsce.", unwritten: "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze." },
 };
 const CARD = "c-opening-the-order-in-hand";
 const LONG = "c-opening-a-familiar-name";
@@ -78,6 +80,10 @@ const longCard = SAMPLE.cards.find((c) => c.id === LONG);
 longCard.title = { en: "Opening, a familiar name returning after a long while with the order still open and the parcel on its way home",
   pl: "Powitanie, ponowna rozmowa po długiej przerwie, gdy zamówienie jest wciąż otwarte, a paczka dopiero jedzie do domu" };
 const CATALOG = JSON.stringify(SAMPLE);
+
+const SHELL = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8").replace(/\r/g, "");
+const shellFn = (name) => SHELL.match(new RegExp("^function " + name + "\\([\\s\\S]*?\\n\\}", "m"))[0];
+const shell = new Function(shellFn("tabsTyped") + shellFn("typingJoin") + "return { tabsTyped, typingJoin };")();
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-flag-"));
 const copyFiles = (dir, htmlText) => {
@@ -120,6 +126,11 @@ async function boot(pageUrl, { lang = "en", theme = "light", offered = true } = 
   await seatPage(p);
   await E.seedCatalog(p, CATALOG);
   await p.goto(pageUrl, { waitUntil: "load", timeout: 60000 });
+  await ready(p);
+  return p;
+}
+/* The page drawn and settled, after a load or a reload. */
+async function ready(p) {
   await p.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 30000 });
   if (await p.$("#ecYes")) await p.click("#ecYes");
   await p.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes")
@@ -131,12 +142,10 @@ async function boot(pageUrl, { lang = "en", theme = "light", offered = true } = 
   });
   await p.evaluate(MEASURE);
   await sleep(200);
-  return p;
 }
 const closePage = (p) => Promise.race([p.close().then(() => p.__ctx.close()).catch(() => {}), sleep(5000)]);
 
-/* In the page: the pointer's point against the control's box (as tests/desk-bubbles-origin.mjs measures it), and the
-   record of what the flag was at the moment its bubble was put on the page. */
+/* In the page: the pointer's point against the control's box (as tests/desk-bubbles-origin.mjs measures it). */
 const MEASURE = String.raw`window.__bubAt = function(bub, ctl){
   if(!bub) return {why:"no bubble"};
   const side=bub.getAttribute("data-side");
@@ -154,14 +163,7 @@ const MEASURE = String.raw`window.__bubAt = function(bub, ctl){
   const ok=shown && perp>=-2 && perp<=11 && along>=lo-0.5 && along<=hi+0.5 && c.width>4;
   return {ok:ok, shown:shown, side:side, perp:Math.round(perp*10)/10, along:Math.round(along), span:[Math.round(lo),Math.round(hi)]};
 };
-window.__shown=[];
-if(!window.__appendHooked){
-  window.__appendHooked=1;
-  const note=n=>{ if(n && n.nodeType===1 && n.classList.contains("e-flag-bub")) window.__shown.push(JSON.stringify(cardFlag(window.__fid||""))); };
-  const ap=Node.prototype.appendChild, apn=Element.prototype.append;
-  Node.prototype.appendChild=function(n){ note(n); return ap.call(this,n); };
-  Element.prototype.append=function(...ns){ ns.forEach(note); return apn.apply(this,ns); };
-}`;
+`;
 
 const cardSel = (id) => '#list .card[data-id="' + id + '"]';
 const btnSel = (id) => cardSel(id) + ' > .chead .cacts [data-act="flag"]';
@@ -178,7 +180,6 @@ async function toCard(p, id) {
 async function rest(p) { await p.mouse.move(2, 600); await sleep(120); }
 async function clickFlag(p, id) {
   await toCard(p, id);
-  await p.evaluate((id) => { window.__fid = id; window.__shown = []; }, id);
   await p.click(btnSel(id));
   await sleep(250);
 }
@@ -190,10 +191,10 @@ const lineNow = (p, id) => p.evaluate((sel) => {
     words: [...l.querySelectorAll(".e-line-t")].map((b) => b.textContent.trim()), shown: l.getClientRects().length };
 }, lineSel(id));
 const toastNow = (p) => p.evaluate(() => { const t = document.getElementById("toast"); return t && t.classList.contains("show") ? { say: t.textContent.trim(), refusal: t.classList.contains("refusal") } : null; });
-/* No flag on the card, drawn again. */
+/* No flag on the card and nothing typed for it, drawn again. */
 async function clear(p, id) {
   await p.evaluate((id) => {
-    try { closeFlagBubbles(); } catch (e) {}
+    try { closeFlagBubbles(); flagPressed(id); document.querySelector('body > .e-flag-bub [data-flag="cancel"]').click(); } catch (e) {}
     unflagCard(id); try { flagSeen(id); } catch (e) {}
     hooks.render();
   }, id);
@@ -205,9 +206,26 @@ const bubNow = (p) => p.evaluate((sel) => {
   const q = (s) => { const e = b.querySelector(s); return e ? e.textContent.trim() : null; };
   const inp = b.querySelector("input");
   return { title: q("h3"), line: q("p"), hint: inp ? inp.placeholder : null, value: inp ? inp.value : null,
-    back: q('[data-flag="back"]'), done: q('[data-flag="done"]'), sel: getComputedStyle(b.querySelector("p")).userSelect };
+    cancel: q('[data-flag="cancel"]'), send: q('[data-flag="send"]'),
+    order: [...b.querySelectorAll(".tour-actions button")].map((x) => x.getAttribute("data-flag") + (x.classList.contains("primary") ? "*" : "")).join() };
 }, BUB);
 const flagOf = (p, id) => p.evaluate((id) => cardFlag(id), id);
+const sessionTyping = (p) => p.evaluate(() => (JSON.parse(sessionStorage.getItem("eSessionTabs") || "null") || {}).typing || null);
+/* The bubble opened by the card's own button, `text` typed and sent. */
+async function sendFlagUI(p, id, text) {
+  await clickFlag(p, id);
+  if (text) await p.keyboard.type(text);
+  await p.click(BUB + ' [data-flag="send"]');
+  await sleep(250);
+}
+/* Opened again, read, and closed with nothing kept. */
+async function opened(p, id) {
+  await clickFlag(p, id);
+  const v = (await bubNow(p) || {}).value;
+  await p.keyboard.press("Escape");
+  await sleep(150);
+  return v;
+}
 /* A point on the page with nothing to press under it. */
 const emptyPoint = (p) => p.evaluate(() => {
   const busy = "button,a,input,textarea,select,[role],[tabindex],.card,.txt,.list-sep,header,.fab,.bub,label,code,.pill";
@@ -269,47 +287,80 @@ async function runOffered(pageUrl, lang, theme) {
       tag + "f1 the button, named in the copywriter's words, is on every card drawn (" + f1.length + "), second after edit",
       { label, bad: f1.filter((x) => !x.ok).slice(0, 3) });
 
-    /* f2 */
+    /* f2: the press sends nothing */
     await clickFlag(p, CARD);
-    const order = await p.evaluate(() => window.__shown.slice());
     const b2 = await bubNow(p);
-    check(order.length >= 1 && /"state":"sent"/.test(order[0]) && b2, tag + "f2 the flag stands before its bubble is on the page", { order, bubble: !!b2 });
-    check(!!b2 && b2.title === W.title && b2.line === W.line && b2.hint === W.hint && b2.back === W.back && b2.done === W.done,
-      tag + "f2 the bubble's words are the copywriter's", b2);
+    const press = { flag: await flagOf(p, CARD), line: await lineNow(p, CARD),
+      lit: await p.evaluate((b) => !!document.querySelector(b + ".on"), btnSel(CARD)),
+      expanded: await p.evaluate((b) => document.querySelector(b).getAttribute("aria-expanded"), btnSel(CARD)) };
+    check(!!b2 && press.flag === null && !press.line && !press.lit && press.expanded === "true", tag + "f2 the press opens the bubble and sends nothing", press);
+    check(!!b2 && b2.title === W.title && b2.line === W.line && b2.hint === W.hint && b2.cancel === W.cancel && b2.send === W.send
+      && b2.order === "cancel,send*", tag + "f2 the bubble's words, Cancel first and Send filled", b2);
     const hang = await p.evaluate((b, s) => {
       const bub = document.querySelector(b), txt = document.querySelector(s);
       return Object.assign(window.__bubAt(bub, txt), { clear: bub.getBoundingClientRect().top >= txt.getBoundingClientRect().bottom - 1 });
     }, BUB, txtSel(CARD));
     await noTopBar("bubble open");
-    await still(p, lang + "-" + theme + "-1-sent-bubble", [BUB, cardSel(CARD)]);
+    await still(p, lang + "-" + theme + "-1-bubble", [BUB, cardSel(CARD)]);
     check(!!hang.ok && hang.clear && hang.side === "below", tag + "f2 the bubble hangs below the reply's words and covers none of them", hang);
     const unsel = await p.evaluate((b) => ({ bub: getComputedStyle(document.querySelector(b + " h3")).userSelect, line: getComputedStyle(document.querySelector(b + " p")).userSelect }), BUB);
     check(unsel.bub === "none" && unsel.line === "none", tag + "f2 the bubble's words do not select", unsel);
     await p.keyboard.press("Escape");
     await sleep(150);
 
-    /* f3 the note, saved however the bubble is left */
-    const closes = [];
-    for (const how of ["Enter", "Escape", "done", "outside", "button", "tab", "another"]) {
+    /* f3 Send, bare and with a description */
+    await clear(p, CARD);
+    await sendFlagUI(p, CARD, "");
+    const bareSent = { flag: await flagOf(p, CARD), line: await lineNow(p, CARD), bubble: !!(await bubNow(p)) };
+    check(!!bareSent.flag && bareSent.flag.state === "sent" && bareSent.flag.note === "" && !bareSent.bubble
+      && !!bareSent.line && bareSent.line.say === W.sent && bareSent.line.words[0] === W.add, tag + "f3 Send with nothing written sends the flag bare", bareSent);
+    await clear(p, CARD);
+    await clickFlag(p, CARD);
+    await p.keyboard.type("Sent with its words");
+    await p.evaluate((b) => { const i = document.querySelector(b + " input"); i.value += String.fromCharCode(9) + "too";
+      const s = Storage.prototype.setItem; window.__writes = []; window.__unrefuse = () => { Storage.prototype.setItem = s; };
+      Storage.prototype.setItem = function (k, v) { if (/Flags$/.test(k)) window.__writes.push(v); return s.call(this, k, v); }; }, BUB);
+    const unsent = await flagOf(p, CARD);
+    await p.keyboard.press("Enter");
+    await sleep(250);
+    const worded = { flag: await flagOf(p, CARD), writes: await p.evaluate(() => { window.__unrefuse(); return window.__writes.length; }), bubble: !!(await bubNow(p)) };
+    check(unsent === null && !!worded.flag && worded.flag.note === "Sent with its words too" && worded.writes === 1 && !worded.bubble,
+      tag + "f3 Enter sends the flag and its description in one write, a tab kept as a space", { unsent, worded });
+
+    /* f3 Cancel and Esc */
+    const dropped = [];
+    for (const how of ["cancel", "Escape"]) {
+      await clear(p, CARD);
+      await clickFlag(p, CARD);
+      await p.keyboard.type("Dropped by " + how);
+      await sleep(400);
+      if (how === "cancel") await p.click(BUB + ' [data-flag="cancel"]'); else await p.keyboard.press(how);
+      await sleep(400);
+      dropped.push({ how, bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD), session: (await sessionTyping(p) || {}).flag || null, again: await opened(p, CARD) });
+    }
+    check(dropped.every((d) => !d.bubble && d.flag === null && !d.session && d.again === ""),
+      tag + "f3 Cancel and Esc send nothing and drop what was typed", dropped);
+
+    /* f3 left any other way: nothing sent, and the typing waits */
+    const left = [];
+    for (const how of ["outside", "button", "tab", "another"]) {
       await clear(p, CARD);
       await clear(p, LONG);
       await clickFlag(p, CARD);
-      const open = !!(await bubNow(p));
-      await p.keyboard.type("Note kept by " + how);
-      if (how === "Enter" || how === "Escape") await p.keyboard.press(how);
-      else if (how === "done") await p.click(BUB + ' [data-flag="done"]');
-      else if (how === "button") await p.click(btnSel(CARD));
-      else if (how === "outside") { const pt = await emptyPoint(p); if (pt) await p.mouse.click(pt.x, pt.y); else closes.push({ how, why: "no empty point" }); }
+      await p.keyboard.type("Kept past " + how);
+      if (how === "button") await p.click(btnSel(CARD));
+      else if (how === "outside") { const pt = await emptyPoint(p); if (pt) await p.mouse.click(pt.x, pt.y); else left.push({ how, why: "no empty point" }); }
       else if (how === "tab") { await p.evaluate(() => addTab()); }
       else { await toCard(p, LONG); await p.click(btnSel(LONG)); }
       await sleep(250);
-      const after = { how, open, flag: await flagOf(p, CARD), bubble: !!(await bubNow(p)) };
-      closes.push(after);
+      const after = { how, bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD) };
       if (how === "another") { await p.keyboard.press("Escape"); await sleep(150); }
       if (how === "tab") { await p.evaluate(() => closeActiveTab()); await sleep(250); }
-      check(open && after.flag && after.flag.state === "sent" && after.flag.note === "Note kept by " + how && (how === "another" || !after.bubble),
-        tag + "f3 the note is saved where the bubble is left by " + how, after);
+      after.again = await opened(p, CARD);
+      left.push(after);
     }
+    check(left.length === 4 && left.every((a) => a.flag === null && a.again === "Kept past " + a.how && (a.how === "another" || !a.bubble)),
+      tag + "f3 left by a press elsewhere, its button, another conversation or another card's bubble, nothing is sent and the typing waits", left);
     if (lang === "en" && theme === "light") {
       await clear(p, CARD);
       await clickFlag(p, CARD);
@@ -317,59 +368,28 @@ async function runOffered(pageUrl, lang, theme) {
       await p.evaluate(() => { window.__clip.length = 0; });
       await p.click(txtSel(CARD));
       await sleep(300);
-      const pressed = { clip: await p.evaluate(() => window.__clip.length), note: (await flagOf(p, CARD) || {}).note, bubble: !!(await bubNow(p)),
+      const pressed = { clip: await p.evaluate(() => window.__clip.length), flag: await flagOf(p, CARD), bubble: !!(await bubNow(p)),
         marked: await p.evaluate((sel) => document.querySelector(sel).classList.contains("just-picked"), txtSel(CARD)) };
-      check(pressed.clip === 1 && pressed.note === "Copy after this" && !pressed.bubble && pressed.marked,
-        tag + "f3 the one press that leaves the note also copies the reply pressed, and the reply shows it", pressed);
+      check(pressed.clip === 1 && pressed.flag === null && !pressed.bubble && pressed.marked,
+        tag + "f3 the one press that leaves the bubble also copies the reply pressed, and the reply shows it", pressed);
     }
-    /* A restart takes the page away with the bubble standing: what is typed goes aside and is written when it comes back. */
+    /* A restart takes the page away with the bubble standing: what is typed goes aside and waits, unsent, when it comes back. */
     await clear(p, CARD);
     await clickFlag(p, CARD);
     await p.keyboard.type("Kept over a restart");
-    const aside = await p.evaluate(() => heldTyping().flag);
     await sleep(500);
-    const inSession = await p.evaluate(() => { const s = JSON.parse(sessionStorage.getItem("eSessionTabs") || "null"); return s && s.typing && s.typing.flag; });
-    const given = await p.evaluate((id, t) => {
-      const before = cardFlag(id).note;
-      document.querySelector("body > .e-flag-bub").remove();
-      typingBack({ editors: [], facts: {}, flag: t });
-      return { before, after: cardFlag(id).note };
-    }, CARD, aside);
-    check(!!aside && aside.card === CARD && aside.note === "Kept over a restart" && !!inSession && inSession.note === "Kept over a restart"
-      && given.before === "" && given.after === "Kept over a restart", tag + "f3 typing not saved is kept in the session and written when the page comes back", { aside, inSession, given });
-    /* A break or a tab, which the flag cannot keep, is a space; a note the computer refuses is said. */
-    await clear(p, CARD);
-    await clickFlag(p, CARD);
-    await p.evaluate((b) => { const i = document.querySelector(b + " input"); i.value = "one" + String.fromCharCode(9) + "two"; }, BUB);
-    await p.keyboard.press("Enter");
-    await sleep(200);
-    const spaced = (await flagOf(p, CARD) || {}).note;
-    check(spaced === "one two", tag + "f3 a tab typed in the note is kept as a space", { spaced });
-    await clear(p, CARD);
-    await clickFlag(p, CARD);
-    await p.keyboard.type("Refused note");
-    await p.evaluate(() => { const s = Storage.prototype.setItem; window.__unrefuse = () => { Storage.prototype.setItem = s; };
-      Storage.prototype.setItem = function (k, v) { if (/Flags$/.test(k)) throw new Error("full"); return s.call(this, k, v); }; });
-    await p.keyboard.press("Enter");
-    await sleep(200);
-    const refusedSaid = await toastNow(p);
-    await p.evaluate(() => window.__unrefuse());
-    check(!!refusedSaid && refusedSaid.say === W.refused && refusedSaid.refusal && (await flagOf(p, CARD)).note === "",
-      tag + "f3 a note this computer refuses is said, and the flag stands", refusedSaid);
+    const aside = await sessionTyping(p);
+    await p.reload({ waitUntil: "load", timeout: 60000 });
+    await ready(p);
+    await sleep(600);
+    const restarted = { aside: aside && aside.flag, flag: await flagOf(p, CARD), bubble: !!(await bubNow(p)), again: await opened(p, CARD),
+      counted: shell.tabsTyped({ typing: aside }), joined: (shell.typingJoin(null, aside).flag || []).length };
+    check(restarted.flag === null && !restarted.bubble && restarted.again === "Kept over a restart" && restarted.counted === true && restarted.joined === 1,
+      tag + "f3 typing not sent is kept over a restart, counted by the shell, and never sent by itself", restarted);
 
-    /* Take it back, from the bubble, and its Undo */
+    /* Withdraw, from the line, and its Undo */
     await clear(p, CARD);
-    await clickFlag(p, CARD);
-    await p.keyboard.type("Why it went");
-    await p.click(BUB + ' [data-flag="back"]');
-    await sleep(250);
-    const back = { bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD), line: await lineNow(p, CARD),
-      said: await p.evaluate(() => { const u = document.querySelector("#eUndo p"); return u && u.textContent.trim(); }) };
-    check(!back.bubble && back.flag === null && !back.line && back.said === W.taken, tag + "f3 Take it back removes the flag and closes, and says so with Undo", back);
-    await p.click("#eUndoBtn");
-    await sleep(250);
-    const undone = await flagOf(p, CARD);
-    check(!!undone && undone.state === "sent" && undone.note === "Why it went", tag + "f3 Undo flags the reply again with the note typed", undone);
+    await sendFlagUI(p, CARD, "Why it went");
 
     /* f4 */
     await toCard(p, CARD);
@@ -382,26 +402,46 @@ async function runOffered(pageUrl, lang, theme) {
     await still(p, lang + "-" + theme + "-2-sent-lit-and-line", [cardSel(CARD)]);
     check(!!f4.lit && /217, 138, 31/.test(f4.edge || "") && f4.under && !f4.inHead, tag + "f4 the button is lit amber and the line stands under the reply, not beside the title", f4);
     check(!!l4 && l4.say.indexOf(W.sent + ": ") === 0 && l4.say.indexOf("Why it went") > 0 && l4.acts.join() === "note,unflag"
-      && l4.words.join("|") === W.change + "|" + W.back, tag + "f4 the line says where the reply is, with the note, and offers Change the note and Take it back", l4);
+      && l4.words.join("|") === W.change + "|" + W.back, tag + "f4 the line says where the reply is, with the note, and offers Change the description and Withdraw", l4);
     await p.click(btnSel(CARD));
     await sleep(200);
     const again = await bubNow(p);
-    check(!!again && again.title === W.again && again.value === "Why it went" && (await flagOf(p, CARD)).state === "sent",
-      tag + "f4 a click on the lit button opens the note again and takes nothing back", again);
-    await p.keyboard.press("Escape");
-    await sleep(150);
+    await still(p, lang + "-" + theme + "-2b-standing-bubble", [BUB, cardSel(CARD)]);
+    await p.keyboard.type(" and more");
+    await p.click(BUB + ' [data-flag="cancel"]');
+    await sleep(250);
+    const cancelled = (await flagOf(p, CARD) || {}).note;
+    await p.click(lineSel(CARD) + ' [data-line="note"]');
+    await sleep(250);
+    const reopened = (await bubNow(p) || {}).value;
+    await p.keyboard.type(", now");
+    await p.keyboard.press("Enter");
+    await sleep(250);
+    const changedNote = (await flagOf(p, CARD) || {}).note;
+    await p.click(lineSel(CARD) + ' [data-line="note"]');
+    await sleep(250);
+    await p.evaluate((b) => { document.querySelector(b + " input").value = ""; }, BUB);
+    await p.click(BUB + ' [data-flag="send"]');
+    await sleep(250);
+    const emptied = await flagOf(p, CARD);
+    const lit = await p.evaluate((b) => { const e = document.querySelector(b); return [e.title, e.getAttribute("aria-label")]; }, btnSel(CARD));
+    check(lit[0] === W.reported && lit[1] === W.reported && !!again && again.title === W.standing && again.line === null && again.value === "Why it went" && cancelled === "Why it went" && reopened === "Why it went"
+      && changedNote === "Why it went, now" && !!emptied && emptied.state === "sent" && emptied.note === "",
+      tag + "f4 on a standing flag Cancel leaves it as it stood, and Send sends the note as it reads, an emptied one too", { lit, again, cancelled, reopened, changedNote, emptied });
+    await clear(p, CARD);
+    await sendFlagUI(p, CARD, "Why it went");
     await p.click(lineSel(CARD) + ' [data-line="unflag"]');
     await sleep(250);
-    const gone4 = { flag: await flagOf(p, CARD), line: await lineNow(p, CARD) };
+    const gone4 = { flag: await flagOf(p, CARD), line: await lineNow(p, CARD),
+      said: await p.evaluate(() => { const u = document.querySelector("#eUndo p"); return u && u.textContent.trim(); }) };
     await p.click("#eUndoBtn");
     await sleep(250);
     const back4 = await flagOf(p, CARD);
-    check(gone4.flag === null && !gone4.line && !!back4 && back4.note === "Why it went", tag + "f4 the line's Take it back removes the flag, and Undo brings it back", { gone4, back4 });
+    check(gone4.flag === null && !gone4.line && gone4.said === W.taken && !!back4 && back4.note === "Why it went",
+      tag + "f4 the line's Withdraw removes the report, and Undo brings it back with its description", { gone4, back4 });
     await clear(p, CARD);
-    await clickFlag(p, CARD);
-    await p.keyboard.press("Escape");
-    const bare = await lineNow(p, CARD);
-    check(!!bare && bare.say === W.sent && bare.words[0] === W.add, tag + "f4 a flag with no note offers Add a note", bare);
+
+    await sendFlagUI(p, CARD, "");
 
     /* f6, and f5 kept: the answer arrives with an edition while PAX holds what the agent typed. */
     await p.evaluate(() => { window.__sameDoc = 1; });
@@ -457,10 +497,12 @@ async function runOffered(pageUrl, lang, theme) {
     await toCard(p, CARD);
     await p.click(btnSel(CARD));
     await sleep(250);
-    const a2 = { flag: await flagOf(p, CARD), bubble: (await bubNow(p) || {}).title };
-    check(!!a2.flag && a2.flag.state === "sent" && a2.bubble === W.title, tag + "f5 the button on an answered reply flags it anew", a2);
-    await p.keyboard.press("Escape");
-    await sleep(150);
+    const a2 = { flag: await flagOf(p, CARD), line: await lineNow(p, CARD), bubble: (await bubNow(p) || {}).title };
+    await p.keyboard.press("Enter");
+    await sleep(250);
+    const a3 = await flagOf(p, CARD);
+    check(!!a2.flag && a2.flag.state === "answered" && !!a2.line && a2.line.say === W.changed && a2.bubble === W.title && !!a3 && a3.state === "sent",
+      tag + "f5 the button on an answered reply opens the bubble, and the answer goes only at Send", { a2, a3 });
 
     /* f8 the keyboard. */
     await clear(p, CARD);
@@ -468,15 +510,20 @@ async function runOffered(pageUrl, lang, theme) {
     await p.evaluate((card) => { document.querySelector(card + ' > .chead .cacts [data-act="edit"]').focus(); }, cardSel(CARD));
     await p.keyboard.press("Tab");
     const kb1 = await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-act"));
-    await p.evaluate((id) => { window.__fid = id; window.__shown = []; }, CARD);
     await p.keyboard.press("Enter");
     await sleep(250);
     const kb2 = { bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD) };
     await p.keyboard.press("Escape");
     await sleep(200);
     const kb3 = await p.evaluate(() => ({ bubble: !!document.querySelector("body > .e-flag-bub"), focus: document.activeElement && document.activeElement.getAttribute("data-act") }));
-    check(kb1 === "flag" && kb2.bubble && kb2.flag && kb2.flag.state === "sent" && !kb3.bubble && kb3.focus === "flag",
-      tag + "f8 Tab from edit reaches the button, Enter sends and opens, Esc closes and gives the focus back", { kb1, kb2, kb3 });
+    await p.keyboard.press("Enter");
+    await sleep(250);
+    await p.keyboard.press("Enter");
+    await sleep(250);
+    const kb4 = await p.evaluate((id) => ({ bubble: !!document.querySelector("body > .e-flag-bub"), focus: document.activeElement && document.activeElement.getAttribute("data-act"),
+      flag: (cardFlag(id) || {}).state }), CARD);
+    check(kb1 === "flag" && kb2.bubble && kb2.flag === null && !kb3.bubble && kb3.focus === "flag" && !kb4.bubble && kb4.focus === "flag" && kb4.flag === "sent",
+      tag + "f8 Tab from edit reaches the button, Enter opens, Esc closes, Enter sends, and the focus comes back", { kb1, kb2, kb3, kb4 });
 
     /* f9 the 101st press: a hundred other cards flagged, the card's own press is not sent and the desk says so. */
     await clear(p, CARD);
@@ -485,13 +532,11 @@ async function runOffered(pageUrl, lang, theme) {
       ids.forEach((x) => flagCard(x));
       return { ids, n: flagFileList().length };
     }, CARD);
-    await toCard(p, CARD);
-    await p.click(btnSel(CARD));
-    await sleep(250);
-    const full = { said: await toastNow(p), bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD),
+    await sendFlagUI(p, CARD, "Over the hundred");
+    const full = { said: await toastNow(p), value: (await bubNow(p) || {}).value, flag: await flagOf(p, CARD),
       lit: await p.evaluate((b) => !!document.querySelector(b + ".on"), btnSel(CARD)) };
-    check(hundred.n === 100 && !!full.said && full.said.say === W.full && full.said.refusal && !full.bubble && full.flag === null && !full.lit,
-      tag + "f9 the 101st press sends nothing and the desk refuses it in the copywriter's words, with no bubble", { n: hundred.n, full });
+    await p.click(BUB + ' [data-flag="cancel"]');
+    await sleep(200);
     /* "Room comes back as the lead answers": true only while a flag taken back and a flag answered each leave the count. */
     const room = await p.evaluate((ids, id) => {
       unflagCard(ids[0]);
@@ -512,15 +557,28 @@ async function runOffered(pageUrl, lang, theme) {
     await sleep(200);
     check(room.freed && room.n === 100 && ans.before === 99 && ans.freed && ans.after === 0,
       tag + "f9 a flag taken back and a flag answered each free a place among the hundred", { room, ans });
-    await p.evaluate(() => { const s = Storage.prototype.setItem; window.__unrefuse = () => { Storage.prototype.setItem = s; };
+    const refuseWrites = () => p.evaluate(() => { const s = Storage.prototype.setItem; window.__unrefuse = () => { Storage.prototype.setItem = s; };
       Storage.prototype.setItem = function (k, v) { if (/Flags$/.test(k)) throw new Error("full"); return s.call(this, k, v); }; });
-    await toCard(p, CARD);
-    await p.click(btnSel(CARD));
-    await sleep(250);
-    const unwritten = { said: await toastNow(p), bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD) };
+    await refuseWrites();
+    await sendFlagUI(p, CARD, "Not to be written");
+    const unwritten = { said: await toastNow(p), value: (await bubNow(p) || {}).value, flag: await flagOf(p, CARD) };
     await p.evaluate(() => window.__unrefuse());
-    check(!!unwritten.said && unwritten.said.say === W.unwritten && !unwritten.bubble && unwritten.flag === null,
-      tag + "f9 a flag this computer cannot write is refused in words, with no bubble", unwritten);
+    await clear(p, CARD);
+    await sendFlagUI(p, CARD, "As it was");
+    await p.click(btnSel(CARD));
+    await sleep(200);
+    await p.keyboard.type(" and after");
+    await refuseWrites();
+    await p.keyboard.press("Enter");
+    await sleep(250);
+    const unchanged = { said: await toastNow(p), value: (await bubNow(p) || {}).value, note: (await flagOf(p, CARD) || {}).note };
+    await p.evaluate(() => window.__unrefuse());
+    await clear(p, CARD);
+    const said = (x, want) => !!x.said && x.said.say === want && x.said.refusal;
+    check(hundred.n === 100 && said(full, W.full) && full.value === "Over the hundred" && full.flag === null && !full.lit
+      && said(unwritten, W.unwritten) && unwritten.value === "Not to be written" && unwritten.flag === null
+      && said(unchanged, W.refused) && unchanged.value === "As it was and after" && unchanged.note === "As it was",
+      tag + "f9 a refusal comes at Send, and the bubble stays with what was typed", { n: hundred.n, full, unwritten, unchanged });
 
     /* f5 gone, last: the card leaves the catalog. */
     await takeEdition(p, CATALOG, EDIT_GONE);
@@ -563,68 +621,43 @@ try {
     const n = RAW.split(m ? m[0] : "\u0000").length - 1;
     return n === 1 ? copyFiles(path.join(lab, name), RAW.replace(re, to)) : null;
   };
-  if (PLANTS_OFF) {
-    skip("plant:flag-bubble-first the bubble shown before the flag is sent turns f2 red (ETIUDA_PLANTS=off)");
-    skip("plant:flag-greyed a greyed button drawn where no flag can be made turns f1 red (ETIUDA_PLANTS=off)");
-    skip("plant:flag-note-dropped a note dropped on a press elsewhere turns f3 red (ETIUDA_PLANTS=off)");
-    skip("plant:flag-line-stays an answer's line that stays after it was closed turns f5 red (ETIUDA_PLANTS=off)");
-    skip("plant:flag-own-press the button pressed while its bubble stands acting on the flag turns f3 red (ETIUDA_PLANTS=off)");
-  } else {
-    const u1 = plant("plant-first", /const (\w+) = flagCard\((\w+)\);(\s+if \(!\1 \|\| \1\.refused\))/, "showFlagNote($2);\n    const $1 = flagCard($2);$3");
-    let red1 = null;
-    if (u1) {
-      const p = await boot(u1, { offered: true });
-      try { await clickFlag(p, CARD); red1 = await p.evaluate(() => window.__shown.slice()); } finally { await closePage(p); }
-    }
-    check(!!u1 && !!red1 && red1.length >= 1 && !/"state":"sent"/.test(red1[0]), "plant:flag-bubble-first the bubble shown before the flag is sent turns f2 red", { located: !!u1, red1 });
-    const u2 = plant("plant-greyed", /if \(!flagOfferedNow\(\)\) return "";/,
-      "if (!flagOfferedNow()) return '<button type=\"button\" class=\"flag-btn\" data-act=\"flag\" disabled style=\"opacity:.4\"><svg class=\"ic\" viewBox=\"0 0 20 20\"></svg></button>';");
-    let red2 = null;
-    if (u2) { const p = await boot(u2, { offered: false }); try { red2 = await noButton(p); } finally { await closePage(p); } }
-    check(!!u2 && !!red2 && !red2.ok, "plant:flag-greyed a greyed button drawn where no flag can be made turns f1 red", { located: !!u2, red2 });
-    const u3 = plant("plant-stays", /flagSeen\(id\);(\s+)hooks\.render\(\);/, "$1hooks.render();");
-    let red3 = null;
-    if (u3) {
-      const p = await boot(u3, { offered: true });
-      try {
-        await clickFlag(p, CARD);
-        await p.keyboard.press("Escape");
-        await takeEdition(p, CATALOG, EDIT_KEPT);
-        await sleep(300);
-        await toCard(p, CARD);
-        await p.click(lineSel(CARD) + ' [data-line="seen"]');
-        await sleep(200);
-        red3 = await p.evaluate((m) => !!document.querySelector(m), lineSel(CARD));
-      } finally { await closePage(p); }
-    }
-    check(!!u3 && red3 === true, "plant:flag-line-stays an answer's line that stays after it was closed turns f5 red", { located: !!u3, red3 });
-    const u4 = plant("plant-own", /if \(closeOpen && sentOpen === id\)/, "if (false)");
-    let red4 = null;
-    if (u4) {
-      const p = await boot(u4, { offered: true });
-      try {
-        await clickFlag(p, CARD);
-        await p.evaluate((b) => document.querySelector(b).focus(), btnSel(CARD));
-        await p.keyboard.press("Enter");
-        await sleep(250);
-        const fl = await flagOf(p, CARD);
-        red4 = { bubble: !!(await bubNow(p)), sent: !!(fl && fl.state === "sent") };
-      } finally { await closePage(p); }
-    }
-    const u5 = plant("plant-note", /if \(!back\) saveFlagNote\(id, note\.value, f\.note, pressing\);/, "");
-    let red5 = null;
-    if (u5) {
-      const p = await boot(u5, { offered: true });
-      try {
-        await clickFlag(p, CARD);
-        await p.keyboard.type("Dropped");
-        const pt = await emptyPoint(p); if (pt) await p.mouse.click(pt.x, pt.y);
-        await sleep(200);
-        red5 = await flagOf(p, CARD);
-      } finally { await closePage(p); }
-    }
-    check(!!u5 && !!red5 && red5.note === "", "plant:flag-note-dropped a note dropped on a press elsewhere turns f3 red", { located: !!u5, red5 });
-    check(!!u4 && !!red4 && !(red4.sent && !red4.bubble), "plant:flag-own-press the button pressed while its bubble stands acting on the flag turns f3 red", { located: !!u4, red4 });
+  /* One plant: what it turns red, its name, the edit, and the walk that answers true where the fault shows. */
+  const PLANTS = [
+    ["plant:flag-greyed a greyed button drawn where no flag can be made turns f1 red", /if \(!flagOfferedNow\(\) \|\| !baseCard\(id\)\) return "";/,
+      "if (!flagOfferedNow()) return '<button type=\"button\" class=\"flag-btn\" data-act=\"flag\" disabled style=\"opacity:.4\"><svg class=\"ic\" viewBox=\"0 0 20 20\"></svg></button>';\n    if (!baseCard(id)) return \"\";",
+      async (p) => !(await noButton(p)).ok, { offered: false }],
+    ["plant:flag-press-sends a press that sends turns f2 red", /(function flagPressed\((\w+)\) \{[\s\S]*?)showFlagNote\(\2\);/, "$1flagCard($2);\n    showFlagNote($2);",
+      async (p) => { await clickFlag(p, CARD); return !!(await flagOf(p, CARD)); }],
+    ["plant:flag-bare a bare Send dropped turns f3 red", /const (\w+) = flagCard\((\w+), (\w+)\);/, "if (!$3) return true;\n    $&",
+      async (p) => { await sendFlagUI(p, CARD, ""); return (await flagOf(p, CARD)) === null; }],
+    ["plant:flag-words a description not sent turns f3 red", /const (\w+) = flagCard\((\w+), (\w+)\);/, "const $1 = flagCard($2);",
+      async (p) => { await sendFlagUI(p, CARD, "Words"); return (await flagOf(p, CARD) || {}).note === ""; }],
+    ["plant:flag-cancel-keeps Cancel keeping what was typed turns f3 red", /settled = true;/, "",
+      async (p) => { await clickFlag(p, CARD); await p.keyboard.type("Dropped"); await p.click(BUB + ' [data-flag="cancel"]'); await sleep(200); return (await opened(p, CARD)) === "Dropped"; }],
+    ["plant:flag-typing-lost typing lost when the bubble is left turns f3 red", /else\s+keepTyped\(noteBox, typed\);/, "",
+      async (p) => { await clickFlag(p, CARD); await p.keyboard.type("Lost"); const pt = await emptyPoint(p); await p.mouse.click(pt.x, pt.y); await sleep(250); return (await opened(p, CARD)) === ""; }],
+    ["plant:flag-cancel-sends Cancel sending on a standing flag turns f4 red", /(\[data-flag="cancel"\]'\)\.onclick = )done;/, "$1send;",
+      async (p) => { await sendFlagUI(p, CARD, "Stood"); await p.click(btnSel(CARD)); await sleep(200); await p.keyboard.type(" changed");
+        await p.click(BUB + ' [data-flag="cancel"]'); await sleep(250); return (await flagOf(p, CARD) || {}).note === "Stood changed"; }],
+    ["plant:flag-line-stays an answer's line that stays after it was closed turns f5 red", /flagSeen\(id\);(\s+)hooks\.render\(\);/, "$1hooks.render();",
+      async (p) => { await sendFlagUI(p, CARD, ""); await takeEdition(p, CATALOG, EDIT_KEPT); await sleep(300); await toCard(p, CARD);
+        await p.click(lineSel(CARD) + ' [data-line="seen"]'); await sleep(200); return p.evaluate((m) => !!document.querySelector(m), lineSel(CARD)); }],
+    ["plant:flag-own-press the button pressed while its bubble stands opening it again turns f3 red", /if \(closeOpen && flagOpen === id\)/, "if (false)",
+      async (p) => { await clickFlag(p, CARD); await p.evaluate((b) => document.querySelector(b).focus(), btnSel(CARD)); await p.keyboard.press("Enter"); await sleep(250);
+        return !!(await bubNow(p)); }],
+    ["plant:flag-refusal-closes a refusal that closes the bubble turns f9 red", /if \((sendFlag\([^;]*?\))\)(\s+)done\(\);/, "{ $1; done(); }",
+      async (p) => { await p.evaluate(() => { const s = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, v) { if (/Flags$/.test(k)) throw new Error("full"); return s.call(this, k, v); }; });
+        await sendFlagUI(p, CARD, "Refused"); return !(await bubNow(p)); }],
+  ];
+  let n = 0;
+  for (const [what, re, to, shows, how] of PLANTS) {
+    if (PLANTS_OFF) { skip(what + " (ETIUDA_PLANTS=off)"); continue; }
+    const m = RAW.match(re);
+    const u = m && RAW.split(m[0]).length === 2 ? copyFiles(path.join(lab, "plant-" + ++n), RAW.replace(re, to)) : null;
+    let red = null;
+    if (u) { const p = await boot(u, how || { offered: true }); try { red = await shows(p); } finally { await closePage(p); } }
+    check(red === true, what, { located: !!u, red });
   }
 } catch (e) {
   check(false, "run crashed: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
@@ -633,7 +666,7 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-const want = EXPECTED - (PLANTS_OFF ? 5 : 0);
+const want = EXPECTED - (PLANTS_OFF ? 10 : 0);
 console.log("RESULT checks=" + checks + " failed=" + fails + (notRun ? " notRun=" + notRun : ""));
 console.log("#counts checks=" + checks + " skipped=" + notRun + " failed=" + fails + " expected=" + want);
 process.exit(fails || checks !== want ? 1 : 0);

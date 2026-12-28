@@ -128,7 +128,7 @@ const W = {
     },
     seat: "Seat",
     aBtn: "Save your own work as files…",
-    aCap: "What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.",
+    aCap: "What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the issues it reported. Catalogs themselves are not saved.",
     bH: "This build of Etiuda Desk cannot sign in.",
     bL: "It was made without a way to sign in, so no catalog opens here.",
     cH: "Etiuda Desk works on the computer, as a desktop app.",

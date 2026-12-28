@@ -221,7 +221,7 @@ const CAT_ICON_HINTS_PL=[
 ];
 const ICON_STAR_ON=_svg("ic ic-fill",_STAR);
 const ICON_STAR_OFF=_svg("ic",_STAR);
-/* "This looks wrong": a pole and its pennant, the pennant filled where the flag is lit. */
+/* "Report an issue with this reply": a pole and its pennant, the pennant filled where the flag is lit. */
 const ICON_FLAG=_svg("ic ic-flag",'<path d="M5 17V4"/><path d="M5 4.5h8.5l-1.6 3 1.6 3H5"/>');
 /* Each landmark answers a different question: a category icon says WHERE, the star says
    MINE, this says CONNECTED TO WHAT I SELECTED. A link because "linked" is the product's

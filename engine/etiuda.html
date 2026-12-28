@@ -7101,17 +7101,17 @@ What is typed here stays in this browser.`;
   function plEachPart(n, f) {
     return n.split("-").map(f).join("-");
   }
-  function plDeclinable(typed2, gender) {
-    if (PL_VOC_EXEMPT.has(plFold(typed2.toLowerCase()))) return null;
-    if (plKeepsTyped(typed2, gender)) return null;
-    return plFirstName(typed2);
+  function plDeclinable(typed3, gender) {
+    if (PL_VOC_EXEMPT.has(plFold(typed3.toLowerCase()))) return null;
+    if (plKeepsTyped(typed3, gender)) return null;
+    return plFirstName(typed3);
   }
   function plVocative(name, gender) {
-    const typed2 = String(name || "").trim();
-    if (/\s/.test(typed2)) return typed2.replace(/^Pan (?!(?:i|oraz) |[&+\/])/, "Panie ");
-    if (typed2.indexOf("-") > -1) return plEachPart(typed2, (p) => plVocative(p, gender));
-    const n = typed2 ? plDeclinable(typed2, gender) : null;
-    if (n == null) return typed2;
+    const typed3 = String(name || "").trim();
+    if (/\s/.test(typed3)) return typed3.replace(/^Pan (?!(?:i|oraz) |[&+\/])/, "Panie ");
+    if (typed3.indexOf("-") > -1) return plEachPart(typed3, (p) => plVocative(p, gender));
+    const n = typed3 ? plDeclinable(typed3, gender) : null;
+    if (n == null) return typed3;
     const hit = plNameHit(n, gender);
     return hit ? hit[0] : plVocativeRule(n);
   }
@@ -7143,11 +7143,11 @@ What is typed here stays in this browser.`;
     return two;
   }
   function plGenitive(name, gender) {
-    const typed2 = String(name || "").trim();
-    if (/\s/.test(typed2)) return typed2;
-    if (typed2.indexOf("-") > -1) return plEachPart(typed2, (p) => plGenitive(p, gender));
-    const n = typed2 ? plDeclinable(typed2, gender) : null;
-    if (n == null) return typed2;
+    const typed3 = String(name || "").trim();
+    if (/\s/.test(typed3)) return typed3;
+    if (typed3.indexOf("-") > -1) return plEachPart(typed3, (p) => plGenitive(p, gender));
+    const n = typed3 ? plDeclinable(typed3, gender) : null;
+    if (n == null) return typed3;
     const hit = plNameHit(n, gender);
     return hit ? hit[1] : plGenitiveRule(n);
   }
@@ -10364,7 +10364,7 @@ What is typed here stays in this browser.`;
     "withdrawn": "wycofana",
     "Your own wording stays in use.": "W użyciu zostaje własna treść.",
     "Withdrawn, and used here: {NAMES}.": "Wycofane, a używane: {NAMES}.",
-    "Removed replies you had flagged: {NAMES}.": "Usunięte odpowiedzi zgłoszone przez Ciebie: {NAMES}.",
+    "Removed replies you had reported: {NAMES}.": "Usunięte odpowiedzi zgłoszone przez Ciebie: {NAMES}.",
     "{N} edit": "zmiany: {N}",
     "{N} edits": "zmiany: {N}",
     "few␟{N} edits": "zmiany: {N}",
@@ -10555,8 +10555,8 @@ What is typed here stays in this browser.`;
     "Your edits, own replies and scenarios, stars and order in every catalog are removed here now, and from your other computers when sync is turned on again. Undo works until Etiuda Desk closes here.": "Własne zmiany, odpowiedzi i sytuacje, gwiazdki i kolejność we wszystkich katalogach znikną tutaj od razu, a z pozostałych komputerów po ponownym włączeniu synchronizacji. Cofnięcie działa do zamknięcia Etiudy Desk na tym komputerze.",
     "Your edits, own replies and scenarios, stars and order in every catalog are removed from this computer. Undo works until Etiuda Desk closes.": "Własne zmiany, odpowiedzi i sytuacje, gwiazdki i kolejność we wszystkich katalogach znikną z tego komputera. Cofnięcie działa do zamknięcia Etiudy Desk.",
     "Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well.": "Znikną też ukrycia odpowiedzi oraz zmiany kategorii, ról i zmiennych. Każdy katalog wróci do stanu, w jakim go dostarczono. Znikną także odpowiedzi utworzone bez katalogu.",
-    "Flags are cleared on this computer only.": "Zgłoszenia są usuwane tylko na tym komputerze.",
-    "Flags are cleared too.": "Zgłoszenia też zostaną usunięte.",
+    "Reported issues are cleared on this computer only.": "Zgłoszenia są usuwane tylko na tym komputerze.",
+    "Reported issues are cleared too.": "Zgłoszenia też zostaną usunięte.",
     "A computer now offline clears them when it next connects.": "Komputer bez połączenia usunie je, gdy połączy się ponownie.",
     "The changes shared with the team leader are removed too, including any not yet reviewed.": "Znikną też zmiany przekazane liderowi zespołu, także te jeszcze nieprzejrzane.",
     "Removes your changes to the content here now, and from your other computers when sync is turned on again.": "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
@@ -10973,12 +10973,12 @@ What is typed here stays in this browser.`;
     "Back": "Wstecz",
     "Next": "Dalej",
     "Done": "Gotowe",
-    "This looks wrong": "Coś się nie zgadza",
-    "Sent to the team leader": "Przekazano liderowi zespołu",
-    "Take it back": "Wycofaj",
-    "With the team leader": "U lidera zespołu",
+    "Report an issue with this reply": "Zgłoś problem z tą odpowiedzią",
+    "Issue reported": "Problem zgłoszony",
+    "Withdraw": "Wycofaj",
+    "Issue reported to the team leader": "Problem zgłoszony liderowi zespołu",
     "Waiting to be sent": "Czeka na wysłanie",
-    "Add a note": "Dodaj notatkę",
+    "Add a description": "Dodaj opis",
     "{NAME} shared a reply with you": "{NAME} udostępnia odpowiedź",
     "1 of {N}": "1 z {N}",
     "Shared with you: {N}": "Udostępnione: {N}",
@@ -11014,22 +11014,22 @@ What is typed here stays in this browser.`;
     "The result does not have the same names and parts as the reply, so it is not shown.": "Wynik nie ma tych samych imion i części co odpowiedź, więc nie jest pokazany.",
     "Paraphrasing is not available now.": "Parafrazowanie jest teraz niedostępne.",
     "The paraphrasing service did not answer.": "Usługa parafrazowania nie odpowiedziała.",
-    "Note to the team leader": "Notatka do lidera zespołu",
-    "The answer is shown under the reply.": "Wynik zgłoszenia pojawi się pod tą odpowiedzią.",
-    "What looks wrong? (optional)": "Co się nie zgadza? (nieobowiązkowo)",
-    "Taken back from the team leader": "Wycofano od lidera zespołu",
-    "Not sent: 100 of your flags still wait for an answer.": "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.",
-    "Not sent: the flag could not be saved on this computer.": "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze.",
-    "The note was not saved: this computer refused it. The flag itself was sent.": "Nie zapisano notatki na tym komputerze. Samo zgłoszenie zostało wysłane.",
-    "The note was not sent: the team leader has already answered.": "Nie wysłano notatki: lider zespołu już odpowiedział.",
-    "Change the note": "Zmień notatkę",
+    "Asks the team leader to review this reply. A description helps them assess the issue.": "Prosi lidera zespołu o sprawdzenie tej odpowiedzi. Opis ułatwia ocenę problemu.",
+    "Description for the team leader": "Opis dla lidera zespołu",
+    "Description (optional)": "Opis (nieobowiązkowo)",
+    "Report withdrawn": "Wycofano zgłoszenie",
+    "Not sent: 100 of your reports are open, which is the limit. Withdrawing one makes room.": "Nie wysłano: otwartych jest już 100 zgłoszeń, czyli tyle, ile wynosi limit. Wycofanie jednego zwolni miejsce.",
+    "Not sent: the report could not be saved on this computer.": "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze.",
+    "The description could not be saved on this computer. The report itself was kept.": "Nie udało się zapisać opisu na tym komputerze. Samo zgłoszenie zostało zachowane.",
+    "The description was not sent: this report is already closed.": "Nie wysłano opisu: to zgłoszenie jest już zamknięte.",
+    "Change the description": "Zmień opis",
     "The team leader has corrected this reply.": "Lider zespołu poprawił tę odpowiedź.",
     "The catalog's author has changed this reply.": "Autor katalogu zmienił tę odpowiedź.",
     "The team leader has looked and left it as it is.": "Lider zespołu sprawdził i zostawił bez zmian.",
     "The catalog's author has looked and left it as it is.": "Autor katalogu sprawdził i zostawił bez zmian.",
     "The team leader has passed this on to the catalog's author.": "Lider zespołu przekazał to autorowi katalogu.",
-    "The team no longer uses this catalog, so this will not be answered.": "Zespół nie korzysta już z tego katalogu, więc nie będzie odpowiedzi.",
-    "The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it.": "Nie udało się zapisać zmiany na tym komputerze, więc zgłoszenia nie wycofano. Jeśli zostało już wysłane, lider zespołu nadal je widzi.",
+    "The team no longer uses this catalog, so this report is closed.": "Zespół nie korzysta już z tego katalogu, więc zgłoszenie jest zamknięte.",
+    "The change could not be saved on this computer, so the report was not withdrawn. If it was already sent, the team leader still sees it.": "Nie udało się zapisać zmiany na tym komputerze, więc zgłoszenia nie wycofano. Jeśli zostało już wysłane, lider zespołu nadal je widzi.",
     "Save": "Zapisz",
     "Cancel": "Anuluj",
     "Delete": "Usuń",
@@ -11880,13 +11880,13 @@ What is typed here stays in this browser.`;
     "This account has a seat on its organisation's licence.": "To konto ma miejsce w licencji swojej organizacji.",
     "It renews by itself; the licence runs until {ENDS}.": "Odnawia się samo; licencja obowiązuje do {ENDS}.",
     "Save your own work as files…": "Zapisz własną pracę jako pliki…",
-    "What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.": "To, co powstało tu na tym koncie, można jeszcze zapisać jako pliki w wybranym folderze: własne odpowiedzi, zmiany w odpowiedziach katalogu i zgłoszenia. Same katalogi nie są zapisywane.",
+    "What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the issues it reported. Catalogs themselves are not saved.": "To, co powstało tu na tym koncie, można jeszcze zapisać jako pliki w wybranym folderze: własne odpowiedzi, zmiany w odpowiedziach katalogu i zgłoszenia. Same katalogi nie są zapisywane.",
     "This build of Etiuda Desk cannot sign in.": "Ta wersja Etiudy Desk nie umożliwia logowania.",
     "It was made without a way to sign in, so no catalog opens here.": "Zbudowano ją bez możliwości logowania, więc żaden katalog się tu nie otwiera.",
     "Etiuda Desk works on the computer, as a desktop app.": "Etiuda Desk działa jako aplikacja na komputer.",
     "In a browser, no catalog opens.": "W przeglądarce żaden katalog się nie otwiera.",
     "This computer cannot keep a sign-in, so Etiuda Desk asks for one at every start.": "Ten komputer nie może przechować logowania, więc Etiuda Desk prosi o nie przy każdym uruchomieniu.",
-    "There is nothing of yours here to save: no replies of your own, no edits and no flags.": "Nie ma tu nic do zapisania: żadnych własnych odpowiedzi, zmian ani zgłoszeń.",
+    "There is nothing of yours here to save: no replies of your own, no edits and no reported issues.": "Nie ma tu nic do zapisania: żadnych własnych odpowiedzi, zmian ani zgłoszeń.",
     "Saving to files works only in the desktop app.": "Zapis do plików działa tylko w aplikacji na komputer.",
     "What was typed is kept. It comes back when that catalog is loaded again.": "Wpisany tekst zostaje zachowany. Wróci po ponownym wczytaniu tamtego katalogu.",
     "What was typed is kept. It comes back when the catalog is ejected.": "Wpisany tekst zostaje zachowany. Wróci po odłączeniu katalogu.",
@@ -18656,9 +18656,9 @@ What is typed here stays in this browser.`;
       return inp;
     }
     const sync = () => {
-      const typed2 = inp.value.trim();
-      const who = typed2 ? esc(typed2) : '<span class="e-name-ph">' + esc(t("Kate")) + "</span>";
-      const init = esc(agentParts(typed2 || t("Kate")).init);
+      const typed3 = inp.value.trim();
+      const who = typed3 ? esc(typed3) : '<span class="e-name-ph">' + esc(t("Kate")) + "</span>";
+      const init = esc(agentParts(typed3 || t("Kate")).init);
       prev.innerHTML = shown2.map((l) => esc(l).split("{AGENT}").join(who).split("{INIT}").join(init)).join("<br>");
     };
     inp.oninput = sync;
@@ -18849,8 +18849,8 @@ What is typed here stays in this browser.`;
     return prep[0] + form.slice(1);
   }
   function paxNameFacts(full, L, gender) {
-    const typed2 = paxFirstName(full), surname = paxSurname(full);
-    const first = L === "pl" && typed2 ? plFirstName(typed2, gender) : typed2;
+    const typed3 = paxFirstName(full), surname = paxSurname(full);
+    const first = L === "pl" && typed3 ? plFirstName(typed3, gender) : typed3;
     const firstVoc = L === "pl" && first ? plVocative(first, gender) : first;
     const firstGen = L === "pl" && first ? plGenitive(first, gender) : first;
     return {
@@ -18860,7 +18860,7 @@ What is typed here stays in this browser.`;
       surnameOr: surname || firstVoc,
       firstVoc,
       firstGen,
-      couple: paxCouple(typed2),
+      couple: paxCouple(typed3),
       untitled: paxSaidOff
     };
   }
@@ -21072,7 +21072,12 @@ What is typed here stays in this browser.`;
   function flagOffered() {
     return eHasBranch() && eBranchReach();
   }
-  function flagCard(cardId) {
+  function noteRefused(s) {
+    if (s.length > NOTE_CAP) return { refused: "too-long" };
+    if (CONTROL.test(s)) return { refused: "control" };
+    return null;
+  }
+  function flagCard(cardId, note) {
     if (!flagOffered()) return { refused: "not-offered" };
     const id = String(cardId == null ? "" : cardId);
     const card = findCard(id);
@@ -21083,8 +21088,11 @@ What is typed here stays in this browser.`;
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
     if (inUse(list2).length >= FLAG_CAP) return { refused: "full" };
+    const words = String(note == null ? "" : note), bad = noteRefused(words);
+    if (bad) return bad;
     const code = cardLang(card);
     const rec = { card: id, lang: code, seen: flagWordsHash(theirs, code), r: flagHex(flagRandomBytes()) };
+    if (words) rec.note = words;
     list2.push(rec);
     if (!writeFlags(list2)) return { refused: "not-written" };
     const ends = readEnds();
@@ -21106,9 +21114,8 @@ What is typed here stays in this browser.`;
       tell(undrawn);
       return copyFlag(rec);
     }
-    const s = String(text2);
-    if (s.length > NOTE_CAP) return { refused: "too-long" };
-    if (CONTROL.test(s)) return { refused: "control" };
+    const s = String(text2), bad = noteRefused(s);
+    if (bad) return bad;
     rec.note = s;
     if (!writeFlags(list2)) return { refused: "not-written" };
     tell(undrawn);
@@ -21300,7 +21307,7 @@ What is typed here stays in this browser.`;
   function forgetFlagOffered() {
     offered = null;
   }
-  var sentOpen = "";
+  var flagOpen = "";
   var flagged = null;
   function flagState(id) {
     if (flagged && !flagged.has(id)) return null;
@@ -21310,29 +21317,29 @@ What is typed here stays in this browser.`;
   }
   function flagSig(id) {
     const f = flagState(id);
-    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.waits ? "w" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
+    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.waits ? "w" : "") + (f.note || "") : "") + (flagOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
     if (!flagOfferedNow() || !baseCard(id)) return "";
-    const lit = !!flagState(id);
-    const w = esc(t("This looks wrong"));
-    return '<button type="button" class="flag-btn' + (lit ? " on" : "") + '" data-act="flag" title="' + w + '" aria-label="' + w + '" aria-pressed="' + (lit ? "true" : "false") + '" aria-expanded="' + (sentOpen === id ? "true" : "false") + '">' + ICON_FLAG + "</button>";
+    const f = flagState(id), lit = !!f;
+    const w = esc(f && f.state === "sent" ? t("Issue reported") : t("Report an issue with this reply"));
+    return '<button type="button" class="flag-btn' + (lit ? " on" : "") + '" data-act="flag" title="' + w + '" aria-label="' + w + '" aria-pressed="' + (lit ? "true" : "false") + '" aria-expanded="' + (flagOpen === id ? "true" : "false") + '">' + ICON_FLAG + "</button>";
   }
   function flagLineHtml(id) {
     const f = flagState(id);
     if (!f) return "";
-    if (f.passed) return replyLine("e-line-flag", ICON_FLAG + esc(t("The team leader has passed this on to the catalog's author.")) + (f.note ? " <q>" + esc(f.note) + "</q>" : ""), lineAct("unflag", t("Take it back")));
+    if (f.passed) return replyLine("e-line-flag", ICON_FLAG + esc(t("The team leader has passed this on to the catalog's author.")) + (f.note ? " <q>" + esc(f.note) + "</q>" : ""), lineAct("unflag", t("Withdraw")));
     if (f.state === "sent") return replyLine(
       "e-line-flag",
-      ICON_FLAG + esc(f.waits ? t("Waiting to be sent") : t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
-      lineAct("note", f.note ? t("Change the note") : t("Add a note")) + lineAct("unflag", t("Take it back"))
+      ICON_FLAG + esc(f.waits ? t("Waiting to be sent") : t("Issue reported to the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
+      lineAct("note", f.note ? t("Change the description") : t("Add a description")) + lineAct("unflag", t("Withdraw"))
     );
-    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : f.outcome === "unlisted" ? t("The team no longer uses this catalog, so this will not be answered.") : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
+    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : f.outcome === "unlisted" ? t("The team no longer uses this catalog, so this report is closed.") : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
   }
   function flagLineAct(id, act2) {
     if (act2 === "note") {
-      sentOpen = id;
-      showFlagNote(id, true);
+      closeFlagBubbles();
+      showFlagNote(id);
     } else if (act2 === "unflag") withdrawFlag(id);
     else if (act2 === "seen") {
       flagSeen(id);
@@ -21378,7 +21385,8 @@ What is typed here stays in this browser.`;
       const back = how === "back" || !how && el.contains(document.activeElement);
       document.removeEventListener("pointerdown", outside, true);
       dismissNode(el);
-      after(how === "outside");
+      after();
+      if (typeof hooks.saveSession === "function") hooks.saveSession();
       if (how === "outside") drawAfterPress();
       else hooks.render();
       const to = back && buttonOf(id);
@@ -21389,108 +21397,117 @@ What is typed here stays in this browser.`;
     };
     closeOpen = close;
     document.addEventListener("pointerdown", outside, true);
-    el.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    });
-    const done = el.querySelector('[data-flag="done"]');
-    if (done) done.onclick = () => close();
     return { el, close };
   }
-  function withdrawFlag(id, typed2) {
-    const had = cardFlag(id), note = typed2 === void 0 ? had && had.note : typed2;
+  function withdrawFlag(id) {
+    const had = cardFlag(id);
     if (!unflagCard(id)) {
       const f = cardFlag(id);
-      if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
+      if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the report was not withdrawn. If it was already sent, the team leader still sees it."));
       return;
     }
-    offerUndo("Taken back from the team leader", () => {
-      const got = flagCard(id);
-      if (got && !got.refused && note) saveFlagNote(id, note);
+    offerUndo("Report withdrawn", () => {
+      flagCard(id, had && had.note);
       hooks.render();
     });
   }
-  function saveFlagNote(id, typed2, was, undrawn) {
-    const f = cardFlag(id);
-    if (!f) return;
-    const v = String(typed2).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 500);
-    if (v === ((f.state === "sent" ? f.note : was) || "")) return;
-    if (f.state !== "sent") {
-      toastRefusal(t("The note was not sent: the team leader has already answered."));
-      return;
-    }
-    const got = flagNote(id, v, undrawn);
-    if (got && got.refused) toastRefusal(t("The note was not saved: this computer refused it. The flag itself was sent."));
-  }
+  var typed = /* @__PURE__ */ new Map();
+  var typedKey = (at, id) => at + "\n" + id;
   var noteBox = null;
+  function keepTyped(box, into) {
+    const key = typedKey(box.at, box.id), v = box.el.value;
+    if (v === box.base) into.delete(key);
+    else into.set(key, { card: box.id, note: v, at: box.at });
+  }
   function flagTypingNow() {
-    if (!noteBox || !noteBox.el.isConnected) return null;
-    const f = cardFlag(noteBox.id), v = noteBox.el.value;
-    return f && v.trim() !== ((f.state === "sent" ? f.note : noteBox.was) || "") ? { card: noteBox.id, note: v, at: noteBox.at } : null;
+    const all = new Map(typed);
+    if (noteBox && noteBox.el.isConnected) keepTyped(noteBox, all);
+    return all.size ? Array.from(all.values()) : null;
   }
-  function flagTypingBack(typed2) {
-    if (typed2 && typed2.at === eLayer() && typeof typed2.card === "string" && typeof typed2.note === "string") saveFlagNote(typed2.card, typed2.note);
+  function flagTypingBack(kept) {
+    (Array.isArray(kept) ? kept : []).forEach((d) => {
+      if (!d || typeof d.card !== "string" || typeof d.note !== "string" || typeof d.at !== "string") return;
+      if (!typed.has(typedKey(d.at, d.card))) typed.set(typedKey(d.at, d.card), { card: d.card, note: d.note, at: d.at });
+    });
   }
-  function showFlagNote(id, again) {
-    const f = cardFlag(id) || {}, hint = t("What looks wrong? (optional)");
-    let back = false, note = null;
+  function sendFlag(id, text2, base) {
+    const v = String(text2).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 500);
+    const f = cardFlag(id);
+    if (f && f.state === "sent") {
+      if (v === f.note) return true;
+      const changed = flagNote(id, v);
+      if (changed && changed.refused) {
+        toastRefusal(t("The description could not be saved on this computer. The report itself was kept."));
+        return false;
+      }
+      return true;
+    }
+    if (base !== null) {
+      if (v === base) return true;
+      toastRefusal(t("The description was not sent: this report is already closed."));
+      return false;
+    }
+    const got = flagCard(id, v);
+    if (got && !got.refused) return true;
+    if (got && got.refused === "full") toastRefusal(t("Not sent: 100 of your reports are open, which is the limit. Withdrawing one makes room."));
+    else if (got && got.refused === "not-written") toastRefusal(t("Not sent: the report could not be saved on this computer."));
+    else {
+      if (got && got.refused === "not-offered") offered = null;
+      closeFlagBubbles(true);
+    }
+    return false;
+  }
+  function showFlagNote(id) {
+    const f = cardFlag(id), standing2 = !!f && f.state === "sent", at = eLayer();
+    const base = standing2 ? f.note : "", key = typedKey(at, id), kept = typed.get(key), hint = t("Description (optional)");
+    flagOpen = id;
+    hooks.render();
+    let settled = false;
     const b = flagBubble(
       id,
-      '<h3 id="eFlagT">' + esc(again ? t("Note to the team leader") : t("Sent to the team leader")) + "</h3><p>" + esc(t("The answer is shown under the reply.")) + '</p><input type="text" class="e-flag-note" maxlength="500" value="' + esc(f.note || "") + '" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
+      '<h3 id="eFlagT">' + esc(standing2 ? t("Description for the team leader") : t("Report an issue with this reply")) + "</h3>" + (standing2 ? "" : "<p>" + esc(t("Asks the team leader to review this reply. A description helps them assess the issue.")) + "</p>") + '<input type="text" class="e-flag-note" maxlength="500" value="' + esc(kept ? kept.note : base) + '" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><div class="tour-actions"><button type="button" class="btn" data-flag="cancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn primary" data-flag="send">' + esc(t("Send")) + "</button></div>",
       () => replyText(id) || buttonOf(id),
       372,
-      (pressing) => {
-        if (sentOpen === id) sentOpen = "";
-        if (!back) saveFlagNote(id, note.value, f.note, pressing);
+      () => {
+        if (flagOpen === id) flagOpen = "";
+        if (settled) typed.delete(key);
+        else keepTyped(noteBox, typed);
         noteBox = null;
       }
     );
-    note = b.el.querySelector(".e-flag-note");
-    noteBox = { id, el: note, was: f.note || "", at: eLayer() };
-    note.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || e.isComposing) return;
-      e.preventDefault();
-      b.close();
-    });
-    b.el.querySelector('[data-flag="back"]').onclick = () => {
-      back = true;
-      withdrawFlag(id, note.value);
-      b.close();
+    const note = b.el.querySelector(".e-flag-note");
+    noteBox = { id, el: note, base, at };
+    const done = () => {
+      settled = true;
+      b.close("back");
     };
+    const send = () => {
+      if (sendFlag(id, note.value, standing2 ? base : null)) done();
+    };
+    b.el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        done();
+      } else if (e.key === "Enter" && e.target === note && !e.isComposing) {
+        e.preventDefault();
+        send();
+      }
+    });
+    b.el.querySelector('[data-flag="cancel"]').onclick = done;
+    b.el.querySelector('[data-flag="send"]').onclick = send;
     try {
       note.focus({ preventScroll: true });
+      note.setSelectionRange(note.value.length, note.value.length);
     } catch (e) {
     }
   }
   function flagPressed(id) {
-    if (closeOpen && sentOpen === id) {
+    if (closeOpen && flagOpen === id) {
       closeFlagBubbles(true);
       return;
     }
-    let f = flagState(id);
-    if (f && f.state === "answered") {
-      flagSeen(id);
-      f = null;
-    }
-    if (f) {
-      closeFlagBubbles();
-      sentOpen = id;
-      showFlagNote(id, true);
-      return;
-    }
     closeFlagBubbles();
-    sentOpen = id;
-    const got = flagCard(id);
-    if (!got || got.refused) {
-      sentOpen = "";
-      if (got && got.refused === "not-offered") offered = null;
-      hooks.render();
-      if (got && got.refused === "full") toastRefusal(t("Not sent: 100 of your flags still wait for an answer."));
-      else if (got && got.refused === "not-written") toastRefusal(t("Not sent: the flag could not be saved on this computer."));
-      return;
-    }
     showFlagNote(id);
   }
   var goneAsked = false;
@@ -23096,7 +23113,7 @@ What is typed here stays in this browser.`;
       const mine = live ? hasChoice(x.id) : !!x.own && !taken(x.id);
       return '<li data-ec-id="' + esc(x.id) + '"><' + (go ? 'button type="button" data-rv-go="' + esc(x.id) + '"' : "div") + ' class="e-rv-row"><b>' + esc(cardTitle(shown2 || x.card || {})) + "</b>" + tagHtml(x, older) + (x.commitment ? "<small>" + esc(t(PLEDGE[x.stamp] || "commits the firm in new words")) + "</small>" : "") + (words ? '<span class="e-rv-x">' + opsHtml(words) + "</span>" : "") + (mine ? "<small>" + esc(t("Your own wording stays in use.")) + "</small>" : "") + "</" + (go ? "button" : "div") + "></li>";
     };
-    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + named2(t("Withdrawn, and used here: {NAMES}."), lost) + named2(t("Removed replies you had flagged: {NAMES}."), flagged2);
+    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + named2(t("Withdrawn, and used here: {NAMES}."), lost) + named2(t("Removed replies you had reported: {NAMES}."), flagged2);
   }
   function keptHtml() {
     const ov = pack.overrides || {}, edits = Object.keys(ov).filter((id) => Object.keys(ov[id]).some((k) => k !== "changedAt")).length, own = (pack.custom || []).length;
@@ -24474,9 +24491,9 @@ What is typed here stays in this browser.`;
     }
     restartNow(false, fromAbout);
   }
-  function ask(about, lost, typed2) {
+  function ask(about, lost, typed3) {
     if (bub2 && bub2.classList.contains("e-under-door")) removeBubble();
-    question = { about, lost, typed: typed2 };
+    question = { about, lost, typed: typed3 };
     draw();
   }
   function unask() {
@@ -26874,7 +26891,7 @@ What is typed here stays in this browser.`;
     const outside = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest("#signinBtn, #eUndo"))) close();
     };
-    const typed2 = (e) => {
+    const typed3 = (e) => {
       if (e.isTrusted && !el.contains(e.target)) close();
     };
     const escape = (e) => {
@@ -26895,7 +26912,7 @@ What is typed here stays in this browser.`;
       if (closeShareIn !== close) return;
       closeShareIn = null;
       document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("input", typed2, true);
+      document.removeEventListener("input", typed3, true);
       document.removeEventListener("keydown", escape, true);
       dismissNode(el);
       paintShareMark();
@@ -26964,7 +26981,7 @@ What is typed here stays in this browser.`;
     cutLeaves();
     document.body.appendChild(el);
     document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("input", typed2, true);
+    document.addEventListener("input", typed3, true);
     document.addEventListener("keydown", escape, true);
     renderItem();
     paintShareMark();
@@ -28284,13 +28301,13 @@ What is typed here stays in this browser.`;
       e.stopPropagation();
       if (to >= 0 && to < rows.length) edPanelShow(p, rows[to].getAttribute("data-sec"), true);
     });
-    const typed2 = (e) => {
+    const typed3 = (e) => {
       const at = e.target.closest ? e.target.closest("[data-missing]") : null;
       if (at) edPanelUnmiss(p, at);
       edPanelDraw(p);
     };
-    p.addEventListener("input", typed2);
-    p.addEventListener("change", typed2);
+    p.addEventListener("input", typed3);
+    p.addEventListener("change", typed3);
   }
   function edPanelDraw(root) {
     const p = panelOf(root);
@@ -28734,21 +28751,21 @@ What is typed here stays in this browser.`;
   }
   function edKept() {
     if (!edDirty() || !(edAgain || edReturn)) return null;
-    const typed2 = edTyped(), base = edBaseTyped, ret = edReturn, view = edViewOf(modalCard, edFieldIn(modalCard, document.activeElement));
+    const typed3 = edTyped(), base = edBaseTyped, ret = edReturn, view = edViewOf(modalCard, edFieldIn(modalCard, document.activeElement));
     const again = edAgain || (() => ret.go(ret.cur));
     const subject = edSubject, restore = edActiveWin && edActiveWin.restore, entry = edEntry;
     return () => edNavTo(() => {
       if (subject && restore && subject() === null) {
-        edAsNew(typed2, restore(entry));
+        edAsNew(typed3, restore(entry));
         return;
       }
       again();
-      edPutBack(typed2, base);
+      edPutBack(typed3, base);
       edViewBack(view);
     });
   }
   function edSaving() {
-    const win = edActiveWin, sent = edFormState(), typed2 = edTyped();
+    const win = edActiveWin, sent = edFormState(), typed3 = edTyped();
     return () => {
       if (!win || edWins.indexOf(win) < 0) return null;
       if (win === edActiveWin) {
@@ -28759,7 +28776,7 @@ What is typed here stays in this browser.`;
       const sh = win.shell, st = win.state;
       if (!sh || !st || edFormState(sh) !== sent) return null;
       st.baseline = sent;
-      st.baseTyped = typed2;
+      st.baseTyped = typed3;
       edPanelClean(sh);
       edMarks();
       return sh;
@@ -29934,8 +29951,8 @@ What is typed here stays in this browser.`;
     h.after(p);
     translateTree(p);
   }
-  function edAsNew(typed2, line) {
-    edRetype(typed2);
+  function edAsNew(typed3, line) {
+    edRetype(typed3);
     const top = modalCard.querySelector(".edp-in");
     if (!top) return;
     const p = edNote(line);
@@ -29943,11 +29960,11 @@ What is typed here stays in this browser.`;
     translateTree(p);
   }
   function edCarryToNew() {
-    const typed2 = edTyped(), view = edViewOf(modalCard, document.activeElement), restore = edActiveWin.restore, entry = edEntry;
+    const typed3 = edTyped(), view = edViewOf(modalCard, document.activeElement), restore = edActiveWin.restore, entry = edEntry;
     if (!restore) return false;
     const line = edSelfRedraw(() => restore(entry));
     if (!line) return false;
-    edAsNew(typed2, line);
+    edAsNew(typed3, line);
     const p = modalCard.querySelector(".edp"), first = p && p.querySelector(".edp-nav > .edp-s");
     if (p) {
       p.edNoCaret = true;
@@ -30180,7 +30197,7 @@ What is typed here stays in this browser.`;
   function edDrawAgain(inHand) {
     const again = edAgain;
     if (!again) return;
-    const typed2 = edDirty() ? edTyped() : null, base = edBaseTyped, edition = edEditionReset;
+    const typed3 = edDirty() ? edTyped() : null, base = edBaseTyped, edition = edEditionReset;
     const view = edViewOf(modalCard, inHand ? edFieldIn(modalCard, document.activeElement) : edEdFocus);
     const note = modalCard.querySelector(":scope > .modal-note");
     const win = edActiveWin, like = (el) => Array.prototype.filter.call(modalCard.querySelectorAll(el.tagName), (x) => x.className === el.className);
@@ -30189,7 +30206,7 @@ What is typed here stays in this browser.`;
       return () => [like(el)[i], top];
     });
     edSelfRedraw(again);
-    if (typed2) edPutBack(typed2, base);
+    if (typed3) edPutBack(typed3, base);
     edViewBack(view);
     edEdFocus = view && view.at ? modalCard.querySelector("#" + cssEsc(view.at.key)) : null;
     const panel = modalCard.querySelector(".edp");
@@ -30275,26 +30292,26 @@ What is typed here stays in this browser.`;
     return edDirtyWins().length;
   }
   function edTypingOf(r) {
-    let st = null, typed2 = null, view = null;
+    let st = null, typed3 = null, view = null;
     if (r === edActiveWin) {
       if (edHeld) {
         if (edHeld.dirty) {
           st = edHeld;
-          typed2 = edHeld.typed;
+          typed3 = edHeld.typed;
           view = edHeld.view;
         }
       } else if (edDirty()) {
         st = { kind: edPlaceKind, entry: edEntry, baseTyped: edBaseTyped, sig: edSubjectSig };
-        typed2 = edTyped();
+        typed3 = edTyped();
         view = edViewOf(modalCard, edRest ? edEdFocus : edFieldIn(modalCard, document.activeElement));
       }
     } else if (r.shell && r.state && r.state.baseline !== null && edFormState(r.shell) !== r.state.baseline) {
       st = r.state;
-      typed2 = edTyped(r.shell);
+      typed3 = edTyped(r.shell);
       view = edViewOf(r.shell, r.state.focus);
     }
-    if (!st || !typed2 || !st.kind) return null;
-    return { kind: st.kind, at: r.at, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view };
+    if (!st || !typed3 || !st.kind) return null;
+    return { kind: st.kind, at: r.at, entry: st.entry == null ? null : String(st.entry), typed: typed3, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view };
   }
   var edTypingOpen = () => edWins.map(edTypingOf).filter(Boolean);
   function edTypingNow() {
@@ -30824,8 +30841,8 @@ What is typed here stays in this browser.`;
     if (!panel || !panel.classList.contains("editing")) return;
     const ta = $("#factsEdit");
     if (save) {
-      const typed2 = ta ? ta.value : getFactsText();
-      const over = factsOver(factsTyped ? { text: typed2, was: factsTyped.was, base: factsTyped.base } : { text: typed2, base: factsWords() }), next = over.text, base = over.base;
+      const typed3 = ta ? ta.value : getFactsText();
+      const over = factsOver(factsTyped ? { text: typed3, was: factsTyped.was, base: factsTyped.base } : { text: typed3, base: factsWords() }), next = over.text, base = over.base;
       if (next === defaultFacts()) {
         pack.facts = null;
         delete pack.factsBase;
@@ -30928,9 +30945,9 @@ What is typed here stays in this browser.`;
       e.stopPropagation();
       const from = originOf(resetBtn, () => $("#factsEditBtn"));
       const was = pack.facts, over = pack.factsBase;
-      const at = eLayer(), typed2 = ta ? ta.value : null, began = factsTyped;
+      const at = eLayer(), typed3 = ta ? ta.value : null, began = factsTyped;
       const typedBack = () => {
-        if (began && typed2 != null && typed2 !== began.was) factsDraftBack(at, { text: typed2, was: began.was, base: began.base });
+        if (began && typed3 != null && typed3 !== began.was) factsDraftBack(at, { text: typed3, was: began.was, base: began.base });
         return factsDrafts.has(at);
       };
       const plain = defaultFacts();
@@ -31407,11 +31424,11 @@ What is typed here stays in this browser.`;
     function drawHits(root) {
       const box = el("meNextHits", root), q = el("meNextFind", root);
       if (!box || !q) return;
-      const taken = new Set(nextIdsOf(rows)), typed2 = String(q.value || "").trim();
-      hits = typed2 ? nextHits(typed2, self2, taken, NX_FOUND) : (cards || []).filter((m) => m && m.id && m.id !== self2 && !taken.has(m.id)).slice(0, NX_OFFERED);
+      const taken = new Set(nextIdsOf(rows)), typed3 = String(q.value || "").trim();
+      hits = typed3 ? nextHits(typed3, self2, taken, NX_FOUND) : (cards || []).filter((m) => m && m.id && m.id !== self2 && !taken.has(m.id)).slice(0, NX_OFFERED);
       if (marked2 >= hits.length) marked2 = 0;
-      if (typed2 && marked2 < 0 && hits.length) marked2 = 0;
-      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked2 ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked2 ? "true" : "false") + '" data-to="' + esc(m.id) + '">' + edpIcon("plus") + "<span>" + nextHitHtml(cardTitle(m), typed2) + "</span><small>" + esc(CATS[m.c] || t("No category")) + "</small></div>").join("") + (typed2 && !hits.length ? '<p class="edp-none">' + esc(t("No reply has that title.")) + "</p>" : "");
+      if (typed3 && marked2 < 0 && hits.length) marked2 = 0;
+      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked2 ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked2 ? "true" : "false") + '" data-to="' + esc(m.id) + '">' + edpIcon("plus") + "<span>" + nextHitHtml(cardTitle(m), typed3) + "</span><small>" + esc(CATS[m.c] || t("No category")) + "</small></div>").join("") + (typed3 && !hits.length ? '<p class="edp-none">' + esc(t("No reply has that title.")) + "</p>" : "");
       markCutText(box);
       q.setAttribute("aria-expanded", hits.length ? "true" : "false");
       if (hits.length && marked2 >= 0) q.setAttribute("aria-activedescendant", "meNextHit" + marked2);
@@ -32835,7 +32852,7 @@ What is typed here stays in this browser.`;
   }
   var meaning = null;
   var searchGen = 0;
-  var typed = null;
+  var typed2 = null;
   var boxDirty = false;
   var askedQuery = null;
   var orgOrder = null;
@@ -33125,8 +33142,8 @@ What is typed here stays in this browser.`;
   }
   function noteSearchTyping() {
     const q = currentQuery();
-    if (typed !== null && q !== typed) boxDirty = true;
-    typed = q;
+    if (typed2 !== null && q !== typed2) boxDirty = true;
+    typed2 = q;
   }
   function searchOnSettle() {
     const q = currentQuery();
@@ -33134,7 +33151,7 @@ What is typed here stays in this browser.`;
       meaning = null;
       askedQuery = null;
       boxDirty = false;
-      typed = q;
+      typed2 = q;
       return;
     }
     if (boxDirty) {
@@ -33143,7 +33160,7 @@ What is typed here stays in this browser.`;
       boxDirty = false;
       orgGen++;
     }
-    typed = q;
+    typed2 = q;
   }
   async function ask2(q) {
     const gen = ++searchGen;
@@ -38673,7 +38690,7 @@ What is typed here stays in this browser.`;
     const leave = signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
     const quiet2 = waits || managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
     const out = (waits || ds.state !== "waiting" && !managedFull) && !v.others;
-    const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
+    const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the issues it reported. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v), address = accountAddress();
     const right = signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: address || p.sub, off: p.off }) + (v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "") + '<div class="sgn-acts door-acts">' + acts + quiet2.join("") + "</div>" + note + wayOut;
     return doorScreen(doorLeftLater(waits ? signinWaitingWords(v)[1] : asks ? signinSay("ask", v).join(" ") : doorLaterLine(v, ds)), right, "");
@@ -43624,7 +43641,7 @@ What is typed here stays in this browser.`;
     const h = eHost(), forgets = !!h && typeof h.tabsSealed !== "boolean";
     const left = stays.length ? t("These cannot be saved as files: {LIST}.").split("{LIST}").join(stays.map((k) => t(k)).join(", ")) + (forgets ? "" : " " + t("They stay on this computer and come back when Etiuda Desk works for this account again.")) : "";
     if (!files.length) {
-      toast(left || t("There is nothing of yours here to save: no replies of your own, no edits and no flags."));
+      toast(left || t("There is nothing of yours here to save: no replies of your own, no edits and no reported issues."));
       return { ok: true, count: 0, files: [] };
     }
     if (!eHasOwnSaver()) {
@@ -46132,8 +46149,8 @@ What is typed here stays in this browser.`;
       };
       const next = {};
       INTENT_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
-        const k = intentFieldKey(f, l), typed2 = ieVal(f, l);
-        next[k] = typed2 != null ? typed2 : f === "clause" ? "" : val[k];
+        const k = intentFieldKey(f, l), typed3 = ieVal(f, l);
+        next[k] = typed3 != null ? typed3 : f === "clause" ? "" : val[k];
       }));
       const primary = CONTENT_LANGS[0], topic = langFieldId("ie", "topic", primary);
       const hasForm = next[intentFieldKey("clause", primary)] || next[intentFieldKey("topic", primary)];
@@ -46486,7 +46503,7 @@ What is typed here stays in this browser.`;
     const kind2 = syncClearKind();
     el.innerHTML = '<h3 id="eClearAskT">' + esc(t(kind2 ? "Clear content changes?" : "Clear local changes?")) + "</h3><p>" + esc(t(kind2 === "on" ? "Your edits, own replies and scenarios, stars and order in every catalog are removed from all your synced computers. Undo works until Etiuda Desk closes here." : kind2 === "off" ? "Your edits, own replies and scenarios, stars and order in every catalog are removed here now, and from your other computers when sync is turned on again. Undo works until Etiuda Desk closes here." : "Your edits, own replies and scenarios, stars and order in every catalog are removed from this computer. Undo works until Etiuda Desk closes.")) + (eHasBranch() ? " " + esc(t("The changes shared with the team leader are removed too, including any not yet reviewed.")) : "") + "</p>" + askDetails([
       t("Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well."),
-      kind2 ? t("Flags are cleared on this computer only.") : t("Flags are cleared too.")
+      kind2 ? t("Reported issues are cleared on this computer only.") : t("Reported issues are cleared too.")
     ].concat(
       kind2 === "on" ? [t("A computer now offline clears them when it next connects.")] : []
     )) + '<div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";

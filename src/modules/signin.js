@@ -867,7 +867,7 @@ function doorLaterHtml(v, ds){
   const quiet=waits || managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
   /* Where another account's work is still in place (the shell's resetOthersHere), nothing on the desk is this one's to save. */
   const out=(waits || (ds.state!=="waiting" && !managedFull)) && !v.others; /* plant:door-waits-out */
-  const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
+  const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the issues it reported. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
   /* Who is signed in: the name, and under it the address where the sign-in brought one. */
   const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:address||p.sub, off:p.off})
