@@ -20,11 +20,11 @@ import { normWhoList, WHO_BASE } from "./stock.js";
 import { lySet } from "./storage.js";
 import { drawPills } from "./tabs.js";
 import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, dateWords, hugDottedGround, setGroundText, uiLang } from "./ui-lang.js";
-import { isFavourite, isIntentFavourite, pack, whoOptions, savePack } from "./pack.js";
+import { isFavourite, isIntentFavourite, pack, whoOptions, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { removeCard, removeIntent, setIntentHidden, syncIntentOrder, toggleFavourite, toggleIntentFavourite } from "./favourites.js";
 import { primaryCatKeys, intentCardCounts, normalizeCardIntents } from "./card-intent.js";
 import { catMarkHtml } from "./cat-identity.js";
-import { intentIdAt, intentIdxFromId, intentIsCustom, intentIsOverridden, intentOrder, isIntentHiddenIdx } from "./intent-id.js";
+import { intentIdAt, intentIdxFromId, intentIsCustom, intentIsOverridden, intentOrder, isIntentHiddenIdx, saveIntentOrder } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
 import { syncRoleDrum } from "./role-drum.js";
@@ -733,6 +733,8 @@ function wireManageDrag(){
     else return;
     mgClearDropTarget();   // a drag cancelled by the system never reaches pointerup; start clean
     mgDrag.x=e.clientX; mgDrag.y=e.clientY; mgDrag.moved=false; mgDrag.dropCat=null;
+    /* Where the card stood before the gesture, for the Undo of a move: a drag within its category reorders as it goes. */
+    if(mgDrag.kind==="card"){ ensureCardOrder(); mgDrag.at=pack.cardOrder.indexOf(mgDrag.key); }
     try{ e.preventDefault(); }catch(_){}
   });
   addEventListener("pointermove",e=>{
@@ -828,7 +830,7 @@ function wireManageDrag(){
    so the global pointermove keeps reordering rows under a button nobody is holding. */
 function endMgDrag(){
   if(!mgDrag) return;
-  const {kind,moved,key,dropCat}=mgDrag;
+  const {kind,moved,key,dropCat,at}=mgDrag;
   document.documentElement.classList.remove("mgdrag");
   if(mgDrag.el) mgDrag.el.classList.remove("dragging");
   mgClearDropTarget();
@@ -844,12 +846,20 @@ function endMgDrag(){
      because the row now belongs under a different parent. The target is opened first, so the
      card is visible where it landed rather than swallowed by a collapsed group. */
   if(kind==="card" && dropCat){
+    const was=packSnapshot();
+    const redraw=()=>{ rebuildCards(); recountMacros(); render(); drawPills(); paintLibrary(); };
     if(mgMoveCardToCategory(key,dropCat)){
-      savePack(); rebuildCards();
-      recountMacros();
+      savePack();
       mgOpen.add("cat:"+dropCat);
-      render(); drawPills(); paintLibrary();
-      toast(t("Moved to")+" "+(CATS[dropCat]||dropCat));
+      redraw();
+      const back=packUndoFor(was);
+      offerUndo(()=>t("Moved to")+" "+(CATS[dropCat]||dropCat), ()=>{
+        back();
+        /* packUndoFor restores no order, so the card's place is put back here. */
+        const i=pack.cardOrder.indexOf(key);
+        if(i>-1 && at>-1){ pack.cardOrder.splice(i,1); pack.cardOrder.splice(at,0,key); cardOrderTouched(); savePack(); } /* plant:move-undo-place */
+        redraw();
+      });
     }
     return;
   }
@@ -861,6 +871,7 @@ function endMgDrag(){
      same list depending on which one you happened to be looking at. */
   else if(kind==="intent"){
     syncIntentOrder();
+    saveIntentOrder();
     drawIntentRail();
   }
   else savePack();

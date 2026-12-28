@@ -74,8 +74,13 @@ function loadIntentOrder(){
   if(!Array.isArray(raw)) return [];
   return raw.map(v=>intentIdxFromId(v)).filter(i=>i>=0);
 }
+/* An id this catalog does not have keeps its place in what is stored: another computer may hold a later revision. */
 function saveIntentOrder(){
-  try{ lySet("IntentOrder",JSON.stringify(intentOrder.map(i=>intentIdAt(i)))); }catch(e){}
+  const out=intentOrder.map(i=>intentIdAt(i));
+  let was=null;
+  try{ was=JSON.parse(lyGet("IntentOrder")||"null"); }catch(e){}
+  if(Array.isArray(was)) was.forEach((id,at)=>{ if(intentIdxFromId(id)<0) out.splice(at,0,id); }); /* plant:order-keeps-unknown */
+  try{ lySet("IntentOrder",JSON.stringify(out)); }catch(e){}
 }
 export {
   BASE_STORE,

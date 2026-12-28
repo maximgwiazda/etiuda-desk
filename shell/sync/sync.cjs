@@ -91,6 +91,27 @@ const MEMBER = "[]";
 /* A category's fields are one item, "cat/<key>", holding what the layer says of it (removedCats as true): a version of it is kept and
    chosen whole, its name, colour and icon never apart. */
 const CAT = "cat/", CAT_FIELD = /^(catLabels(Pl|:[^/#[]+)?|catIcons|catColors|catRoles|customCats|catOver)$/; /* plant:cat-fields */
+/* A reply's or a scenario's edit and the record of what it was written over are one item, the record under OVER: settled apart, the edit
+   that stood could lose its record, and the next save would record the team's newer text as what it was written over. */
+const OVER = "~over", PAIRED = { overrides: "editOver", intentOverrides: "intentOver" }; /* plant:record-rides */
+const RECORDS = Object.values(PAIRED);
+/* An edit saved without a record was written over nobody knows what, and leaves saying so: left bare, the computer that takes it would
+   record the team's text of the day. It names the fields a save would keep, so the desk that takes it writes the same item back. */
+function unknownOver(edit) {
+  const keys = Object.keys(edit).filter(k => k !== "changedAt" && k !== "nextWas");
+  return keys.length ? { [OVER]: { r: null, was: Object.fromEntries(keys.map(k => [k, null])) } } : null; /* plant:record-unknown */
+}
+/* An item's value without its record, which by itself is no change that waits; `countHashes` notes that hash beside the item's own,
+   under a name no item has. */
+const BARE = "\u0001";
+function bare(v) {
+  if (v.indexOf('"' + OVER + '"') < 0) return v;
+  try { const j = JSON.parse(v); if (!plain(j) || !has(j, OVER)) return v; delete j[OVER]; return JSON.stringify(j); } catch { return v; }
+}
+function countHashes(out, item, v) {
+  const s = item.startsWith("k:") && typeof v === "string" ? bare(v) : v;
+  if (s !== v) out[item + BARE] = sha(s);
+}
 /* A set field's members {id: JSON text}, or null where the field is merged whole: not a set, or a list a member of which has no id of
    its own or shares one. */
 function membersOf(f, v) {
@@ -117,11 +138,16 @@ function fieldsOf(text) {
   const cat = k => cats[k] || (cats[k] = Object.create(null));
   for (const f of Object.keys(j).sort()) {
     if (f.indexOf("/") >= 0 || f.indexOf("#") >= 0 || f.indexOf("[") >= 0) return null;
+    if (RECORDS.indexOf(f) >= 0) continue;
+    const pair = has(PAIRED, f) ? PAIRED[f] : "", over = pair && plain(j[pair]) ? j[pair] : null;
+    const beside = (k, v) => !pair || !plain(v) ? v : Object.assign({}, v, over && has(over, k) ? { [OVER]: over[k] } : unknownOver(v));
     if (f === "removedCats" && Array.isArray(j[f]) && j[f].every(k => typeof k === "string" && k)) { for (const k of j[f]) cat(k)[f] = true; continue; }
     if (CAT_FIELD.test(f) && plain(j[f]) && Object.keys(j[f]).length) { for (const k of Object.keys(j[f])) cat(k)[f] = j[f][k]; continue; }
     const set = membersOf(f, j[f]);
     if (set) { for (const id of Object.keys(set)) out[f + MEMBER + id] = set[id]; }
-    else if (plain(j[f]) && Object.keys(j[f]).length) { for (const k of Object.keys(j[f])) out[f + "/" + k] = JSON.stringify(j[f][k]); }
+    else if (plain(j[f]) && Object.keys(j[f]).length) {
+      for (const k of Object.keys(j[f])) out[f + "/" + k] = JSON.stringify(beside(k, j[f][k]));
+    }
     else out[f] = JSON.stringify(j[f]);
   }
   for (const k of Object.keys(cats)) out[CAT + k] = JSON.stringify(cats[k]);
@@ -152,6 +178,17 @@ function layerText(items, key) {
     try { v = JSON.parse(items[item]); } catch { continue; }
     const list = out[rest.slice(0, at)], id = rest.slice(at + MEMBER.length);
     if (Array.isArray(list) && !list.some(x => x === id || (plain(x) && x.id === id))) list.push(v);
+  }
+  for (const f of Object.keys(PAIRED)) {
+    for (const k of Object.keys(plain(out[f]) ? out[f] : {})) {
+      if (!plain(out[f][k])) continue;
+      const edit = Object.assign({}, out[f][k]), rec = edit[OVER];
+      delete edit[OVER];
+      out[f][k] = edit;
+      if (!plain(rec)) continue;
+      if (!plain(out[PAIRED[f]])) out[PAIRED[f]] = Object.create(null);
+      out[PAIRED[f]][k] = rec;
+    }
   }
   /* Categories last, over a map standing empty as a whole field. */
   for (const item of Object.keys(items).sort()) {
@@ -294,8 +331,9 @@ function mergeOnce(o) {
   /* A catalog file found in a catalog folder just changed to (o.moved, and state.moved while one waits on its bytes) that differs from
      its entry is no edit made here: it is judged as a joining computer's file is, the store's version put in place and this one kept. */
   const moved = new Set((Array.isArray(o.moved) ? o.moved : []).concat(Array.isArray(st.moved) ? st.moved : []).filter(i => typeof i === "string" && i.startsWith("f:")));
-  /* This computer's own changes first: an item whose value is not the one its entry names was changed here. */
-  for (const item of new Set(Object.keys(ledger).concat(Object.keys(local), untouched, gone, first && before ? Object.keys(before) : []))) {
+  /* This computer's own changes first: an item whose value is not the one its entry names was changed here.
+     The second hash an item is held under (countHashes) is no item of its own. */
+  for (const item of new Set(Object.keys(ledger).concat(Object.keys(local), untouched, gone, first && before ? Object.keys(before).filter(i => !i.endsWith(BARE)) : []))) {
     const was = ledger[item], h = has(local, item) ? sha(local[item]) : null;
     if (h === null && heldBy(held, item)) continue; /* plant:held-kept */
     if (!was && gone.indexOf(item) >= 0) {
@@ -579,7 +617,7 @@ function createDeskBridge() {
    The relay's record of a file is the hash of the bytes it took. So each file written is noted beside its mirror with the items it
    held, the one the relay took kept among them, and what still waits is where the file's items differ from that one's. */
 const VERSIONS_KEPT = 6;
-const UNCOUNTED = /#(editBases|unanswered|editOver|intentOver|baseCards|suggestTaken|suggestOpen)(\/|\[\]|$)/;
+const UNCOUNTED = /#(editBases|unanswered|baseCards|suggestTaken|suggestOpen)(\/|\[\]|$)/;
 const NOTHING = new Set(["{}", "[]", "null", "\"\""].map(sha));
 /* The layer's fields a file for the team leader is built from. */
 const TEAM_FIELDS = /#(overrides|custom|removed|removedCats|intentCustom|intentOverrides|intentRemoved|catLabels|catLabelsPl|customCats|catRoles|catIcons|catColors|cardOrder|facts|who)(\/|\[\]|$)/;
@@ -597,8 +635,8 @@ function versionNote(file, rel, hash, items, keep) {
   catch (e) { console.error("etiuda: what was written for the sync could not be noted - " + e.message); }
 }
 function changedItems(cur, was) {
-  const at = (o, i) => (has(o, i) && !NOTHING.has(o[i]) ? o[i] : null);
-  const out = [...new Set(Object.keys(cur).concat(Object.keys(was)))].filter(i => !UNCOUNTED.test(i) && at(cur, i) !== at(was, i));
+  const at = (o, i) => (has(o, i + BARE) ? o[i + BARE] : has(o, i) && !NOTHING.has(o[i]) ? o[i] : null);
+  const out = [...new Set(Object.keys(cur).concat(Object.keys(was)))].filter(i => !i.endsWith(BARE) && !UNCOUNTED.test(i) && at(cur, i) !== at(was, i));
   /* A card added or removed moves the order too, which is that one change. */
   return out.length > 1 ? out.filter(i => !i.endsWith("#cardOrder")) : out;
 }
@@ -618,7 +656,7 @@ function markItems(marks) {
   const out = {}, key = String(marks && marks.key || "");
   if (LAYER_RE.test(key) && typeof marks.pack === "string") {
     const items = localItems({ [key]: marks.pack });
-    for (const i of Object.keys(items)) if (TEAM_FIELDS.test(i)) out[i] = sha(items[i]);
+    for (const i of Object.keys(items)) if (TEAM_FIELDS.test(i)) out[i] = sha(bare(items[i]));
   }
   for (const f of marks && Array.isArray(marks.flags) ? marks.flags : []) if (plain(f)) out["flag:" + f.card + "|" + f.r + "|" + f.lang] = sha(JSON.stringify(f));
   return out;
@@ -700,7 +738,7 @@ function createStoreSync(o) {
   /* What this computer holds now, by item's hash, what it holds back, and the time: what it held before it joined (mergeOnce). */
   function heldNow() {
     const local = o.local(), before = {}, held = local && typeof o.held === "function" ? o.held() : [];
-    for (const item of Object.keys(local || {})) before[item] = sha(local[item]);
+    for (const item of Object.keys(local || {})) { before[item] = sha(local[item]); countHashes(before, item, local[item]); }
     return { before: local ? before : null, beforeHeld: held.slice(), at: Math.floor(o.now()) };
   }
   /* An account seated on this computer, which has synced nothing: what the desk holds now is what it held before, and a change after it
@@ -787,7 +825,7 @@ function createStoreSync(o) {
     const rel = syncRel(o.me.id), doc = syncRead(own[rel] || "", o.me.id), took = tookOf(state.rt);
     if (!doc) return;
     const items = {};
-    for (const i of Object.keys(doc.items)) if (doc.items[i].h) items[i] = doc.items[i].h;
+    for (const i of Object.keys(doc.items)) if (doc.items[i].h) { items[i] = doc.items[i].h; countHashes(items, i, doc.items[i].v); }
     versionNote(mirrorOf(state.rt) + ".sent.json", rel, sha(own[rel]), items, took && took[rel] && took[rel].sha);
   }
   function write(io, own) {
@@ -1047,4 +1085,4 @@ function createStoreSync(o) {
 }
 
 module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, restoredOf, createDeskBridge, syncRead, syncText,
-  fieldsOf, layerText, versionsRead, versionNote, waitingItems, markItems, mergeOnce, unapplied, restoredBack, resolve, createStoreSync, STORE_TEAM, storeTeamDoc, storeChannelOptions, sha };
+  fieldsOf, layerText, versionsRead, versionNote, waitingItems, countHashes, markItems, mergeOnce, unapplied, restoredBack, resolve, createStoreSync, STORE_TEAM, storeTeamDoc, storeChannelOptions, sha };

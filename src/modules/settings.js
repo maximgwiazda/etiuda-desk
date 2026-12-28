@@ -588,7 +588,7 @@ function syncKeptName(v){
     const gone=mine.removedCats===true || (v.removed && syncCategoryBase(ns, cat)===undefined), used=gone && syncCategoryUsed(ns, cat);
     return Object.assign(got("cat:"+cat, syncCategoryName(ns, cat, mine), gone && !used ? "category" : ""), {blocked:used}); /* plant:category-used */
   }
-  const m=/^(overrides\/|editBases\/|unanswered\/|editOver\/|intentOver\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
+  const m=/^(overrides\/|editBases\/|unanswered\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
   if(!m) return null;
   const id=m[2], scenario=m[1].startsWith("intent");
   const gone=/removed\[\]$/i.test(m[1]) ? !v.removed : /custom\[\]$/i.test(m[1]) && v.removed;

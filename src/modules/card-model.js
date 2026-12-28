@@ -1,7 +1,7 @@
 import { cardFieldKey, cardFieldKeys, cardStorageKeys, CARD_PLAIN_FIELDS, CARD_BOOL_FLAGS, CARD_UNBOXED_FLAGS } from "./card-fields.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { uiLang } from "./ui-lang.js";
-import { BASE_M, pack, savePack } from "./pack.js";
+import { BASE_M, behindEdit, pack, revOf, savePack } from "./pack.js";
 import { cards, lang } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { v2AltLabel, v2PartText } from "./catalog-v2.js";
@@ -140,6 +140,11 @@ function overrideAgainstBase(base, full){
   if(!intentsEqualStored(full.intents, base.intents)) o.intents=full.intents;
   // Whole list replaces, and only a caller that holds one says anything about it.
   if("next" in full && !nextEqualStored(full.next, base.next)) o.next=Array.isArray(full.next)?full.next:[];
+  /* A computer behind the edit holds an older card, so a field saying what that card says can still be the person's change: each
+     field the edit already holds stays in it. */
+  const inUse=typeof hooks.storedCatalog==="function" ? revOf(hooks.storedCatalog()) : null;
+  const held=behindEdit(base.id, inUse) ? Object.keys((pack.overrides||{})[base.id]||{}) : [];
+  held.forEach(f=>{ if(f!=="changedAt" && !(f in o) && f in full) o[f]=CARD_BOOL_FLAGS.indexOf(f)>-1 ? (full[f]?1:0) : full[f]; }); /* plant:behind-keeps-held */
   // The catalog's ids when the list was replaced (card-chain.js), kept only beside a list.
   if(o.next && Array.isArray(full.nextWas)) o.nextWas=full.nextWas.map(String);
   return o;

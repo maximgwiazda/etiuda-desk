@@ -428,7 +428,9 @@ const SAMPLE_EDITIONS = [
   [257663, "dd09280ed2325bf2889827031d1768c824787313289a826c1439de8af81e344e"],
   [259249, "384f511b88c01531621552fb3fcc8acea3dd29e2861cc6ba97358ec63384d9a6"],
   [259349, "30246f8735c2ff07ee75a1d9d58df11ab442dbff5a97e988ec9c0e513a854b20"], /* never shipped: between two changes of one release; kept because the history walk names it as the edition before the next */
-  [259349, "4ea787d8ba64e0e73c4d95dccfa9108ddfa32103d026aaf3b59da5c6cf2aa58d"]
+  [259349, "4ea787d8ba64e0e73c4d95dccfa9108ddfa32103d026aaf3b59da5c6cf2aa58d"],
+  [259428, "1914e8426fc47363e26b63b491d769a979845da87dd638210285679c6044e2f0"], /* never shipped: between two changes of one release; kept because the history walk names it as the edition before the last */
+  [259584, "1702486a861f3baed0e16a9d96fcaad266e624f46306ff069505fa66ea5d9ec0"]
 ];
 /* NEVER COUNTED AHEAD OF ANOTHER CATALOG, the second half of the ruling above: the sample goes to
    the end of every list of candidates, so a folder holding one real catalog opens that one and a

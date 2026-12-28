@@ -13,7 +13,7 @@ import { greetTable } from "./greeting.js";
 import { cardInActiveCats } from "./card-counts.js";
 import { catHash } from "./cat-identity.js";
 import { cardHitsSelectedIntent, cardIntentLinks, relevanceRank } from "./card-intent.js";
-import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, parts } from "./card-model.js";
+import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, noteFor, parts } from "./card-model.js";
 import { deskContext, fill, fillForCopy, intentFieldAt, intentNavName } from "./intent-text.js";
 import { bumpUseCount, copiedToastMsg, missingBlockMsg, notReadyMsg, readyText } from "./list-pointer.js";
 import { eLastRecent, eNoteRecent } from "./recency.js";
@@ -82,6 +82,8 @@ function pickRow(m,l,ps,vi){
   const row={id:String(m.id), vi:vi, t:cardTitle(m), x:pickExcerpt(ps[vi],pickWordsOf(m,l,ps[vi])), tag:tag, mark:pickMark(l,ps[vi])};
   if(cardCommits(m)) row.commits=1;
   if(isFavourite(m.id)) row.fav=1;
+  const note=noteFor(m);
+  if(note) row.note=note;
   return row;
 }
 /* AT REST THE REPLIES THIS DESK COPIES LATELY COME FIRST, most copied first, the rest in the desk's

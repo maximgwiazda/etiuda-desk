@@ -269,9 +269,9 @@ eq("fc40", [byTitle("Mr Kowalski", "pl", "m"), byTitle("Mrs Smith", "pl", "f"), 
   "a title typed in the other language takes the reply's in the address, by Etiuda's own and a team's alike; one of the reply's own, one that tells no gender and the genitive stay");
 const bySurname = { list: [{ name: "NAME_VOCATIVE", rules: V.varAddressRules("titleSurname", "titleSurname") }] };
 const addressed = (pax, gender) => say("{NAME_VOCATIVE}", "en", { pax, gender, vars: bySurname });
-eq("fc41", [addressed("Anna \u{1F600}", "f"), addressed("Anna (Kowalska)", "f"), addressed("Anna Nowak 123", "f"), addressed("Marek Nowak, PhD", "m"),
-  addressed("Marek Nowak MD", "m")], ["Anna", "Ms Kowalska", "Ms Nowak", "Mr Nowak", "Mr Nowak"],
-  "an emoji, a number, a bracket and a degree are no surname, and with none left the first name is written");
+eq("fc41", [addressed("Anna \u{1F600}", "f"), addressed("Anna (Kowalska)", "f"), addressed("Anna Nowak (VIP)", "f"), addressed("Anna (Ania) Nowak", "f"), addressed("Anna Nowak 123", "f"), addressed("Marek Nowak, PhD", "m"),
+  addressed("Marek Nowak MD", "m")], ["Anna", "Anna", "Ms Nowak", "Ms Nowak", "Ms Nowak", "Mr Nowak", "Mr Nowak"],
+  "an emoji, a number, whatever stands in brackets and a degree are no surname, and with none left the first name is written");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 /* The words a picked file carries: import refuses each former spelling with what to write instead, in a body, a scenario form
    and a rule's words alike; the same file without it reads, and handed over at boot, as a desk's own, it still opens. */

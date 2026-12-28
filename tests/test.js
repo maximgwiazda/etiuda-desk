@@ -1123,8 +1123,8 @@ function tourActTests() {
   own.t = s => s;
   eq("every title and body of the tour reads Polish, on the desk and in a browser, with and without the wheel",
     [...new Set(untranslated)], []);
-  /* WHERE THE TOUR SAYS A PERSON'S THINGS STAY is where they stay on that host, in both languages: the desk keeps
-     them on this computer and a browser in itself, so no step names the other host's place. */
+  /* WHERE THE TOUR SAYS A PERSON'S THINGS STAY is where they stay on that host, in both languages: the desk's copies
+     travel with sync, so it names no place for Quick facts, a browser names itself, and no step names the other's. */
   const misplaced = [], factsSays = [];
   [[true, "X", true], [true, "X", false], [false, "", true]].forEach(([host, dir, wheel]) => {
     Object.assign(own, { eHost: () => host, eCatalogFolderShort: () => dir, wheelShown: () => wheel, esc: s => s });
@@ -1139,8 +1139,8 @@ function tourActTests() {
     });
   });
   own.t = s => s;
-  eq("the tour names where a person's things stay as the host keeps them: the Quick facts step on each host and language, and no step the other host's place",
-    [misplaced, factsSays], [[], [true, true, true, true, true, true]]);
+  eq("the tour names a place for a person's things only where they stay there: the Quick facts step in a browser alone, on each language, and no step the other host's place",
+    [misplaced, factsSays], [[], [false, false, false, false, true, true]]);
   /* THE LOAD STEP NAMES NO SAMPLE BUTTON, because the empty desk draws none: asked on a desk, where the step once
      named one, in both languages. */
   Object.assign(own, { eHost: () => true, eCatalogFolderShort: () => "X", esc: s => s });
@@ -1268,11 +1268,9 @@ function quickFactsDefaultTests() {
     "fees, deadlines, links, anything used often.",
     "",
     "A catalog can bring its own,",
-    "and loading it replaces what is here.",
-    "",
-    "What is typed here stays on this computer.",
+    "shown here while it is in use.",
   ].join("\n");
-  const EN_WEB = EN_APP.replace("stays on this computer.", "stays in this browser.");
+  const EN_WEB = EN_APP + "\n\nWhat is typed here stays in this browser.";
   const PL_APP = [
     "Szybkie fakty można uzupełnić samodzielnie.",
     "",
@@ -1280,11 +1278,9 @@ function quickFactsDefaultTests() {
     "opłaty, terminy, linki, wszystko, czego często się używa.",
     "",
     "Katalog może zawierać własne,",
-    "a jego wczytanie zastępuje to, co jest tutaj.",
-    "",
-    "To, co się tu wpisze, zostaje na tym komputerze.",
+    "widoczne tutaj, gdy jest w użyciu.",
   ].join("\n");
-  const PL_WEB = PL_APP.replace("zostaje na tym komputerze.", "zostaje w tej przeglądarce.");
+  const PL_WEB = PL_APP + "\n\nTo, co się tu wpisze, zostaje w tej przeglądarce.";
 
   const run = (src, host, lang, packFacts) => {
     const decls = [
@@ -3484,7 +3480,7 @@ function markLab(o) {
   const tour = lift("tour.js", read("tour.js")), open = lift("on-open.js", read("on-open.js"));
   const slices = [extractDecl(tour, "const TOUR_AUTO_MS="), extractDecl(tour, "function maybeStartTour("),
     extractDecl(open, "let eReadyDone="), extractDecl(open, "let lastGreet;"), extractDecl(open, "function markEReady("),
-    extractDecl(open, "function deskLaunch("), extractDecl(open, "function wireOnOpen(")];
+    extractDecl(open, "function dayKey("), extractDecl(open, "function deskLaunch("), extractDecl(open, "function wireOnOpen(")];
   let clock = 0, seq = 0, frames = [], timers = [], landed = null, waiting = [];
   const log = [], warms = [], focuses = [], bodyClasses = new Set();
   const sb = {
@@ -3503,7 +3499,7 @@ function markLab(o) {
     joinStands: () => false, heedJoin: () => {},
     startTour: () => log.push(["tour", Math.round(clock)]),
     applyUiLang: () => log.push(["repaint", Math.round(clock)]),
-    focusFirstEntryOnOpen: () => {}, focusEmptyLoadOnOpen: () => focuses.push(Math.round(clock)), greeting: () => "", dayPart: () => 0, render: () => {},
+    focusFirstEntryOnOpen: () => {}, focusEmptyLoadOnOpen: () => focuses.push(Math.round(clock)), greeting: () => "", dayPart: () => 0, clockWords: () => "", render: () => {},
     warmMenu: () => warms.push(Math.round(clock)),
     /* a desk past the first-opening sign-in: no screen to show, so nothing waits on it */
     bootFirstSignin: () => {}, firstSigninStands: () => false, onFirstSigninClosed: fn => fn()
@@ -3733,7 +3729,7 @@ function launchLab(o) {
     .replace(/export\s*\{[^}]*\};?\s*$/, "");
   if (o.open) {
     const openFile = fs.readFileSync(path.join(E.ROOT, "src", "modules", "on-open.js"), "utf8");
-    src += "\n" + ["let eReadyDone=", "let lastGreet;", "function markEReady(", "function deskLaunch(", "function wireOnOpen("]
+    src += "\n" + ["let eReadyDone=", "let lastGreet;", "function markEReady(", "function dayKey(", "function deskLaunch(", "function wireOnOpen("]
       .map(m => extractDecl(openFile, m)).join("\n");
   }
   let clock = 0, seq = 0, frames = [], timers = [];
@@ -3837,7 +3833,7 @@ function launchLab(o) {
     sb.afterShown = fn => fn();
     sb.focusFirstEntryOnOpen = () => {};
     sb.focusEmptyLoadOnOpen = () => {};
-    sb.greeting = () => ""; sb.dayPart = () => 0;
+    sb.greeting = () => ""; sb.dayPart = () => 0; sb.clockWords = () => "";
     sb.render = () => {};
     sb.warmMenu = () => {};
     sb.bootFirstSignin = () => {}; sb.firstSigninStands = () => false; sb.onFirstSigninClosed = fn => fn(); /* no first sign-in to show */
@@ -4348,7 +4344,7 @@ function launchFollowsTests() {
     doc.querySelectorAll = s => (s === '[role="dialog"]' && o.shownDialog ? [{ getClientRects: () => [{}] }] : []);
     const sb = { document: doc, requestAnimationFrame: fn => frames.push(fn), setTimeout: () => 0, setInterval: () => 0,
       ssGet: () => "1", ssSet: () => {}, mgReduceMotion: () => false, markCovered: () => false,
-      afterShown: fn => fn(), greeting: () => "", dayPart: () => 0, render: () => {}, applyUiLang: () => {}, warmMenu: () => {},
+      afterShown: fn => fn(), greeting: () => "", dayPart: () => 0, clockWords: () => "", render: () => {}, applyUiLang: () => {}, warmMenu: () => {},
       bootFirstSignin: () => {}, firstSigninStands: () => false, onFirstSigninClosed: fn => fn(), /* no first sign-in to show */
       launchMark: () => ({}), setEntrySel: () => {}, dialogStanding: () => !!o.dialog,
       listEntryEls: () => (o.cards ? [{ dataset: { v: "0" }, closest: () => ({ dataset: { id: "c1" } }) }] : []),

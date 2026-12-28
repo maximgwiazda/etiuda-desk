@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 111;
+const EXPECTED = 119;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -195,6 +195,78 @@ try {
   check(V.varResolve(def, f2, "de", "en").text === "within the hour, Anna", "2c a language the rule does not write falls back to the primary's words");
   check(V.varRuleAt({ rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: {} }] }, facts) === -1,
     "2d a definition with no rule that holds writes nothing rather than guessing");
+
+  /* "After X and before Y", Y the earlier, runs past midnight or the year's end; a comparison left blank holds for nobody. */
+  const span = M => {
+    const two = (fact, a, b, ...more) => ({ when: [{ fact, op: "after", value: a }, { fact, op: "before", value: b }, ...more] });
+    const at = (r, f) => M.ruleHolds(r, f), h = m => ({ minutes: m, weekday: "5" }), d = x => ({ date: x });
+    const night = two("time", "22:00", "06:00"), year = two("date", "12-20", "01-07"), day = two("time", "09:00", "17:00");
+    const friday = two("time", "22:00", "06:00", { fact: "weekday", op: "is", value: "5" });
+    return [at(night, h(1380)), at(night, h(120)), at(night, h(720)), at(year, d("12-28")), at(year, d("01-03")), at(year, d("06-01")),
+      at(day, h(720)), at(day, h(1200)), at(friday, h(120)), at(friday, { minutes: 120, weekday: "6" })].map(Number).join("");
+  };
+  const blank = M => [["first", "is", ""], ["first", "isnot", ""], ["first", "oneof", []], ["first", "oneof", [""]], ["weekday", "isnot", []],
+    ["intent", "isnot", ""], ["intents", "is", ""]].map(([fact, op, value]) => Number(M.ruleHolds({ when: [{ fact, op, value }] },
+    { first: "", weekday: "2", intentIds: ["t-a"], intents: 0 }))).join("");
+  const mends = [["2e", "plant:span-wraps", span, "1101101010", "a pair of times or dates whose end comes first runs past midnight or the year's end, the weekday beside it the calendar day's"],
+    ["2f", "plant:blank-never", blank, "0000000", "a comparison left blank holds for nobody, is not included"]];
+  for (const [n, mark, ask, want, words] of mends) {
+    check(ask(V) === want, n + " " + words + ": " + ask(V));
+    if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN " + mark + " turns " + n + " red (ETIUDA_PLANTS=off)"); continue; }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-vars-plant-")), file = path.join(dir, "variables.mjs");
+    const src = fs.readFileSync(path.join(ROOT, "src", "modules", "variables.js"), "utf8").split("\n");
+    const lines = src.filter(l => !l.includes(mark));
+    fs.writeFileSync(file, lines.join("\n"));
+    const got = lines.length === src.length - 1 ? ask(await import(pathToFileURL(file).href)) : "no line marked " + mark;
+    check(got !== want && got.length === want.length, "p " + n + " lifting " + mark + " turns " + n + " red: " + got);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  /* ---- 2g, 2h. the list's signature over many replies, and the half-minute look ------------- */
+  const langsOf = async from => {
+    const at = n => import(from ? pathToFileURL(path.join(from, n)).href : MOD(n));
+    const [D2, V2, R2, O2] = [await at("dom.js"), await at("variables.js"), await at("rail-list.js"), await at("on-open.js")];
+    D2.grabDom(); return { D2, V2, R2, O2 };
+  };
+  const byHour = { list: [{ name: "WHEN", rules: [{ when: [{ fact: "time", op: "before", value: "15:00" }], write: { en: "today", pl: "dzisiaj" } },
+    { when: [], write: { en: "tomorrow", pl: "jutro" } }] }] };
+  /* How often the clock is read tells how often the test text is filled. */
+  const filled = async ({ D2, V2, R2 }) => {
+    V2.setCatalogVariables(byHour); world({});
+    const Kept = globalThis.Date;
+    let read = 0;
+    globalThis.Date = class extends Kept { constructor(...a) { super(...a); read++; } };
+    const many = async n => { await null; read = 0; for (let i = 0; i < n; i++) R2.cardFillKey({ en: "Hello {AGENT} " + i + ".", pl: "" }); return read; };
+    const one = await many(1), forty = await many(40);
+    globalThis.Date = Kept;
+    const m = { en: "Hello {PAX}.", pl: "" }, before = R2.cardFillKey(m);
+    D2.pax.value = "Adam";
+    const after = R2.cardFillKey(m), pl = R2.cardFillKey({ en: "{PAX}", pl: "{PAX}", lockLang: "pl" });
+    V2.setCatalogVariables(null);
+    return { once: one > 0 && forty === one, moves: before !== after && after !== pl, one, forty };
+  };
+  const looked = async ({ V2, O2 }) => {
+    V2.setCatalogVariables(byHour);
+    const key = h => { world({ clock: [h, 20, 2026, 9, 6] }); return O2.dayKey(); };
+    const got = { same: key(14) === key(14), moved: key(14) !== key(15) };
+    V2.setCatalogVariables(null);
+    return got;
+  };
+  const here = await langsOf(null);
+  const seen = await filled(here);
+  check(seen.once && seen.moves, "2g the test text is filled once for each language in a turn, and a typed name still moves it: " + JSON.stringify(seen));
+  const hour = await looked(here);
+  check(hour.same && hour.moved, "2h the half-minute look sees a rule's words change with the hour, the part of the day the same: " + JSON.stringify(hour));
+  for (const [n, file, mark, red] of [["2g", "rail-list.js", "plant:fill-once", async M => !(await filled(M)).once],
+    ["2h", "on-open.js", "plant:clock-words", async M => !(await looked(M)).moved]]) {
+    if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN " + mark + " turns " + n + " red (ETIUDA_PLANTS=off)"); continue; }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-vars-plant-"));
+    fs.cpSync(path.join(ROOT, "src", "modules"), dir, { recursive: true });
+    const src = fs.readFileSync(path.join(dir, file), "utf8").split("\n"), lines = src.filter(l => !l.includes(mark));
+    fs.writeFileSync(path.join(dir, file), lines.join("\n"));
+    check(lines.length === src.length - 1 && await red(await langsOf(dir)), "p " + n + " lifting " + mark + " turns " + n + " red");
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 
   /* ---- 3. the inline form ------------------------------------------------------------------ */
   const gdef = V.varBuiltin("GENDER");
@@ -634,11 +706,11 @@ try {
   world({ name: "Mrs Jordan Smith" }); G.syncGenderGlyph();
   check(said()[0] === "f" && said()[2] === "Gender, read from the name. A click or the wheel changes it.",
     "18d the glyph says female, read from the name: " + JSON.stringify(said()));
-  const women = readAs(["Sarah Jones", "Jennifer Smith", "Dorothy", "Mary-Ann Lee", "Carol", "Nour", "Nur", "Brandon"]);
+  const women = readAs(["Sarah Jones", "Jennifer Smith", "Dorothy", "Mary-Ann Lee", "Carol", "Nour", "Nur", "Joan Puig", "Brandon"]);
   world({ name: "Sarah Jones" });
   const sarah = I.fill(gendered, card("x"), false, "pl");
-  check(women === "Sarah Jones=f, Jennifer Smith=f, Dorothy=f, Mary-Ann Lee=f, Carol=n, Nour=n, Nur=n, Brandon=m" && sarah === "Sarah; Sarah; Pani.",
-    "18g a woman's name that no ending tells reads female at the glyph, Carol, Nour and Nur read open, and an unlisted consonant ending stays male: "
+  check(women === "Sarah Jones=f, Jennifer Smith=f, Dorothy=f, Mary-Ann Lee=f, Carol=n, Nour=n, Nur=n, Joan Puig=n, Brandon=m" && sarah === "Sarah; Sarah; Pani.",
+    "18g a woman's name that no ending tells reads female at the glyph, Carol, Nour, Nur and Joan read open, and an unlisted consonant ending stays male: "
     + JSON.stringify([women, sarah]));
   /* 18g's plant, in a scratch copy of the modules: the women's table says nothing to the glyph. */
   if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN plant:gd-women turns 18g red (ETIUDA_PLANTS=off)"); }

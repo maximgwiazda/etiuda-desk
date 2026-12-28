@@ -10,7 +10,7 @@ The pencil above opens them for editing:
 fees, deadlines, links, anything used often.
 
 A catalog can bring its own,
-and loading it replaces what is here.
+shown here while it is in use.
 
 What is typed here stays in this browser.`;
 let FACTS=FACTS_BUILT_IN;

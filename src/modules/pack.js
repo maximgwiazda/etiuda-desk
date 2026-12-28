@@ -288,6 +288,13 @@ function keepBasesFrom(list){
   writePack();
 }
 function keepOver(){ if(typeof hooks.keepEditsOver==="function") hooks.keepEditsOver(); }
+const revOf=c=>c && c.rev!=null && Number.isFinite(+c.rev) ? +c.rev : null;
+/* Whether a catalog at `rev` is older than one this desk's edit of reply `id` was written over, kept over or asked about in, on another
+   computer. Such a computer neither settles the edit nor makes it an own reply. */
+function behindEdit(id,rev){
+  const o=(pack.editOver||{})[id]||{}, q=(pack.unanswered||{})[id]||{};
+  return rev!=null && [o.r,o.kept,q.r].some(r=>r!=null && r>rev);
+}
 function savePack(dirtyIds){
   const was=ePackEpoch;
   ePackEpoch++;
@@ -409,6 +416,6 @@ export {
   countsAt, keepBasesFrom, saveStats, flushStats, setStatsFlush,
   packSnapshot,
   packUndoFor,
-  BASE_CATS, BASE_M, catalogCardId, rebuildBaseCards, retiredCards, pack, loadPack, resetPack, takePack,
+  BASE_CATS, BASE_M, behindEdit, revOf, catalogCardId, rebuildBaseCards, retiredCards, pack, loadPack, resetPack, takePack,
   syncSaveNotice, showDeskNotices, eNotice, hangNotice, dropNotice, whoOptions, isFavourite, isIntentFavourite,
 };

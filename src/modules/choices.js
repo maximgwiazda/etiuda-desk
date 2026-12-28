@@ -4,7 +4,8 @@
 import { pack, packSnapshot, packUndoFor, savePack } from "./pack.js";
 import { baseCard, cardTitle, findCard, splitPartsRaw } from "./card-model.js";
 import { takeAsked } from "./card-carry.js";
-import { keptOver } from "./edit-over.js";
+import { keptOver, revOf } from "./edit-over.js";
+import { storedCatalog } from "./catalog.js";
 import { cardFieldKey } from "./card-fields.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { v2PartText } from "./catalog-v2.js";
@@ -16,13 +17,19 @@ import { originOf } from "./dom.js";
 import { cssEsc } from "./css-esc.js";
 import { hooks } from "./hooks.js";
 
-/** The open question for reply `m` in language `L`, or null: only while their words still differ from the catalog's. */
+/** The open question for reply `m` in language `L`, or null: only while their words differ from the catalog's, and the catalog's
+ *  from the text they were written over. A computer behind the question holds an older text, and offers none. */
 function choiceOf(m,L){
   const key=cardFieldKey("body",L), rec=(pack.unanswered||{})[m && m.id], o=(pack.overrides||{})[m && m.id];
   if(!key || !rec || !rec.was || !(key in rec.was) || !o || o[key]==null) return null;
   const base=baseCard(m.id);
-  if(!base || String(base[key]==null?"":base[key])===String(o[key])) return null;
-  return {key:key, was:String(rec.was[key]), now:String(base[key]==null?"":base[key]), base:base, r:rec.r};
+  if(!base) return null;
+  const theirs=String(base[key]==null?"":base[key]), over=String(rec.was[key]);
+  if(theirs===String(o[key])) return null;
+  if(theirs===over) return null; /* plant:older-offers-nothing */
+  const rev=revOf(storedCatalog());
+  if(rev!=null && rec.r!=null && rec.r>rev) return null; /* plant:ahead-offers-nothing */
+  return {key:key, was:over, now:theirs, base:base, r:rec.r};
 }
 function hasChoice(id){
   const m=findCard(id);
@@ -55,7 +62,7 @@ function answerChoice(id,key,take){
   const title=cardTitle(findCard(id)||{}), marks=editionMarks(), held=marks ? JSON.stringify(marks) : null;
   const before=packSnapshot();
   if(take) takeAsked(id,key,rec);
-  else { delete rec.was[key]; keptOver(id,key,(baseCard(id)||{})[key]); }
+  else { delete rec.was[key]; keptOver(id,key,(baseCard(id)||{})[key],revOf(storedCatalog())); }
   const left=Object.keys(rec.was).length;
   if(!left) delete pack.unanswered[id];
   const back=packUndoFor(before);
