@@ -690,7 +690,8 @@ legs.op23 = async () => {
   const page = await desk(EMPTY({ view: { sealed: null, join: null, joined: null, leads: [row(NEW, { awaitsEdition: true })] } }), { empty: true });
   await page.evaluate(() => { document.hasFocus = () => false; });
   await set(page, {});
-  await set(page, { files: [CAT_NEW.row] });
+  /* the shell stops awaiting the moment the file is in the mirror, so the listing arrives with the wait over */
+  await set(page, { files: [CAT_NEW.row], view: { sealed: null, join: null, joined: null, leads: [row(NEW)] } });
   await sleep(1500);
   const notes = (await asked(page)).filter(x => x.indexOf("notify ") === 0), toast = await page.evaluate(() => (document.querySelector("#toast") || {}).textContent || "");
   check(!notes.length && toast.indexOf("ready to open") < 0, "op23 a new team's first catalog on an empty desk is not announced as ready to open", { notes, toast });
@@ -702,7 +703,7 @@ const PLANTS = {
   op20: ["libraryOpenedFor.add(l.team);", "return;"],
   op21: ["} else if (manyMayStand() && !otherUp(null)) openManyBubble(l);", "} else if (!otherUp(null)) openManyBubble(l);"],
   op22: ["if (first || known.size !== size) {", "if (false) {"],
-  op23: ["if (wholeThingEmpty() && l.awaitsEdition) return;", ""],
+  op23: ["if (wholeThingEmpty() && (l.awaitsEdition || !size && known.size === 1)) return;", ""],
 };
 const wanted = k => !process.argv[2] || process.argv.slice(2).indexOf(k) >= 0;
 async function plant(k, from, to) {

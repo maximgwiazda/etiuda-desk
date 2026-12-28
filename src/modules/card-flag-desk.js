@@ -165,7 +165,8 @@ function sendFlag(id, text, base){
   const v=String(text).replace(/[\u0000-\u001f\u007f]+/g," ").trim().slice(0,500);
   const f=cardFlag(id);
   if(f && f.state==="sent"){
-    if(v===f.note) return true;
+    /* An empty box over a flag that arrived while the bubble stood takes nothing from it. */
+    if(v===f.note || (base===null && !v)) return true;
     const changed=flagNote(id, v);
     if(changed && changed.refused){ toastRefusal(t("The description could not be saved on this computer. The report itself was kept.")); return false; }
     return true;
@@ -180,7 +181,7 @@ function sendFlag(id, text, base){
   if(got && !got.refused) return true;
   if(got && got.refused==="full") toastRefusal(t("Not sent: 100 of your reports are open, which is the limit. Withdrawing one makes room."));
   else if(got && got.refused==="not-written") toastRefusal(t("Not sent: the report could not be saved on this computer."));
-  else { if(got && got.refused==="not-offered") offered=null; closeFlagBubbles(true); }
+  else { if(got && got.refused==="not-offered") offered=null; toastRefusal(t("Not sent: this reply can no longer be reported.")); }
   return false;
 }
 /* The bubble that sends: nothing leaves before Send, and an answer on the reply is told as seen only then. Over a report

@@ -1408,6 +1408,7 @@ UI_STRINGS.pl={
   "Description (optional)":"Opis (nieobowiązkowo)",
   "Report withdrawn":"Wycofano zgłoszenie",
   "Not sent: 100 of your reports are open, which is the limit. Withdrawing one makes room.":"Nie wysłano: otwartych jest już 100\u00a0zgłoszeń, czyli tyle, ile wynosi limit. Wycofanie jednego zwolni miejsce.",
+  "Not sent: this reply can no longer be reported.":"Nie wysłano: tej odpowiedzi nie można już zgłosić.",
   "Not sent: the report could not be saved on this computer.":"Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze.",
   "The description could not be saved on this computer. The report itself was kept.":"Nie udało się zapisać opisu na tym komputerze. Samo zgłoszenie zostało zachowane.",
   "The description was not sent: this report is already closed.":"Nie wysłano opisu: to zgłoszenie jest już zamknięte.",

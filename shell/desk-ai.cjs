@@ -364,17 +364,20 @@ function numbersOf(text) {
     const w = tokens[i], alone = /^(?:tysiąc|milion)$/.test(w);
     if (numberWord(w) === undefined && !alone) continue;
     /* A compound is added up: "two thousand five hundred", "one hundred and twenty", "dwa tysiące pięćset". */
-    let total = alone ? NUM_TIMES[w] : 0, part = alone ? 0 : numberWord(w);
+    let total = alone ? NUM_TIMES[w] : 0, part = alone ? 0 : numberWord(w), scale = total;
     const said = [w];
     for (;;) {
       const t = tokens[i + 1];
       if (t === "hundred" && part > 0 && part < 100) part *= 100;
-      else if (t !== "hundred" && part > 0 && Object.prototype.hasOwnProperty.call(NUM_TIMES, t)) { total += part * NUM_TIMES[t]; part = 0; }
+      else if (t !== "hundred" && part > 0 && Object.prototype.hasOwnProperty.call(NUM_TIMES, t)) { scale = NUM_TIMES[t]; total += part * scale; part = 0; }
       else {
         const and = t === "and" && (part ? part % 100 === 0 : total > 0) ? 1 : 0;
         const n = numberWord(tokens[i + 1 + and]);
         const room = !part ? (total ? 1000 : 0) : part % 100 === 0 ? 100 : part >= 20 && part % 10 === 0 ? 10 : 0;
         if (n === undefined || !(n > 0 && n < room)) break;
+        /* "between one thousand and two thousand": two numbers, the second as large in kind as the first. */
+        const times = and ? tokens[i + 3] : "";
+        if (Object.prototype.hasOwnProperty.call(NUM_TIMES, times) && (part ? times === "hundred" : NUM_TIMES[times] >= scale)) break; /* plant:reword-range */
         if (and) said.push(tokens[++i]);
         part += n; /* plant:reword-compound */
       }

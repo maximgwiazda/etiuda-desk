@@ -1772,7 +1772,8 @@ await block(async () => {
   const same = [["Your reference is 40 11 22.", "Your reference is 401122."], ["Your reference is 40 11 22.", "Your reference is 40-11-22."],
     ["Opłata wynosi 1.200 zł.", "Opłata to 1200 zł."], ["Spotkanie o 9.00.", "Spotkanie o godzinie 9."], ["Meet at 9:00.", "Meet at 9."],
     ["Two thousand five hundred pounds.", "£2,500."], ["One hundred and twenty days.", "120 days."],
-    ["Dwa tysiące pięćset złotych.", "2500 złotych."], ["Sto dwadzieścia dni.", "120 dni."], ["I have 1 question.", "I have one question."]];
+    ["Dwa tysiące pięćset złotych.", "2500 złotych."], ["Sto dwadzieścia dni.", "120 dni."], ["I have 1 question.", "I have one question."],
+    ["Between one thousand and two thousand.", "1000 to 2000."], ["One hundred and two hundred.", "100 and 200."], ["One thousand and two hundred.", "1200."]];
   const moved = [["Your reference is 40 11 22.", "Your reference is 40 22 11.", "40 11 22>40 22 11"], ["Open 9-17.", "Open 9-18.", "17>18"],
     ["It weighs 1,5 kg.", "It weighs 15 kg.", "1,5>15"], ["Within one week.", "In a week.", "one>"], ["Twenty one days.", "20 days.", "twenty one>20"]];
   const quiet = [], said = [];

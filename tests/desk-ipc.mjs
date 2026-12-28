@@ -2672,10 +2672,11 @@ try {
     d7Unsigned = madeNotes.length === notesBeforeUnsigned;
     if (!d7Unsigned) d7UnsignedWhy = JSON.stringify({ notesAdded: madeNotes.length - notesBeforeUnsigned });
 
-    // 4. New team catalog in listing toasts once; the team's first listing, empty here, announces nothing
-    if (typeof CO.onCatalogListing === "function") CO.onCatalogListing([]);
+    // 4. New team catalog in listing toasts once; the team's first listing announces nothing
+    const listed = { name: "catalog-first.ec", id: "k-team-first", sha: "sha-first-1", rev: 1, mtime: Date.now(), leadSigned: true };
+    if (typeof CO.onCatalogListing === "function") CO.onCatalogListing([listed]);
     const notesBeforeListing = madeNotes.length;
-    const newListing = [{ name: "catalog-gamma.ec", id: "k-team-gamma", sha: "sha-gamma-1", rev: 1, mtime: Date.now(), leadSigned: true }];
+    const newListing = [listed, { name: "catalog-gamma.ec", id: "k-team-gamma", sha: "sha-gamma-1", rev: 1, mtime: Date.now(), leadSigned: true }];
     if (typeof CO.onCatalogListing === "function") {
       CO.onCatalogListing(newListing);
     }

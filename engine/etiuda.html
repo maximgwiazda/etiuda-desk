@@ -11019,6 +11019,7 @@ What is typed here stays in this browser.`;
     "Description (optional)": "Opis (nieobowiązkowo)",
     "Report withdrawn": "Wycofano zgłoszenie",
     "Not sent: 100 of your reports are open, which is the limit. Withdrawing one makes room.": "Nie wysłano: otwartych jest już 100 zgłoszeń, czyli tyle, ile wynosi limit. Wycofanie jednego zwolni miejsce.",
+    "Not sent: this reply can no longer be reported.": "Nie wysłano: tej odpowiedzi nie można już zgłosić.",
     "Not sent: the report could not be saved on this computer.": "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze.",
     "The description could not be saved on this computer. The report itself was kept.": "Nie udało się zapisać opisu na tym komputerze. Samo zgłoszenie zostało zachowane.",
     "The description was not sent: this report is already closed.": "Nie wysłano opisu: to zgłoszenie jest już zamknięte.",
@@ -21434,7 +21435,7 @@ What is typed here stays in this browser.`;
     const v = String(text2).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 500);
     const f = cardFlag(id);
     if (f && f.state === "sent") {
-      if (v === f.note) return true;
+      if (v === f.note || base === null && !v) return true;
       const changed = flagNote(id, v);
       if (changed && changed.refused) {
         toastRefusal(t("The description could not be saved on this computer. The report itself was kept."));
@@ -21453,7 +21454,7 @@ What is typed here stays in this browser.`;
     else if (got && got.refused === "not-written") toastRefusal(t("Not sent: the report could not be saved on this computer."));
     else {
       if (got && got.refused === "not-offered") offered = null;
-      closeFlagBubbles(true);
+      toastRefusal(t("Not sent: this reply can no longer be reported."));
     }
     return false;
   }
@@ -48195,7 +48196,7 @@ What is typed here stays in this browser.`;
       lsSet(TOLD_KEY, JSON.stringify(told2));
     }
     if (first || lsGet("eNotifyCatalogOff") === "1" || teamOrder() || arriving) return;
-    if (wholeThingEmpty() && l.awaitsEdition) return;
+    if (wholeThingEmpty() && (l.awaitsEdition || !size && known.size === 1)) return;
     for (const f of fresh) {
       const lead = l.lead || "";
       const title = lead ? t("A new catalog from {LEAD}").split("{LEAD}").join(lead) : t("A new catalog from the team leader");
