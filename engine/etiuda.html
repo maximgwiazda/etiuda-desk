@@ -15638,13 +15638,15 @@ What is typed here stays in this browser.`;
       def: { code: "KeyT", key: "t", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       inField: 1
     },
-    /* Fixed: keydown.js matches Ctrl+W itself, after the loop, so it is listed and no other command takes it. */
+    /* Fixed: keydown.js matches Ctrl+W itself, after the loop, so it is listed and no other command takes it. `host`: listed under the desktop
+       host alone, for in a browser the chord closes the browser's own tab. */
     {
       id: "tabClose",
       label: "Close tab",
       def: { code: "KeyW", key: "w", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       inField: 1,
-      fixed: 1
+      fixed: 1,
+      host: 1
     },
     {
       id: "quickFacts",
@@ -28293,7 +28295,7 @@ What is typed here stays in this browser.`;
     return foldAccents(s);
   }
   function scMatch(d, q) {
-    return !q || scFold(t(d.label) + " " + (d.hint ? t(d.hint) : "")).indexOf(q) >= 0;
+    return (!d.host || !!eHost()) && (!q || scFold(t(d.label) + " " + (d.hint ? t(d.hint) : "")).indexOf(q) >= 0);
   }
   function shortcutsShown(q) {
     return SC_DEFS.filter((d) => scMatch(d, q)).length;
@@ -30780,6 +30782,14 @@ What is typed here stays in this browser.`;
       const from = originOf(resetBtn, () => $("#factsEditBtn"));
       const was = pack.facts, over = pack.factsBase;
       const at = eLayer(), typed2 = ta ? ta.value : null, began = factsTyped;
+      const typedBack = () => {
+        const since = factsDrafts.get(at);
+        if (began && typed2 != null && typed2 !== began.was) {
+          const text2 = since ? mergeFacts(since.was, since.text, typed2).text : typed2;
+          factsDrafts.set(at, { text: text2, was: began.was, base: began.base });
+        }
+        return factsDrafts.has(at);
+      };
       pack.facts = null;
       delete pack.factsBase;
       savePack();
@@ -30794,11 +30804,14 @@ What is typed here stays in this browser.`;
         if (typeof over === "string") pack.factsBase = over;
         savePack();
         renderFacts();
-        if (began && typed2 != null && typed2 !== began.was) {
-          factsDrafts.set(at, { text: typed2, was: began.was, base: began.base });
-          if (eLayer() === at) openFactsPanel();
-        }
+        if (typedBack() && eLayer() === at) openFactsPanel();
       }, null, from);
+      const u = document.getElementById("eUndo");
+      if (u) u.eRestart = () => {
+        if (eLayer() === at) return true;
+        typedBack();
+        return false;
+      };
     };
     if (ta) {
       ta.addEventListener("keydown", (e) => {
@@ -52776,7 +52789,7 @@ What is typed here stays in this browser.`;
     rows.push("-");
     rows.push({ label: t("New tab"), act: () => addTab() });
     rows.push("-");
-    rows.push({ label: t("Close this tab"), act: () => closeTabById(id), key: "Ctrl+W" });
+    rows.push({ label: t("Close this tab"), act: () => closeTabById(id), key: eHost() ? "Ctrl+W" : "" });
     if (tabs.length > 1) rows.push({ label: t("Close the other tabs"), act: () => closeOtherTabs(id) });
     if (closedTabCount()) rows.push({ label: t("Reopen the last closed tab"), act: () => reopenClosedTab() });
     return rows;

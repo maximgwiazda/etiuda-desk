@@ -304,6 +304,15 @@ function wireFactsEditor(){
     const from=originOf(resetBtn, ()=>$("#factsEditBtn"));
     const was=pack.facts, over=pack.factsBase;
     const at=eLayer(), typed=ta?ta.value:null, began=factsTyped;
+    /* What was typed and not saved comes back as a draft, with anything typed since the Reset under it; true where a draft now stands. */
+    const typedBack=()=>{
+      const since=factsDrafts.get(at);
+      if(began && typed!=null && typed!==began.was){
+        const text=since ? mergeFacts(since.was, since.text, typed).text : typed;
+        factsDrafts.set(at,{text:text, was:began.was, base:began.base}); /* plant:reset-undo-typing */
+      }
+      return factsDrafts.has(at);
+    };
     pack.facts=null;
     delete pack.factsBase;
     savePack();
@@ -316,12 +325,11 @@ function wireFactsEditor(){
       exitFactsEdit(false);
       pack.facts=was; if(typeof over==="string") pack.factsBase=over; savePack();
       renderFacts();
-      /* What was typed and not saved comes back as a draft, in an open editor where its catalog is in use. */
-      if(began && typed!=null && typed!==began.was){
-        factsDrafts.set(at,{text:typed, was:began.was, base:began.base}); /* plant:reset-undo-typing */
-        if(eLayer()===at) openFactsPanel();
-      }
+      if(typedBack() && eLayer()===at) openFactsPanel();
     }, null, from);
+    const u=document.getElementById("eUndo");
+    /* As Cancel's: it stays through a new revision of its catalog; with another in use, the typing waits as its own catalog's draft. */
+    if(u) u.eRestart=()=>{ if(eLayer()===at) return true; typedBack(); return false; };
   };
   if(ta){
     ta.addEventListener("keydown",e=>{

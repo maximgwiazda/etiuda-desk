@@ -6399,7 +6399,12 @@ const CARD_B = {
       const typed = [PK.pack.facts, panel.classList.contains("editing"), ta.value];
       go("factsCancelBtn"); go("factsEditBtn"); go("factsResetBtn"); press();
       const untouched = [PK.pack.facts, panel.classList.contains("editing")];
-      return eq(JSON.stringify(typed.concat(untouched)), JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false]));
+      /* Typed again after the Reset, before Undo: both typings stand. */
+      go("factsEditBtn"); ta.value = "SAVED LINE\nFIRST"; go("factsResetBtn");
+      go("factsEditBtn"); ta.value = "SECOND\n" + ta.value; press();
+      const both = ["SAVED LINE", "FIRST", "SECOND"].every(l => ta.value.split("\n").filter(x => x === l).length === 1) && panel.classList.contains("editing");
+      go("factsCancelBtn");
+      return eq(JSON.stringify(typed.concat(untouched, both)), JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false, true]));
     };
     check("facts.js", "1022u6 Reset's Undo puts the saved Quick facts back, and what was typed with them, in an open editor", () => resetUndo(FX));
     if (PLANTS_ON) await check("facts.js", "1022u6p without the draft Reset's Undo keeps, the typing is lost",
@@ -7063,9 +7068,17 @@ const CARD_B = {
 
     const SCK = await import(MOD("shortcuts.js")), SLK = await import(MOD("shortcuts-list.js"));
     const closeKeyTold = M => {
-      const row = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab");
       const def = SCK.SC_DEFS.find(d => d.id === "tabClose"), grp = SLK.SC_GROUPS.find(g => g.ids.indexOf("tabClose") >= 0);
-      return eq([row && row.key, def && SCK.formatActionChord("tabClose"), def && def.fixed, grp && grp.head].join("|"), "Ctrl+W|Ctrl+W|1|Tabs and the customer");
+      /* In a browser the chord closes the browser's own tab, so neither place tells it there. */
+      const hadHost = window.E_HOST;
+      delete window.E_HOST;
+      const web = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab"), webList = SLK.shortcutsListHtml("").indexOf('data-sc="tabClose"') >= 0;
+      window.E_HOST = {};
+      let row = null, list = false;
+      try{ row = M.ctxRowsFor(tabEl).find(r => r !== "-" && r.label === "Close this tab"); list = SLK.shortcutsListHtml("").indexOf('data-sc="tabClose"') >= 0; }
+      finally{ if (hadHost === undefined) delete window.E_HOST; else window.E_HOST = hadHost; }
+      return eq([row && row.key, list, def && SCK.formatActionChord("tabClose"), def && def.fixed, grp && grp.head, (web && web.key) || "none", webList].join("|"),
+        "Ctrl+W|true|Ctrl+W|1|Tabs and the customer|none|false");
     };
     check("context-menu.js", "1022u7 Ctrl+W is told: a fixed row among the tabs in Keyboard shortcuts, and beside Close this tab in the tab's menu", () => closeKeyTold(CX));
     if (PLANTS_ON) await check("context-menu.js", "1022u7p the tab's menu without the key beside it is seen",

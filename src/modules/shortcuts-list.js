@@ -1,13 +1,14 @@
 import { SC_DEFS, formatActionChord, scChord } from "./shortcuts.js";
 import { t, toast } from "./ui-lang.js";
 import { esc } from "./esc.js";
+import { eHost } from "./host.js";
 import { foldAccents } from "./words.js";
 
 /* The list, its capture handling and its reset are ONE component, rendered into whatever
    container asks, so a rebinding made anywhere behaves identically. A search narrows it to
    the actions whose name or hint holds the words, already folded to lower case without accents. */
 function scFold(s){ return foldAccents(s); }
-function scMatch(d,q){ return !q || scFold(t(d.label)+" "+(d.hint?t(d.hint):"")).indexOf(q)>=0; }
+function scMatch(d,q){ return (!d.host || !!eHost()) && (!q || scFold(t(d.label)+" "+(d.hint?t(d.hint):"")).indexOf(q)>=0); }
 function shortcutsShown(q){ return SC_DEFS.filter(d=>scMatch(d,q)).length; }
 /* The task groups the list stands in, each shortcut once and the fixed ones in their task; tests/settings-grouped.mjs holds it. */
 const SC_GROUPS=[
