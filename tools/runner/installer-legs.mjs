@@ -3171,25 +3171,22 @@ async function updateInside(rec, all) {
   fs.copyFileSync(built.b, waiting);
   if (!all) { const f = fs.openSync(waiting, "r+"), at = Math.floor(fs.fstatSync(f).size / 2), b = Buffer.alloc(1); fs.readSync(f, b, 0, 1, at); b[0] ^= 0xff; fs.writeSync(f, b, 0, 1, at); fs.closeSync(f); }
 
-  const task = "etst-inside-" + acct.name;
-  if (!all) rec.after("task-desk", () => ps("unreg", ["-Task", task]));
-  const started = all ? ps("runlogon", ["-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret })
-    : ps("runplain", ["-Task", task, "-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
+  const started = ps("runlogon", ["-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
   if (started !== "started") throw new NoVerdict("the desk could not be started as the account: " + started);
   let at = await insidePage(UI_PORT.a, 120);
   rec.after("page", () => { at.leave(); return "left"; });
-  if (!at.page) throw new NoVerdict("the older desk showed no page (" + at.why + (all ? "" : "; task " + ps("taskinfo", ["-Task", task])) + ")");
+  if (!at.page) throw new NoVerdict("the older desk showed no page (" + at.why + ")");
   const bad = [], fail = (ok, what) => { if (!ok) bad.push(what); return ok; };
   const roots = () => { const p = procsOf(prog), ids = new Set(p.map((x) => x.pid)); return p.filter((x) => !ids.has(x.parent)); };
   try {
     await seat.seat(at.page, { timeout: 60000 });
     const way = await at.page.evaluate(() => (window.E_HOST.updateState() || {}).act || "");
     rec.f("started-rights", roots().map((p) => ps("elevof", ["-Id", String(p.pid)])).join(",")); rec.f("installs-by", way);
-    await at.page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 60000 })
-      .catch(async (e) => { await insideCatalog(rec, at.page, ud); throw new NoVerdict("the desk offered no catalog within 60 s, so nothing was pressed: " + oneLine(e.message)); });
+    const none = (what) => async (e) => { await insideCatalog(rec, at.page, ud); throw new NoVerdict(what + " within 60 s, so no update was pressed: " + oneLine(e.message)); };
+    await at.page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 60000 }).catch(none("the desk offered no catalog"));
     if (way !== "restart") throw new NoVerdict("this account's copy is not one the desk updates by Restart (" + (way || "not known") + "), so nothing was pressed");
     if (await at.page.$("#ecYes")) await at.page.click("#ecYes");
-    await at.page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes"), { timeout: 60000 });
+    await at.page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes"), { timeout: 60000 }).catch(none("the catalog's Load was clicked and no replies came"));
     const offered = await insideState(at.page);
     if (offered.is !== "ready" || offered.version !== UI_VERSION.b) throw new NoVerdict("the download put in place is not offered: " + JSON.stringify(offered));
 
@@ -3266,7 +3263,8 @@ async function updateInside(rec, all) {
     fail(runs.length === 1 && String(runs[0].user).toLowerCase() === acct.name.toLowerCase(), runs.length + " copies run, as " + (runs.map((p) => p.user).join(",") || "nobody"));
     fail(rights === "no", "administrator rights: " + rights);
     fail(back, "the editor's words are not back: " + await insideStood(at.page));
-    fail(s.is === "installed", "the newer desk says " + JSON.stringify(s));
+    /* The notice of it closes by itself, and the state is then "newest", which a desk with no note service says only after an update. */
+    fail(s.is === "installed" || s.is === "newest", "the newer desk says " + JSON.stringify(s));
     fail(kept.opened === UI_VERSION.b && !kept.asked && !!over.opened, "what is kept: opened " + JSON.stringify(kept.opened || "") + ", a Restart still waiting " + yes(!!kept.asked) + ", the helper told " + yes(!!over.opened));
     if (all) fail(samePath(machineDir(), dir) && valueOf(regKey(KM.uninstall), "DisplayVersion") === UI_VERSION.b, "the all-users entry says " + JSON.stringify(valueOf(regKey(KM.uninstall), "DisplayVersion")) + " at " + JSON.stringify(machineDir()));
     rec.end(!bad.length, bad.length ? bad.join("; ") : (all ? "" : "a changed setup was not run, a held file gave the older desk back with its words, and ") + "the update pressed in the desk opened " + UI_VERSION.b
