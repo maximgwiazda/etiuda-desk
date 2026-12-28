@@ -267,6 +267,11 @@ const CASES = {
     const g = rig(L); g.where = "machine"; if (!await g.ready()) return false; await g.u.act("restart"); g.spawned[0].c.stdout.emit("data", "ended 27\n"); await until(() => g.u.state().act === "folder"); const a = g.u.state(); await g.u.act("closed", "refused"); const b = g.u.state(); g.again(); await g.u.start(); const c = g.u.state();
     return a.is === "refused" && a.cause === "folder" && b.is === "out" && b.act === "folder" && c.act === "folder" && c.is === "out";
   }],
+  cover: ["while a Restart is under way its version is what is said: a look already out changes nothing, no other is made, and neither does the look being forbidden", async L => {
+    const g = rig(L); if (!await g.ready()) return false; let land = null; g.web.note = (q, r) => { land = () => { r.writeHead(404); r.end(); }; }; const out = g.u.look(); await until(() => land); g.web.note = noteText(); await g.u.act("restart");
+    land(); await out; const a = g.u.state(), n = g.log.length; g.web.note = noteText({ serial: 6, version: "2.0.2" }); await g.u.look(); const b = g.u.state(), none = g.log.length === n; g.off = true; const c = g.u.state();
+    return none && g.kept().withdrawn === "" && [a, b, c].every(s => s.is === "preparing" && s.version === "2.0.1" && s.size === BODY.length);
+  }, [["update-preparing-first"], ["update-look-none"], ["update-look-waits"]]],
   /* ---- the next start ---- */
   installed: ["the new version's first start says so once and is the newest, its page still to be opened, tells the helper it opened, and clears the setup once the helper lets go", async L => {
     const g = rig(L); if (!await g.ready()) return false; await g.u.start(); await g.u.act("restart"); g.outcome({ code: 0, stage: "ended" }); const dir = path.join(g.up, "2.0.1"); let held = true;
