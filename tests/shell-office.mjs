@@ -560,9 +560,9 @@ try {
       const res = S.api.handleUpdateClose([fakeWin]);
       const existsOnReturn = realFs.existsSync(tf);
       const contentOnReturn = existsOnReturn ? realFs.readFileSync(tf) : null;
-      check(res === true && existsOnReturn && contentOnReturn && contentOnReturn.length > 0,
+      check(!!res && res.closed === true && existsOnReturn && contentOnReturn && contentOnReturn.length > 0,
         "1o a tabs file written through handleUpdateClose is whole on disk when the function returns: handled "
-        + res + ", exists " + existsOnReturn + ", size " + (contentOnReturn ? contentOnReturn.length : 0));
+        + JSON.stringify(res) + ", exists " + existsOnReturn + ", size " + (contentOnReturn ? contentOnReturn.length : 0));
     }
 
     // 1p: a refused write in saveDeskFile reaches its caller
