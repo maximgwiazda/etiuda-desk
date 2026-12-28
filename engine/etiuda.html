@@ -22733,7 +22733,7 @@ What is typed here stays in this browser.`;
   function takeAsked(id, key, rec) {
     const o = (pack.overrides || {})[id], m = baseCard(id);
     if (!o || !m) return;
-    const b = (pack.editBases || {})[id] || m, all = CONTENT_LANGS.map((l) => cardFieldKey("body", l)).filter(Boolean);
+    const b = m, all = CONTENT_LANGS.map((l) => cardFieldKey("body", l)).filter(Boolean);
     const bodies = all.filter((k) => k in o), shape = bodies.length ? editShape(o, b, bodies) : null;
     Object.keys(rec.was).forEach((k) => {
       if (k === key || o[k] === rec.was[k]) {

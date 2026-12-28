@@ -326,11 +326,11 @@ function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
 }
 /* THE TEAM'S TEXT TAKEN for the one language asked about (choices.js). Another still asked about whose words are word for word what
    stood before holds the team's old text, kept there for a shape, and goes too. What words of theirs remain settle the shape as a
-   load with a take does (keepShape). */
+   load with a take does (keepShape), read against the revision in use: the copy kept beside the edit can be an older computer's. */
 function takeAsked(id,key,rec){
   const o=(pack.overrides||{})[id], m=baseCard(id);
   if(!o || !m) return;
-  const b=(pack.editBases||{})[id]||m, all=CONTENT_LANGS.map(l=>cardFieldKey("body",l)).filter(Boolean);
+  const b=m, all=CONTENT_LANGS.map(l=>cardFieldKey("body",l)).filter(Boolean); /* plant:take-by-revision */
   const bodies=all.filter(k=>k in o), shape=bodies.length ? editShape(o,b,bodies) : null;
   Object.keys(rec.was).forEach(k=>{
     if(k===key || o[k]===rec.was[k]){ delete o[k]; delete rec.was[k]; }
