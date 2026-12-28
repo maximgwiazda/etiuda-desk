@@ -1267,7 +1267,7 @@ body.shed-segfold #seg::before{width:100%;transform:none}
 .up-cover i>i{width:34%;background:var(--accent);animation:up-run var(--m-nudge) ease-in-out infinite alternate}
 @keyframes up-fade{from{opacity:0}to{opacity:1}}
 @keyframes up-run{from{transform:translateX(0)}to{transform:translateX(194%)}}
-:root.e-still .up-cover i>i{width:100%}
+:root.e-still .up-cover i{display:none}
 body.pills-off .pills-slot{display:none}
 /* Ctrl/Cmd peeks the hidden pills. ONE declaration, because the peeked bar must be a
    plain flat bar BY CONSTRUCTION: syncPillsCollapse() clears pills-overflow whenever the

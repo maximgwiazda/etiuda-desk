@@ -1267,7 +1267,7 @@ body.shed-segfold #seg::before{width:100%;transform:none}
 .up-cover i>i{width:34%;background:var(--accent);animation:up-run var(--m-nudge) ease-in-out infinite alternate}
 @keyframes up-fade{from{opacity:0}to{opacity:1}}
 @keyframes up-run{from{transform:translateX(0)}to{transform:translateX(194%)}}
-:root.e-still .up-cover i>i{width:100%}
+:root.e-still .up-cover i{display:none}
 body.pills-off .pills-slot{display:none}
 /* Ctrl/Cmd peeks the hidden pills. ONE declaration, because the peeked bar must be a
    plain flat bar BY CONSTRUCTION: syncPillsCollapse() clears pills-overflow whenever the
@@ -10053,7 +10053,7 @@ What is typed here stays in this browser.`;
     "Evaluation copy published without a licence. Ask the team leader for a licensed revision.": "Egzemplarz próbny opublikowany bez licencji. Należy poprosić lidera zespołu o wersję objętą licencją.",
     "Published from a Studio version its licence does not cover. Ask the team leader for a licensed revision.": "Opublikowano w Studiu, którego licencja nie obejmuje. Należy poprosić lidera zespołu o wersję objętą licencją.",
     "the version on this computer": "wersja na tym komputerze",
-    "Built on {DATE}": "z {DATE}",
+    "the version on this computer, built on {DATE}": "wersja na tym komputerze, z {DATE}",
     "New in this version": "Co nowego w tej wersji",
     "The team's catalog in revisions.": "Nowe wersje katalogu.",
     "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed.": "Gdy lider zespołu opublikuje nową wersję, wczytuje się ona między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło.",
@@ -10105,6 +10105,7 @@ What is typed here stays in this browser.`;
     "A paraphrase that is not saved will be lost.": "Niezapisana parafraza zostanie utracona.",
     "Paraphrases that are not saved will be lost: {N}.": "Niezapisane parafrazy zostaną utracone: {N}.",
     "Unsaved text will be lost.": "Niezapisany tekst zostanie utracony.",
+    "The downloaded file is gone; an antivirus may have removed it. Nothing was changed.": "Pobranego pliku już nie ma; mógł go usunąć antywirus. Nic się nie zmieniło.",
     "Version {VERSION} was not installed": "Wersja {VERSION} nie została zainstalowana",
     "About {GB} GB of free space is needed. Nothing was changed.": "Potrzeba około {GB} GB wolnego miejsca. Nic się nie zmieniło.",
     "Windows did not give permission. Nothing was changed, and the new version is still ready.": "Windows nie udzielił zgody. Nic się nie zmieniło, a nowa wersja jest nadal gotowa.",
@@ -23636,12 +23637,14 @@ What is typed here stays in this browser.`;
     const h = eHost();
     return h ? h.platform : "";
   };
-  var byHand = (s) => s.act === "folder" && platformNow() === "win32";
-  var quiet = (s) => s.is === "admin" || byHand(s);
   var refusedFolder = (s) => s.is === "refused" && s.cause === "folder";
+  var byHand = (s) => s.act === "folder" && platformNow() === "win32";
+  var quiet = (s) => s.is === "admin" || byHand(s) || refusedFolder(s);
   var stepOf = (s) => s.is === "stopped" ? "out" : s.is;
   var keyOf = (s) => stepOf(s) + "|" + s.version;
+  var goneAtRestart = (s) => s.is === "stopped" && s.cause === "gone";
   function stoppedWords(s) {
+    if (goneAtRestart(s)) return t("The downloaded file is gone; an antivirus may have removed it. Nothing was changed.");
     if (s.cause === "space") return put2(t("About {GB} GB of free space is needed."), { GB: gbOf(s.need) });
     if (s.cause === "check") return t("The file failed its check and was not used.");
     return t("The download did not finish.");
@@ -23684,7 +23687,7 @@ What is typed here stays in this browser.`;
           bar: true
         };
       case "stopped":
-        return { title: put2(t("Version {VERSION} was not downloaded"), V), line: stoppedWords(s), acts: [["download", t("Try again")]] };
+        return goneAtRestart(s) ? { title: put2(t("Version {VERSION} was not installed"), V), line: stoppedWords(s), acts: [get()] } : { title: put2(t("Version {VERSION} was not downloaded"), V), line: stoppedWords(s), acts: [["download", t("Try again")]] };
       case "ready":
         return {
           title: put2(t("Version {VERSION} is ready"), V),
@@ -23717,8 +23720,9 @@ What is typed here stays in this browser.`;
     const s = now, offer = updateOffered();
     let line, acts = [];
     const say = sayOf(s);
-    if (s.is === "admin") line = put2(t("Newest available: {VERSION}. An administrator installs it on this computer."), { VERSION: s.version });
-    else if (byHand(s) && s.is === "out" && !s.got) {
+    const known = refusedFolder(s);
+    if (s.is === "admin" || known && s.act !== "folder") line = put2(t("Newest available: {VERSION}. An administrator installs it on this computer."), { VERSION: s.version });
+    else if (known || byHand(s) && s.is === "out" && !s.got) {
       line = put2(t("Newest available: {VERSION}. On this computer it is installed by running its installer."), { VERSION: s.version });
       acts = say.acts;
     } else if (say) {
@@ -36678,7 +36682,7 @@ What is typed here stays in this browser.`;
   }
   function aboutPageHtml(up3) {
     const lang2 = uiLang(), day = aboutDay(E_BUILT);
-    const cap = esc(t("the version on this computer")) + (day ? "<br>" + esc(t("Built on {DATE}").split("{DATE}").join(day)) : "") + (up3 ? '<br><span class="about-up">' + esc(up3.line) + "</span>" : "");
+    const cap = esc(day ? t("the version on this computer, built on {DATE}").split("{DATE}").join(day) : t("the version on this computer")) + (up3 ? '<br><span class="about-up">' + esc(up3.line) + "</span>" : "");
     const acts = up3 ? '<span class="up-ab" data-k="' + esc(up3.key) + '">' + up3.buttons + "</span>" : "";
     return '<div class="about-in" data-i18n-skip><div class="about-top">' + logo.stillMarkHtml("about-mark") + '<span class="about-name">Etiuda <span class="name-quiet">Desk</span></span></div><div class="about-ver"><span class="about-num">' + esc(E_VERSION) + '</span><span class="about-cap">' + cap + "</span>" + acts + '</div><p class="about-h" role="heading" aria-level="3">' + esc(t("New in this version")) + '</p><ul class="about-new">' + ABOUT_NEW.map(aboutItemHtml).join("") + "</ul>" + accHtml("about-licence", t("Etiuda End-User Licence Agreement"), aboutLegalHtml(), TERMS[lang2] || TERMS.en) + '<p class="about-credit">' + aboutCredit(lang2) + "</p></div>";
   }
