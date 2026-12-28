@@ -8779,6 +8779,14 @@ function storeQuitOnClose(on) {
 }
 function closeHeld(win, e) {
   if (updateHolds(win)) { e.preventDefault(); return true; } /* plant:update-holds */
+  const lost = win.webContents && win.webContents.etiudaLost;
+  /* While an update is made ready no close hides the window in the tray or asks: the setup would find the program open. */
+  if (typeof updatePreparing === "function" && updatePreparing() /* plant:update-quits */
+    && !(win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose || win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back))) {
+    e.preventDefault();
+    setImmediate(updateQuits, win);
+    return true;
+  }
   if (!win.etiudaQuitAsked && updateLossStands() && !branchSealable()) return false;
   let decision = "quit";
   try {
@@ -8797,7 +8805,6 @@ function closeHeld(win, e) {
   /* Hide does not run the window's own place-keeping: a stay is not a close, and the place file stays as it was
      unless the first-close toast has something to remember. No tray is not a stay: hiding would leave the desk
      running with nothing to open it, so that close falls through. */
-  const lost = win && win.webContents && win.webContents.etiudaLost;
   /* A stopped page that has not come back is not hidden: the tray would show an empty pane. */
   if (decision === "hide" && ensureTray() && !(lost && !lost.back)) {
     try { if (e && typeof e.preventDefault === "function") e.preventDefault(); } catch { /* already held */ }
@@ -8808,7 +8815,6 @@ function closeHeld(win, e) {
   if (win && (win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose)) return false;
   if (win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
   e.preventDefault();
-  if (typeof updatePreparing === "function" && updatePreparing()) { setImmediate(updateQuits, win); return true; } /* plant:update-quits */
   /* A close while the question is up is held too: a live page answers "asked" again and keeps its one bubble, and a page
      that hung after asking says nothing, so the wait ends it. */
   if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
@@ -16187,9 +16193,9 @@ function updates() {
 }
 /* From a Restart to its end: quick replies stay shut, and a close or a quit asks nothing. */
 function updatePreparing() { return !!updatesMade && updatesMade.state().is === "preparing"; }
-/* A close that would have asked keeps what is typed as the setup's own close does; where that is not written the window stays open. */
+/* A close or a Quit meanwhile keeps what is typed as the setup's own close does; where that is not written the window stays open. */
 function updateQuits(win) {
-  if (!handleUpdateClose(null, updateLossStands()).closed) win.etiudaQuitAsked = false;
+  if (!handleUpdateClose(null, updateLossStands()).closed) win.etiudaQuitAsked = false; /* plant:update-quits-tray */
 }
 /* How the last Restart ended, and what it left cleared. */
 function startUpdates() { updates().start().catch(e => { console.error("etiuda: the last update could not be settled - " + e.message); }); }

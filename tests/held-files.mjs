@@ -721,9 +721,10 @@ async function tabsLeg() {
     + " __test.T.confirm = () => typeof confirmUpdateLoss === \"function\" && confirmUpdateLoss(); __test.T.forgetLoss = () => typeof forgetUpdateLoss === \"function\" && forgetUpdateLoss(); __test.T.tell = () => tellSignin(); __test.T.leaving = () => { quitting = true; }; __test.T.leave = () => signinLeave({ held: null }, null);";
   const setup = (ud, works = true, main) => { const S = boot(ud, { main, tail: asking }); S.ask("etiuda:desk"); S.T.seated(works); S.T.whose(works ? WHO_A : ""); S.ask("etiuda:session", "get", "eSessionTabs"); S.T.typingBack(); return S; };
   /* From a Restart to its end the program may be left as ever, with no question: the setup then finds it closed. */
-  { const more2 = " __test.T.preparing = on => { updatePreparing = () => on; theWindow = win; }; __test.T.pressed = () => { let asked = 0; signinApart = () => false; caretSelection = () => { asked++; return new Promise(() => {}); }; pickToggle(); return asked; };";
+  { const more2 = " __test.T.preparing = on => { updatePreparing = () => on; theWindow = win; }; __test.T.pressed = () => { let asked = 0; signinApart = () => false; caretSelection = () => { asked++; return new Promise(() => {}); }; pickToggle(); return asked; };"
+      + " __test.T.quitting = () => { setQuitOnClose(false); const w = { gone: false, webContents: { id: 7, send() {} }, isDestroyed() { return this.gone; }, hide() {}, show() {}, focus() {}, close() { const e = { stop: false, preventDefault() { this.stop = true; } }; if (!closeHeld(this, e)) this.gone = true; clearTimeout(this.etiudaCloseWait); } }; theWindow = w; trayQuit(); return w; };";
     const begin = ud => { const S = boot(ud, { tail: asking + more2 }); S.ask("etiuda:desk"); S.T.seated(true); S.T.whose(WHO_A); S.ask("etiuda:session", "get", "eSessionTabs"); S.T.typingBack(); says(S, { one: "typed" }, "t1"); S.T.preparing(true); return S; };
-    const ud = scratch("tabs"), S = begin(ud), hid = S.T.press({}), quit = S.T.press({ etiudaQuitAsked: true });
+    const ud = scratch("tabs"), S = begin(ud), quit = S.T.press({ etiudaQuitAsked: true });
     await rest(50);
     const shut = S.T.win().closes, S2 = begin(scratch("tabs")), close = S2.T.press({}, true);
     await rest(50);
@@ -733,8 +734,16 @@ async function tabsLeg() {
     await rest(50);
     const stays = S3.T.win().closes;
     release();
-    check(hid.hid === 1 && quit.asks === 0 && shut === 1 && inTyping(ud) === "one" && close.asks === 0 && close.hid === 0 && shut2 === 1 && stays === 0,
-      "while an update is made ready a quit or a close asks nothing and keeps what is typed: " + brief({ hid, quit, shut, kept: inTyping(ud), close, shut2, stays }));
+    const S4 = begin(scratch("tabs")), own = S4.T.press({ etiudaInstallerClose: true }), ends = S4.T.press({ etiudaSessionEnd: true }), stay = S4.T.press({});
+    await rest(50);
+    const shut4 = S4.T.win().closes;
+    check(stay.held && stay.hid === 0 && stay.asks === 0 && shut4 === 1 && own.held === false && ends.held === false, "while an update is made ready no close is a stay in the tray, which would leave the setup its files in use: " + brief({ stay, shut4, own, ends }));
+    const S5 = begin(scratch("tabs")), left = S5.T.quitting();
+    await rest(50);
+    if (left.gone) S5.on["window-all-closed"]();
+    check(left.gone && S5.quits.length === 1, "under the cover the tray's Quit is the one way out, and the program ends: " + brief({ gone: left.gone, quits: S5.quits.length }));
+    check(quit.asks === 0 && shut === 1 && inTyping(ud) === "one" && close.asks === 0 && close.hid === 0 && shut2 === 1 && stays === 0,
+      "while an update is made ready a quit or a close asks nothing and keeps what is typed: " + brief({ quit, shut, kept: inTyping(ud), close, shut2, stays }));
     const during = S.T.pressed();
     S.T.preparing(false);
     check(during === 0 && S.T.pressed() === 1, "while an update is made ready quick replies do not open: " + brief({ during })); }
@@ -1183,7 +1192,8 @@ async function plantLegs() {
     ["update-last", "tabs", "setupClosing.has(id)", "false", "what a page says while closing for the installer"],
     ["tabs-typing-first", "tabs", "typingKept === typingHeld()", "true", "the tabs' file goes once typing.json holds"],
     ["tabs-unread", "tabs", "savedTabsLate(true)", "savedTabsLate(false)", "a page's word leaves the tabs' file while"],
-    ["update-quits", "tabs", "updatePreparing()", "false", "while an update is made ready a quit or a close"],
+    ["update-quits", "tabs", "updatePreparing()", "false", "while an update is made ready no close is a stay"],
+    ["update-quits-tray", "tabs", "handleUpdateClose(null, updateLossStands()).closed", "true", "under the cover the tray's Quit"],
     ["update-no-picker", "tabs", "updatePreparing()", "false", "while an update is made ready quick replies"],
     ["update-quitting", "tabs", " || quitting", "", "a setup's request while the program is leaving"],
     ["tabs-unmark", "tabs", "if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false;", "", "a quit keeps what is open over conversations read and not removed"],
