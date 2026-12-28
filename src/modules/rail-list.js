@@ -2,7 +2,7 @@ import { isAlwaysCat } from "./cat-roles.js";
 import { intentCount } from "./content-model.js";
 import { markCut, scheduleCutScan } from "./cut-text.js";
 import { ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_EDIT, ICON_STAR_ON, ICON_STAR_OFF } from "./icons.js";
-import { intentPickedLine, intentRows, intentRowText, fill } from "./intent-text.js";
+import { intentPickedLine, intentRows, intentRowText, fill, deskContext } from "./intent-text.js";
 import { mgReduceMotion, E_EASE, M_MS } from "./motion.js";
 import { scheduleTabSave, activeHeard, getActiveTabId } from "./tabs.js";
 import { t, toast, toastUnsaved, offerUndo } from "./ui-lang.js";
@@ -26,6 +26,7 @@ import { captureSettle, glideSettle } from "./paint.js";
 import { hooks } from "./hooks.js";
 import { catalogVariables } from "./variables.js";
 import { cardFieldKeys } from "./card-fields.js";
+import { cardLang } from "./card-model.js";
 import { mixIntentRows, searchOnSettle } from "./search-meaning.js";
 
 // The rail's rows: the order they sit in, what each one says, how the list is painted and
@@ -378,11 +379,26 @@ function catalogCanary(){
     return n ? "{"+n+"}{"+n+":"+Array.from({length:k},(_,i)=>i).join("|")+"}" : "";
   }).join("");
 }
+/* The test text is filled once for each language in a turn and reused, since a reply changes the answer only through its language.
+   The desk's own inputs are in the key; the clock and the catalog's variables hold for the turn. */
+let fillKept=null;
+function canaryFilled(m){
+  const vars=catalogVariables();
+  if(!fillKept || fillKept.vars!==vars){
+    fillKept={vars:vars, by:new Map()};
+    queueMicrotask(()=>{ fillKept=null; });
+  }
+  const X=deskContext(), key=JSON.stringify([ePackEpoch,cardLang(m,X.langs,X.lang),X.pax,X.role,X.agent,X.gender,X.intentText,intentIdxs]);
+  let v, by=fillKept.by;
+  v=by.get(key); /* plant:fill-once */
+  if(v===undefined) by.set(key, v=fill(TOKEN_CANARY+catalogCanary(),m));
+  return v;
+}
 /* Every declared language's body: a card written only in a third language names its tokens there. */
 function cardFillKey(m){
   const raw=m ? cardFieldKeys("body").map(k=>String(m[k]||"")).join("") : ""; /* plant:rl-every-lang */
   if(!CARD_TOKEN_RE.test(raw)) return "";
-  try{ return fill(TOKEN_CANARY+catalogCanary(),m); }catch(e){ return "?"+ePackEpoch; }
+  try{ return canaryFilled(m); }catch(e){ return "?"+ePackEpoch; }
 }
 function drawIntentRail(){
   if(searchLeft(pack, getActiveTabId())) saveStats();   // drawn for another chat: its search is over

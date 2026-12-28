@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 115;
+const EXPECTED = 117;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -219,6 +219,42 @@ try {
     fs.writeFileSync(file, lines.join("\n"));
     const got = lines.length === src.length - 1 ? ask(await import(pathToFileURL(file).href)) : "no line marked " + mark;
     check(got !== want && got.length === want.length, "p " + n + " lifting " + mark + " turns " + n + " red: " + got);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  /* ---- 2g. the list's signature over many replies ------------------------------------------ */
+  const langsOf = async from => {
+    const at = n => import(from ? pathToFileURL(path.join(from, n)).href : MOD(n));
+    const [D2, V2, R2] = [await at("dom.js"), await at("variables.js"), await at("rail-list.js")];
+    D2.grabDom(); return { D2, V2, R2 };
+  };
+  const byHour = { list: [{ name: "WHEN", rules: [{ when: [{ fact: "time", op: "before", value: "15:00" }], write: { en: "today", pl: "dzisiaj" } },
+    { when: [], write: { en: "tomorrow", pl: "jutro" } }] }] };
+  /* How often the clock is read tells how often the test text is filled. */
+  const filled = async ({ D2, V2, R2 }) => {
+    V2.setCatalogVariables(byHour); world({});
+    const Kept = globalThis.Date;
+    let read = 0;
+    globalThis.Date = class extends Kept { constructor(...a) { super(...a); read++; } };
+    const many = async n => { await null; read = 0; for (let i = 0; i < n; i++) R2.cardFillKey({ en: "Hello {AGENT} " + i + ".", pl: "" }); return read; };
+    const one = await many(1), forty = await many(40);
+    globalThis.Date = Kept;
+    const m = { en: "Hello {PAX}.", pl: "" }, before = R2.cardFillKey(m);
+    D2.pax.value = "Adam";
+    const after = R2.cardFillKey(m), pl = R2.cardFillKey({ en: "{PAX}", pl: "{PAX}", lockLang: "pl" });
+    V2.setCatalogVariables(null);
+    return { once: one > 0 && forty === one, moves: before !== after && after !== pl, one, forty };
+  };
+  const here = await langsOf(null);
+  const seen = await filled(here);
+  check(seen.once && seen.moves, "2g the test text is filled once for each language in a turn, and a typed name still moves it: " + JSON.stringify(seen));
+  for (const [n, file, mark, red] of [["2g", "rail-list.js", "plant:fill-once", async M => !(await filled(M)).once]]) {
+    if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN " + mark + " turns " + n + " red (ETIUDA_PLANTS=off)"); continue; }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-vars-plant-"));
+    fs.cpSync(path.join(ROOT, "src", "modules"), dir, { recursive: true });
+    const src = fs.readFileSync(path.join(dir, file), "utf8").split("\n"), lines = src.filter(l => !l.includes(mark));
+    fs.writeFileSync(path.join(dir, file), lines.join("\n"));
+    check(lines.length === src.length - 1 && await red(await langsOf(dir)), "p " + n + " lifting " + mark + " turns " + n + " red");
     fs.rmSync(dir, { recursive: true, force: true });
   }
 

@@ -33409,11 +33409,26 @@ What is typed here stays in this browser.`;
       return n ? "{" + n + "}{" + n + ":" + Array.from({ length: k }, (_, i) => i).join("|") + "}" : "";
     }).join("");
   }
+  var fillKept = null;
+  function canaryFilled(m) {
+    const vars = catalogVariables();
+    if (!fillKept || fillKept.vars !== vars) {
+      fillKept = { vars, by: /* @__PURE__ */ new Map() };
+      queueMicrotask(() => {
+        fillKept = null;
+      });
+    }
+    const X = deskContext(), key = JSON.stringify([ePackEpoch, cardLang(m, X.langs, X.lang), X.pax, X.role, X.agent, X.gender, X.intentText, intentIdxs]);
+    let v, by = fillKept.by;
+    v = by.get(key);
+    if (v === void 0) by.set(key, v = fill(TOKEN_CANARY + catalogCanary(), m));
+    return v;
+  }
   function cardFillKey(m) {
     const raw = m ? cardFieldKeys("body").map((k) => String(m[k] || "")).join("") : "";
     if (!CARD_TOKEN_RE.test(raw)) return "";
     try {
-      return fill(TOKEN_CANARY + catalogCanary(), m);
+      return canaryFilled(m);
     } catch (e) {
       return "?" + ePackEpoch;
     }
