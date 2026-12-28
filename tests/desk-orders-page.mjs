@@ -45,8 +45,10 @@ const V2 = await import("../src/modules/catalog-v2.js");
 
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
-let fails = 0, checks = 0;
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+let fails = 0, checks = 0, notRun = 0, planting = null;
 const check = (ok, what, detail) => {
+  if (planting) { planting.push(!!ok); return; }
   checks++;
   console.log((ok ? "  ok   " : "  FAIL ") + what + (ok || detail === undefined ? "" : ": " + JSON.stringify(detail)));
   if (!ok) fails++;
@@ -694,17 +696,42 @@ legs.op23 = async () => {
   check(!notes.length && toast.indexOf("ready to open") < 0, "op23 a new team's first catalog on an empty desk is not announced as ready to open", { notes, toast });
   await page.close();
 };
+/* Each joining leg's plant: one passage of the built page rewritten, on which the leg must come back red. */
+const PLANTS = {
+  op19: ["function teamFirstLine() {", "function teamFirstLine() { return \"\";"],
+  op20: ["libraryOpenedFor.add(l.team);", "return;"],
+  op21: ["} else if (manyMayStand() && !otherUp(null)) openManyBubble(l);", "} else if (!otherUp(null)) openManyBubble(l);"],
+  op22: ["if (first || known.size !== size) {", "if (false) {"],
+  op23: ["if (wholeThingEmpty() && (l.awaitsEdition || !size)) return;", ""],
+};
+const wanted = k => !process.argv[2] || process.argv.slice(2).indexOf(k) >= 0;
+async function plant(k, from, to) {
+  const at = path.join(lab, "etiuda.html"), built = fs.readFileSync(at, "utf8");
+  if (built.split(from).length !== 2) return check(false, k + "p the plant's passage is not once in the built page: " + from);
+  fs.writeFileSync(at, built.replace(from, () => to));
+  let broke = "";
+  planting = [];
+  try { await legs[k](); } catch (e) { broke = String(e && e.message || e).split("\n")[0]; }
+  const seen = planting;
+  planting = null;
+  fs.writeFileSync(at, built);
+  check(!broke && seen.some(ok => !ok), k + "p with its passage rewritten, " + k + " comes back red", { broke, seen });
+}
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   for (const k of Object.keys(legs)) if (!process.argv[2] || process.argv.slice(2).indexOf(k) >= 0) {
     try { await legs[k](); } catch (e) { check(false, k + " threw", String(e && e.stack || e).split("\n").slice(0, 3).join(" ")); }
   }
+  for (const [k, [from, to]] of Object.entries(PLANTS)) if (wanted(k)) {
+    if (PLANTS_OFF) { notRun++; console.log("  NOT RUN " + k + "p its plant (ETIUDA_PLANTS=off)"); }
+    else await plant(k, from, to);
+  }
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 35;
-if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
-console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
+const EXPECTED = 40;
+if (!process.argv[2] && checks + notRun !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
+console.log("#counts checks=" + checks + " failed=" + fails + " notRun=" + notRun + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");
 process.exit(Math.min(fails, 63));
