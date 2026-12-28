@@ -21,6 +21,8 @@ const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-update-helper-"));
 let asserted = 0, failed = 0;
 function check(ok, line) { asserted++; if (!ok) failed++; console.log((ok ? "  ok   " : "  FAIL ") + line); }
 const rest = ms => new Promise(r => setTimeout(r, ms)), started = new Set();
+/* The one place a program is started, so each is known until it ends. */
+function begin(...a) { const c = spawn(...a); if (c.pid) { started.add(c.pid); c.on("exit", () => started.delete(c.pid)); } return c; }
 const until = async (f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await rest(20)) if (f()) return true; return false; };
 function compile(name, text) {
   const cs = path.join(LAB, name + ".cs"), exe = path.join(LAB, name + ".exe");
@@ -52,13 +54,13 @@ function lab(o = {}) {
   fs.writeFileSync(path.join(dir, "code.txt"), String(o.code || 0)); fs.copyFileSync(PROGRAM_EXE, g.program); fs.writeFileSync(path.join(inst, "do.txt"), o.does || "open " + g.record);
   const plan = Object.assign({ setup: g.setup, size: fs.statSync(g.setup).size, sha256: sha(g.setup), args: ["/S", "--updated", "/currentuser"], program: g.program, programArgs: ["--back", "a b"], record: g.record, waits: [1500, 3000, 4000, 40, 3000] }, o.plan);
   fs.writeFileSync(path.join(dir, "plan.json"), JSON.stringify(plan));
-  g.start = () => { const c = g.child = spawn(g.helper, ["run", path.join(dir, "plan.json")], { cwd: dir, detached: true, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }); started.add(c.pid);
+  g.start = () => { const c = g.child = begin(g.helper, ["run", path.join(dir, "plan.json")], { cwd: dir, detached: true, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }); started.add(c.pid);
     c.stdout.on("data", d => { g.out += d; }); g.end = new Promise(r => c.on("exit", code => { started.delete(c.pid); r(code); })); return g; };
   g.ended = ms => Promise.race([g.end, rest(ms || 25000).then(() => "still running")]);
   g.lines = () => g.out.trim().split(/\r?\n/).join(","); g.runs = () => { try { return fs.readFileSync(path.join(inst, "runs.txt"), "utf8").trim().split("\n"); } catch { return []; } };
   g.outcome = () => { try { return JSON.parse(fs.readFileSync(g.record, "utf8")); } catch { return null; } };
   g.ran = () => fs.existsSync(path.join(dir, "ran.txt"));
-  g.alone = () => { const c = spawn(g.program, [], { windowsHide: true, stdio: "ignore" }); started.add(c.pid); c.on("exit", () => started.delete(c.pid)); return c; };
+  g.alone = () => { const c = begin(g.program, [], { windowsHide: true, stdio: "ignore" }); started.add(c.pid); c.on("exit", () => started.delete(c.pid)); return c; };
   return g;
 }
 const may = f => { try { f(); return "done"; } catch (e) { return e.code; } };
@@ -79,12 +81,14 @@ try {
 
   const a = lab().start(), ac = await a.ended(), ao = a.outcome();
   check(ac === 0 && a.lines() === "checked,started,ended 0" && ao.code === 0 && ao.stage === "ended" && !isNaN(Date.parse(ao.at)), "uh2 a checked setup runs to its end, each step is said, and the record holds its code and stage: " + a.lines());
-  check(fs.readFileSync(path.join(a.dir, "ran.txt"), "utf8") === "/S|--updated|/currentuser\n" + a.dir && a.runs().length === 1 && a.runs()[0].endsWith(" --back|a b"), "uh3 it runs with its arguments, in the update's folder; then the program is opened once, with its own arguments whole");
+  /* The folder may have been handed over by a short name; the setup is started by its long one. */
+  const real = d => { try { return fs.realpathSync.native(d); } catch { return d; } }, [aRan, aIn] = fs.readFileSync(path.join(a.dir, "ran.txt"), "utf8").split("\n");
+  check(aRan === "/S|--updated|/currentuser" && real(aIn) === real(a.dir) && a.runs().length === 1 && a.runs()[0].endsWith(" --back|a b"), "uh3 it runs with its arguments, in the update's folder; then the program is opened once, with its own arguments whole: " + JSON.stringify([aRan, aIn, a.dir, a.runs()]));
   const h = await heldBy(HELPER);
   check(h.got.every(x => x !== "done") && h.free === "done", "uh4 from the check to its end the setup cannot be written, renamed, deleted or moved with its folder, and nothing in the install folder is held: " + h.got.join(" ") + ", " + h.free);
   const c1 = await changed(HELPER), s1 = lab({ plan: { size: 5 } }).start(), c2 = await s1.ended(), m1 = lab(); fs.unlinkSync(m1.setup); const c3 = await m1.start().ended();
   check(c1.code === 1 && !c1.ran && c1.out.stage === "check" && c1.runs === 0 && c1.lines === "" && c2 === 1 && !s1.ran() && c3 === 2 && m1.outcome().stage === "start" && m1.outcome().code === 2 && m1.lines() === "", "uh5 a file changed since or of another size is never run: the record says check; one that is gone is told with Windows' own code, at once; the program is left as it is");
-  const heldFor = async (ms, helper, waits) => { const g = lab({ helper, plan: { waits: [1500, 3000, 4000, 40, waits] } }), c = spawn(HOLDER_EXE, [g.setup, String(ms)], { windowsHide: true, stdio: "ignore" }); started.add(c.pid); const end = new Promise(r => c.on("exit", () => { started.delete(c.pid); r(); })); await until(() => fs.existsSync(g.setup + ".held"));
+  const heldFor = async (ms, helper, waits) => { const g = lab({ helper, plan: { waits: [1500, 3000, 4000, 40, waits] } }), c = begin(HOLDER_EXE, [g.setup, String(ms)], { windowsHide: true, stdio: "ignore" }); started.add(c.pid); const end = new Promise(r => c.on("exit", () => { started.delete(c.pid); r(); })); await until(() => fs.existsSync(g.setup + ".held"));
     const code = await g.start().ended(); await end; return { code, ran: g.ran(), out: g.outcome(), there: fs.existsSync(g.setup) }; };
   const w1 = await heldFor(700, HELPER, 6000), w2 = await heldFor(2500, HELPER, 300);
   check(w1.code === 0 && w1.ran && w2.code === 2 && !w2.ran && w2.there && w2.out.stage === "start" && w2.out.code === 32, "uh16 a setup another program holds is waited for and then run; held past the wait it is told with Windows' own code, and is kept: " + JSON.stringify(w2.out));
@@ -95,7 +99,7 @@ try {
   const turned = async helper => {
     const g = lab(), other = lab(), link = path.join(LAB, "link" + n), plan = JSON.parse(fs.readFileSync(path.join(g.dir, "plan.json"), "utf8")); let out = "";
     fs.symlinkSync(g.dir, link, "junction"); plan.setup = path.join(link, "setup.exe"); fs.writeFileSync(path.join(g.dir, "plan.json"), JSON.stringify(plan));
-    const c = spawn(helper, ["run", path.join(g.dir, "plan.json")], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }), end = new Promise(r => c.on("exit", code => { started.delete(c.pid); r(code); })); started.add(c.pid); c.stdout.on("data", d => { out += d; });
+    const c = begin(helper, ["run", path.join(g.dir, "plan.json")], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }), end = new Promise(r => c.on("exit", code => { started.delete(c.pid); r(code); })); started.add(c.pid); c.stdout.on("data", d => { out += d; });
     await until(() => /checked/.test(out)); fs.rmdirSync(link); fs.symlinkSync(other.dir, link, "junction"); fs.writeFileSync(g.record + ".go", ""); const code = await Promise.race([end, rest(25000).then(() => "still running")]); fs.rmdirSync(link);
     return { code, ran: g.ran(), other: other.ran() };
   };
@@ -137,7 +141,7 @@ try {
     const made = (version, more) => createUpdates(Object.assign({ app: "desk", service: "live", root: k.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex"), noteUrl: N.noteAddress("desk"), kind: "win", room: 1, userData: user, updatesDir: up, downloadsDir: () => LAB,
       program: g.program, programArgs: ["--back"], installKey: "Software\\x", helper: HELPER, version: () => version, built: () => "2026-11-01", lookOff: () => false, nonPersistent: () => false, mayLose: () => {}, words: () => ({}), showFolder: () => {}, tell: () => {},
       fetch: async a => new Response(a.endsWith(".exe") ? body : note, { status: 200 }), ask: async a => (a[0] === "where" ? "user" : "limited"),
-      spawn: (...a) => { const c = spawn(...a); kids.push(new Promise(d => c.on("exit", code => { started.delete(c.pid); d(code); }))); started.add(c.pid); return c; } }, more)), u = made("2.0.0");
+      spawn: (...a) => { const c = begin(...a); kids.push(new Promise(d => c.on("exit", code => { started.delete(c.pid); d(code); }))); started.add(c.pid); return c; } }, more)), u = made("2.0.0");
     const own = g.alone(); await until(() => g.runs().length === 1);
     await u.start(); u.opened(); await u.look(); await u.act("download"); const ready = await until(() => u.state().is === "ready");
     fs.writeFileSync(path.join(up, "2.0.1", "code.txt"), "31"); const went = await u.act("restart"), covered = u.state().is; await until(() => u.state().is !== "preparing"); const s = u.state(), left = await Promise.race([kids[0], rest(15000).then(() => "still running")]);
@@ -146,7 +150,7 @@ try {
 
     /* The helper is ended from outside while the setup works: the setup holds the pipe, so only the helper's exit is heard. */
     const dir = path.join(up, "2.0.1"), wait = path.join(dir, "wait.txt"), ran = path.join(dir, "ran.txt"), hold = () => { fs.writeFileSync(wait, ""); try { fs.unlinkSync(ran); } catch { /* none */ } };
-    hold(); let cut = null; const lone = made("2.0.0", { spawn: (...a) => (cut = spawn(...a)) });
+    hold(); let cut = null; const lone = made("2.0.0", { spawn: (...a) => (cut = begin(...a)) });
     await lone.start(); lone.opened(); const pressed = await lone.act("restart"); await until(() => fs.existsSync(ran)); const calm = lone.refuses(); cut.kill(); await until(() => lone.refuses()); await rest(1500);
     const mid = [lone.state().is, lone.refuses()].join(); fs.unlinkSync(wait); await until(() => lone.state().is !== "preparing"); const after = lone.state();
     check(pressed === "done" && !calm && mid === "preparing,true" && after.is === "refused" && after.cause === "failed" && !lone.refuses(), "uh15 the helper ended while the setup works: still covered and the setup's close refused, until the setup has ended: " + [pressed, calm, mid, after.is, after.cause].join(" "));
@@ -154,7 +158,7 @@ try {
     /* The program is quit while the setup works: it installs, the new one is opened once, and says it is installed. */
     const last = g.alone(); await until(() => g.runs().length === 2);
     fs.writeFileSync(path.join(dir, "code.txt"), "0"); hold();
-    let child = null; const quits = made("2.0.0", { spawn: (...a) => { child = spawn(...a); const pid = child.pid; started.add(pid); kids.push(new Promise(d => child.on("exit", code => { started.delete(pid); d(code); }))); return child; } });
+    let child = null; const quits = made("2.0.0", { spawn: (...a) => { child = begin(...a); const pid = child.pid; started.add(pid); kids.push(new Promise(d => child.on("exit", code => { started.delete(pid); d(code); }))); return child; } });
     await quits.start(); quits.opened(); const again = await quits.act("restart"); await until(() => fs.existsSync(path.join(dir, "ran.txt")));
     child.stdout.destroy(); last.kill(); await rest(300); fs.unlinkSync(wait); await until(() => g.runs().length === 3);
     const next = made("2.0.1"); await next.start(); const seen = next.state(); next.opened(); const over = await Promise.race([kids[1], rest(15000).then(() => "still running")]);
