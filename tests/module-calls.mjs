@@ -10810,6 +10810,19 @@ const CARD_B = {
     if (!PLANTS_ON) { skipped++; console.log("  SKIP search-box.js: lifting plant:drop-armed turns the revision-pill leg red (ETIUDA_PLANTS=off)"); }
     else await check("search-box.js", "lifting plant:drop-armed arms for a category alone, so the revision-pill leg goes red",
       () => withPlanted("search-box.js", "drop-armed", "    if(screenOn || !cats.length) return;", search => past(search) !== true));
+    // [17-5]
+    const kept = rail => {
+      catalog([reply("a", "x", "A glaze."), reply("b", "y", "A glaze for the dishwasher.")]);
+      AS.setEditionView(false);
+      AS.setCats(["x"]); settle("glaze", rail); const held = AS.cats.join();
+      settle("glaze dishwasher", rail); const gone = AS.cats.join();
+      AS.setCats(["x"]); settle("zzqx", rail); const nowhere = AS.cats.join();
+      return eq([held, gone, nowhere].join("|"), "x||x");
+    };
+    check("rail-list.js", "a chosen category stays while it has a match, and gives way once only other categories have one", () => kept(RL));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:drop-empty turns the chosen-category leg red (ETIUDA_PLANTS=off)"); }
+    else await check("rail-list.js", "lifting plant:drop-empty keeps the empty category, so the chosen-category leg goes red",
+      () => withPlanted("rail-list.js", "drop-empty", "  if(catsDropArmed){", rail => kept(rail) !== true));
     // [17-end]
     box.value = "";
   } finally {

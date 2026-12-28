@@ -8,6 +8,8 @@ import { scheduleTabSave, activeHeard } from "./tabs.js";
 import { t, toast, toastUnsaved } from "./ui-lang.js";
 import { splitWords, wordMatchesTerm, caseEndingMatch } from "./words.js";
 import { cardSearchTerms } from "./spell.js";
+import { cardMatchesSearch } from "./card-search.js";
+import { cardInActiveCats } from "./card-counts.js";
 import { isIntentFavourite, ePackEpoch, pack, saveStats } from "./pack.js";
 import { bumpMiss } from "./desk-stats.js";
 import { railLocked, applyRailPeek, updateModifierPeek, toggleRailLock } from "./rail-panel.js";
@@ -19,7 +21,7 @@ import { esc } from "./esc.js";
 import { syncIntentClearBtns } from "./intent-clear.js";
 import { $, intentEl, pills } from "./dom.js";
 import { railQuery, markSurface, kbdNav, sayMark } from "./mark.js";
-import { dragState, cats, setRailOrder, setRailMatch, setRailMarkIdx, railMatch, railMarkIdx, railOrder, railSortT, setRailSortT, catsDropArmed, setCatsDropArmed, setCats, railSel, setRailSel, setRailSettled, setSemiKind, setRailMarkUsed, entrySel, putEntrySel, semiKind, intentIdxs, shown } from "./app-state.js";
+import { dragState, cats, setRailOrder, setRailMatch, setRailMarkIdx, railMatch, railMarkIdx, railOrder, railSortT, setRailSortT, catsDropArmed, setCatsDropArmed, setCats, railSel, setRailSel, setRailSettled, setSemiKind, setRailMarkUsed, entrySel, putEntrySel, semiKind, intentIdxs, shown, cards, editionView } from "./app-state.js";
 import { captureSettle, glideSettle } from "./paint.js";
 import { hooks } from "./hooks.js";
 import { catalogVariables } from "./variables.js";
@@ -181,6 +183,14 @@ function railScheduleSort(){
   clearTimeout(railSortT);
   setRailSortT(setTimeout(railSettle, RAIL_SORT_MS));
 }
+/* A category or the revision pill stays while it has a match; with none, and matches elsewhere, it gives way. */
+function filterMissesSearch(){
+  if(!cats.length && !editionView) return false;
+  const terms=cardSearchTerms();
+  if(!terms.length) return false;
+  const found=(cards||[]).filter(m=>m && !m._hidden && cardMatchesSearch(m,terms));
+  return found.length>0 && !found.some(m=>cardInActiveCats(m,terms));
+}
 function railSettle(){
   clearTimeout(railSortT); setRailSortT(0);
   if(typeof dragState!=="undefined" && dragState) return;   // never mid-drag, as with pills
@@ -189,7 +199,7 @@ function railSettle(){
   /* The armed filter drops here, so the bar, the numbers and the cards state one thing at one
      moment. Nothing to drop if the box ended up empty again: a letter typed and erased is not
      a query, and the category it was armed against never asked to go. */
-  if(catsDropArmed){
+  if(catsDropArmed || filterMissesSearch()){ /* plant:drop-empty */
     setCatsDropArmed(false);
     if(String(intentEl.value||"").trim()){
       setCats([]);

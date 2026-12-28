@@ -31724,13 +31724,20 @@ What is typed here stays in this browser.`;
     clearTimeout(railSortT);
     setRailSortT(setTimeout(railSettle, RAIL_SORT_MS));
   }
+  function filterMissesSearch() {
+    if (!cats.length && !editionView) return false;
+    const terms = cardSearchTerms();
+    if (!terms.length) return false;
+    const found = (cards || []).filter((m) => m && !m._hidden && cardMatchesSearch(m, terms));
+    return found.length > 0 && !found.some((m) => cardInActiveCats(m, terms));
+  }
   function railSettle() {
     clearTimeout(railSortT);
     setRailSortT(0);
     if (typeof dragState !== "undefined" && dragState) return;
     searchOnSettle();
     const cardsBefore = captureSettle();
-    if (catsDropArmed) {
+    if (catsDropArmed || filterMissesSearch()) {
       setCatsDropArmed(false);
       if (String(intentEl.value || "").trim()) {
         setCats([]);
