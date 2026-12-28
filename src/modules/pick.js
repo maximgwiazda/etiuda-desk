@@ -322,8 +322,8 @@ function pickCopy(id,vi,other,of,mark){
     text=r.text;
     took={id:m.id, l:l, vi:vi, tab:getActiveTabId()};
   },null);
-  /* The gender is set in the desk's window, as the role is, so the refusal is said there. */
-  if(refused) return refused==="gender" ? pickAskFor(m,vi,other,of) : {say:notReadyMsg(m,refused,l)};
+  /* A gender or a scenario can be chosen in the desk's window alone, as a role can, so the refusal is said there. */
+  if(refused) return ["gender","scenario","scenarioWords"].indexOf(refused)>-1 ? pickAskFor(m,vi,other,of) : {say:notReadyMsg(m,refused,l)};
   return text==null ? null : {text:text, took:took};
 }
 /* The copy the picker made, counted: its clipboard holds it. */

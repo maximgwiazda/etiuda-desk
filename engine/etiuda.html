@@ -54257,7 +54257,7 @@ What is typed here stays in this browser.`;
       text = r.text;
       took = { id: m.id, l, vi, tab: getActiveTabId() };
     }, null);
-    if (refused2) return refused2 === "gender" ? pickAskFor(m, vi, other, of) : { say: notReadyMsg(m, refused2, l) };
+    if (refused2) return ["gender", "scenario", "scenarioWords"].indexOf(refused2) > -1 ? pickAskFor(m, vi, other, of) : { say: notReadyMsg(m, refused2, l) };
     return text == null ? null : { text, took };
   }
   function pickTook(a) {
