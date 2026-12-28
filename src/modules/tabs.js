@@ -859,11 +859,13 @@ function closeTab(id, ev){
   const idx=tabs.findIndex(x=>x.id===id);
   if(idx<0) return;
   if(id===activeTabId) snapshotActiveTab();
+  /* A screen in front stays: the conversation behind it is what changes, and closing the screen returns to it. */
+  const under=Boolean(screenOn);
   if(tabs.length===1){
     const keepId=tabs[0].id;
     if(tabHasWork(tabs[0]) || rewordHeld(tabs[0].conv)) keepClosed({ tab:tabs[0], idx:0, cleared:true });
     tabs[0]=Object.assign(blankTab(),{id:keepId});
-    applyTab(tabs[0]);
+    if(under) drawTabs(); else applyTab(tabs[0]); /* plant:close-last-under-screen */
     saveTabSession();
     toast("Tab cleared");
     activeHeard();
@@ -871,10 +873,12 @@ function closeTab(id, ev){
   }
   keepClosed({ tab:tabs[idx], idx, cleared:false });
   const wasActive=id===activeTabId;
+  const order=getTabOrder().filter(x=>tabs.some(y=>y.id===x)), at=order.indexOf(id);
+  const next=order[at-1] || order[at+1];
   tabs.splice(idx,1);
-  if(wasActive){
-    applyTab(tabs[Math.max(0, idx-1)]);
-  } else {
+  if(wasActive && !under) applyTab(tabs.find(x=>x.id===next)); /* plant:close-under-screen */
+  else {
+    if(wasActive){ activeTabId=next; setPrevTabId(next); }
     drawTabs();
   }
   saveTabSession();

@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 43;
+const EXPECTED = 44;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -625,6 +625,25 @@ try {
       check(close.every(p => p === "c-a9,c-b9") && other.path === "" && other.renewed && other.name === "Piotr Nowak",
         "3s another customer's name typed over the last ends the conversation, and a close spelling or an added surname keeps it: " +
         JSON.stringify({ close, other }));
+      // 3t a conversation closed from the strip while a screen is in front leaves the screen there, the last one too:
+      const SC = await import(MOD("screen-tabs.js"));
+      SC.registerScreen("settings", { title: () => "Settings", render: () => "" });
+      TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+      Dom.grabDom();
+      name.value = "Anna"; TB.scheduleTabSave(); TB.addTab(); Dom.grabDom();
+      name.value = "Bartek"; TB.scheduleTabSave(); TB.addTab(); Dom.grabDom();
+      name.value = "Dorota"; TB.scheduleTabSave();
+      const [anna, bartek, dorota] = TB.tabs.map(x => x.id);
+      SC.openScreenTab("settings");
+      const seen = [];
+      for (const id of [dorota, anna, bartek]) {
+        TB.closeTabById(id);
+        seen.push(SC.screenOn + " " + TB.tabs.map(x => x.pax || "-").join("+") + " " + (TB.tabs.find(x => x.id === TB.getActiveTabId()) || {}).pax);
+      }
+      SC.closeScreenTab("settings");
+      check(seen.join("|") === "settings Anna+Bartek Bartek|settings Bartek Bartek|settings - ",
+        "3t closing a conversation with Settings in front keeps Settings there and makes its neighbour the one to return to, the last one too: " +
+        JSON.stringify(seen));
     } finally {
       ND.foldNextDock(); TB.watchTabPath(null);
       fabEl.remove(); delete els["#toast"]; HK.hooks.syncNextDock = hadSync;
