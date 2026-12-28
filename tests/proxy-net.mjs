@@ -509,7 +509,7 @@ async function p7() {
   const fetches = (src.split(slice(src, "deskFetch")).join("").match(/\bnet\.fetch\(/g) || []).length;
   const kept = (src.match(/net\.fetch\(request\.url, \{ bypassCustomProtocolHandlers: true \}\)/g) || []).length;
   check(fetches === 1 && kept === 1, "p7a no call goes out by net.fetch outside deskFetch but the page's own protocol handler: " + fetches + " net.fetch call(s)");
-  const uses = ["signinRequest((u, init) => deskFetch(u, init),", "signinServiceAsk((u, init) => deskFetch(u, init),", "fetch: deskFetch, ask: updateAsk", "deskFetch(url, init)", "return deskFetch(u, init);"];
+  const uses = ["signinRequest((u, init) => deskFetch(u, init),", "signinServiceAsk((u, init) => deskFetch(u, init),", "fetch: deskFetch, ask: updateAsk", "deskFetch(url, init, waiting)", "return deskFetch(u, init);"];
   const missing = uses.filter(u => src.indexOf(u) < 0);
   /* The update's own file asks for its note and its download by the fetch handed to it, and by no other. */
   const upd = fs.readFileSync(path.join(path.dirname(MAIN_FILE), "updates", "updates.cjs"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -550,9 +550,20 @@ async function p7() {
   const first = waits[0];
   const stalled = await bounded(async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(1)); } })));
   const moving = await bounded(async () => new Response(new ReadableStream({ async start(c) { for (let i = 0; i < 6; i++) { await sleep(100); c.enqueue(new Uint8Array(1)); } c.close(); } })));
-  check(silent.startsWith("ended: ") && first === 32000 && !!signal && signal.aborted && stalled.startsWith("ended: ") && moving === "answered 6",
+  check(silent.startsWith("ended: ") && first === 38000 && !!signal && signal.aborted && stalled.startsWith("ended: ") && moving === "answered 6",
     "p7f a relay call is given up after 30 s without progress, with time added for what is sent, and a body that keeps moving is read to its end: never answered "
     + silent + " (first wait " + first + " ms), stalled " + stalled + ", moving " + moving);
+  /* A proxy's question held past the whole wait and then answered: the call goes on. Answered and then silent: it ends. */
+  const asked = then => async (u, init, waiting) => { waiting(1); await sleep(700); waiting(-1); return then(); };
+  const held = await bounded(asked(async () => new Response("ok")), Buffer.alloc(65536));
+  const after = await bounded(asked(() => new Promise(() => {})), Buffer.alloc(65536));
+  const steps = [];
+  let caught = null, handedBack = null;
+  new Function("net", "proxyNet", "deskProxy", "waiting", deskFetchText + "\nreturn deskFetch('https://etiuda.dev/x', {}, waiting);")(
+    netStand, { fetchThrough: (n, u, i, l) => { caught = l; return Promise.resolve("sent"); } }, { forRequest: () => (info, answer) => answer("u", "p") }, d => steps.push(d));
+  if (caught) caught({ isProxy: true }, (...said) => { handedBack = said; });
+  check(held === "answered 2" && after.startsWith("ended: ") && steps.join() === "1,-1" && String(handedBack) === "u,p",
+    "p7g the wait stands still while a proxy's question is open and starts again once it is answered: " + JSON.stringify({ held, after, steps, handedBack }));
 }
 
 /* ---- the plants: each line lifted from a copy in the lab, its own case run there, and red expected -------------------- */
@@ -580,6 +591,8 @@ const PLANTS = [
   ["shell/main.js", "plant:relay-socket-proxy", "p7"],
   ["shell/main.js", "plant:relay-fetch-proxy", "p7"],
   ["shell/main.js", "plant:relay-bounded", "p7"],
+  /* Rewritten: the open question not told to the wait, which must end the call p7g holds. */
+  ["shell/main.js", "plant:relay-asking", "p7", "waiting(1); ", ""],
 ];
 async function p8() {
   if (PLANTS_OFF) { console.log("  SKIP  p8: ETIUDA_PLANTS=off"); return; }
@@ -609,6 +622,6 @@ for (const [id, fn] of Object.entries(PARTS)) {
   try { await fn(); } catch (e) { check(false, id + " threw: " + String(e && e.stack || e).split("\n").slice(0, 3).join(" | ")); }
 }
 clearInterval(alive);
-const EXPECTED = 59 + (PLANTS_OFF ? 0 : PLANTS.length);
+const EXPECTED = 61 + (PLANTS_OFF ? 0 : PLANTS.length);
 if (!ONLY) console.log((failed === 0 && ran === EXPECTED ? "proxy-net: ok" : "proxy-net: FAIL") + ", ran " + ran + " of " + EXPECTED + ", red " + failed);
 process.exit(Math.min(63, failed + (ONLY || ran === EXPECTED ? 0 : 1)));

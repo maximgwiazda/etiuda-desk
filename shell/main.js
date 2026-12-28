@@ -147,8 +147,11 @@ const deskProxy = proxyNet.proxyAsker({
   ask: info => new Promise(resolve => { proxyAsks.set(++proxyAskSeq, { info, resolve }); proxyAskShow(); }),
   say: line => console.error("etiuda: " + line),
 });
-function deskFetch(u, init) {
-  if (net && typeof net.request === "function") return proxyNet.fetchThrough(net, u, init, deskProxy.forRequest()).catch(e => { proxyRecheck(e); throw e; }); /* plant:desk-fetch-login */
+function deskFetch(u, init, waiting) {
+  const login = net && typeof net.request === "function" ? deskProxy.forRequest() : null;
+  /* `waiting(1)` as a proxy's question opens, `waiting(-1)` once it is answered or given up. */
+  const asked = !waiting ? login : (info, answer) => { waiting(1); login(info, (...said) => { waiting(-1); answer(...said); }); }; /* plant:relay-asking */
+  if (net && typeof net.request === "function") return proxyNet.fetchThrough(net, u, init, asked).catch(e => { proxyRecheck(e); throw e; }); /* plant:desk-fetch-login */
   return net && typeof net.fetch === "function" ? net.fetch(u, init) : Promise.reject(new Error("no network here"));
 }
 /* Every question still open goes to the page whenever it loads, so one asked before the window opened waits for it. */
@@ -7123,20 +7126,24 @@ async function relayRequest(method, url, headers, body) {
   if (!/^https:\/\//.test(String(url))) throw new Error("the relay is reached over https only");
   const init = { method: method, headers: headers, body: body || undefined, redirect: "error", cache: "no-store" };
   init.credentials = "omit"; /* plant:relay-credentials */
-  const IDLE_MS = 30000, FLOOR_BYTES_PER_S = 32768;
+  const IDLE_MS = 30000, FLOOR_BYTES_PER_S = 8192;
   const stop = new AbortController();
-  let timer = null, late = null;
+  let timer = null, late = null, wait = 0, asking = 0, over = false;
   const overdue = new Promise((resolve, reject) => { late = reject; });
   overdue.catch(() => {});
   const bound = step => Promise.race([step, overdue]);
   const arm = ms => {
     clearTimeout(timer);
+    wait = ms;
+    if (asking || over) return;
     timer = setTimeout(() => { late(new Error("no answer within " + Math.round(ms / 1000) + " s")); stop.abort(); }, ms); /* plant:relay-bounded */
   };
   init.signal = stop.signal;
+  /* A person typing a proxy's password is no stalled call: the wait stands still and starts whole once they have answered. */
+  const waiting = d => { asking += d; if (asking) clearTimeout(timer); else arm(wait); };
   arm(IDLE_MS + Math.ceil(((body ? body.length : 0) * 1000) / FLOOR_BYTES_PER_S));
   try {
-    const res = await bound(net && typeof net.fetch === "function" ? deskFetch(url, init) : fetch(url, init)); /* plant:relay-fetch-proxy */
+    const res = await bound(net && typeof net.fetch === "function" ? deskFetch(url, init, waiting) : fetch(url, init)); /* plant:relay-fetch-proxy */
     const chunks = [];
     const reader = res.body && typeof res.body.getReader === "function" ? res.body.getReader() : null;
     arm(IDLE_MS);
@@ -7148,7 +7155,7 @@ async function relayRequest(method, url, headers, body) {
       arm(IDLE_MS);
     }
     return { status: res.status, header: n => res.headers.get(n), bytes: Buffer.concat(chunks) };
-  } finally { clearTimeout(timer); }
+  } finally { over = true; clearTimeout(timer); }
 }
 /* The socket the relay announces new blobs on, with the session in its header; null where this runtime has none, and the
    layer then asks on a timer. `opens` says the layer is told when it opens, so a close before that reads as refused. */
