@@ -10,6 +10,7 @@ import { t, toastRefusal, offerUndo } from "./ui-lang.js";
 import { replyLine, lineAct, lineShut, replyText } from "./reply-line.js";
 import { hooks } from "./hooks.js";
 import { eLayer } from "./storage.js";
+import { baseCard } from "./card-model.js";
 
 /* WHETHER A FLAG CAN BE MADE costs the shell a look at the catalog in use and the share, so it is asked once and kept:
    asked again after the desk starts again, when the window comes back to the front, and after a press it refused. */
@@ -46,7 +47,7 @@ function flagSig(id){
   return (flagOfferedNow()?"o":"")+(f?f.state+(f.outcome||"")+(f.author?"a":"")+(f.passed?"p":"")+(f.waits?"w":"")+(f.note||""):"")+(sentOpen===id?"+":"");
 }
 function flagButtonHtml(id){
-  if(!flagOfferedNow()) return "";
+  if(!flagOfferedNow() || !baseCard(id)) return "";
   const lit=!!flagState(id);
   const w=esc(t("This looks wrong"));
   return '<button type="button" class="flag-btn'+(lit?" on":"")+'" data-act="flag" title="'+w+'" aria-label="'+w+'" aria-pressed="'

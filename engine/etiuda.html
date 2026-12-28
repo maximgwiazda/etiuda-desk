@@ -6928,6 +6928,7 @@ What is typed here stays in this browser.`;
     plFirstName: () => plFirstName,
     plGenitive: () => plGenitive,
     plVocative: () => plVocative,
+    plWomanGender: () => plWomanGender,
     zForm: () => zForm
   });
   var PL_VOWELS = "aąeęioóuy";
@@ -6972,6 +6973,10 @@ What is typed here stays in this browser.`;
     "Henio:Heniu:Henia Józio:Józiu:Józia Kazio:Kaziu:Kazia Stasio:Stasiu:Stasia Zbysio:Zbysiu:Zbysia Rysio:Rysiu:Rysia",
     "Zdzisio:Zdzisiu:Zdzisia Edzio:Edziu:Edzia Franio:Franiu:Frania Władzio:Władziu:Władzia Tadzio:Tadziu:Tadzia",
     "Grzesio:Grzesiu:Grzesia Jasio:Jasiu:Jasia Lesio:Lesiu:Lesia Gucio:Guciu:Gucia",
+    // -cia after a consonant in a full name, -ek names that keep their e, and -ca names whose c is said as k.
+    "Marcia:Marcio:Marcii Vivek:Viveku:Viveka Abhishek:Abhisheku:Abhisheka Derek:Dereku:Dereka Tarek:Tareku:Tareka Malek:Maleku:Maleka",
+    "Jessica:Jessico:Jessiki Monica:Monico:Moniki Veronica:Veronico:Veroniki Bianca:Bianco:Bianki Erica:Erico:Eriki",
+    "Angelica:Angelico:Angeliki Francesca:Francesco:Franceski Rebecca:Rebecco:Rebekki",
     // Women's names ending in a consonant, and Coco: not declined, whatever the gender the desk holds.
     "Abigail:Abigail:Abigail Ingrid:Ingrid:Ingrid Carmen:Carmen:Carmen Miriam:Miriam:Miriam Ruth:Ruth:Ruth Rut:Rut:Rut",
     "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
@@ -6999,6 +7004,8 @@ What is typed here stays in this browser.`;
     "Jasmin:Jasmin:Jasmin Nour:Nour:Nour Nur:Nur:Nur Mariam:Mariam:Mariam Meryem:Meryem:Meryem Hannah:Hannah:Hannah",
     "Sarah:Sarah:Sarah Leah:Leah:Leah Deborah:Deborah:Deborah Elif:Elif:Elif Zeynep:Zeynep:Zeynep Aylin:Aylin:Aylin",
     "Gül:Gül:Gül Ayşegül:Ayşegül:Ayşegül Aysegul:Aysegul:Aysegul Dilek:Dilek:Dilek Pilar:Pilar:Pilar",
+    "Jennifer:Jennifer:Jennifer Susan:Susan:Susan Heather:Heather:Heather Amber:Amber:Amber Vivian:Vivian:Vivian Joan:Joan:Joan Marion:Marion:Marion Lillian:Lillian:Lillian Meghan:Meghan:Meghan Kristen:Kristen:Kristen Kirstin:Kirstin:Kirstin Erin:Erin:Erin Robyn:Robyn:Robyn Carolyn:Carolyn:Carolyn Marilyn:Marilyn:Marilyn Rosalind:Rosalind:Rosalind",
+    "Meg:Meg:Meg Liz:Liz:Liz Jen:Jen:Jen Kathrin:Kathrin:Kathrin Birgit:Birgit:Birgit Katrin:Katrin:Katrin Maren:Maren:Maren Imogen:Imogen:Imogen Elisabeth:Elisabeth:Elisabeth Jill:Jill:Jill Gail:Gail:Gail Pam:Pam:Pam Cheryl:Cheryl:Cheryl",
     "Belén:Belén:Belén Belen:Belen:Belen Raquel:Raquel:Raquel Maribel:Maribel:Maribel"
   ].join(" ");
   function plNameTable(forms) {
@@ -7011,6 +7018,12 @@ What is typed here stays in this browser.`;
   }
   var PL_NAMES = plNameTable(PL_NAME_FORMS);
   var PL_WOMEN = plNameTable(PL_WOMEN_FORMS);
+  var PL_WOMEN_OPEN = new Set("carol nour nur".split(" "));
+  function plWomanGender(first) {
+    const k = String(first || "").toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(PL_WOMEN, k)) return "";
+    return PL_WOMEN_OPEN.has(k) ? "n" : "f";
+  }
   function plNameHit(n, gender) {
     return PL_NAMES[n.toLowerCase()] || (gender !== "m" ? PL_WOMEN[n.toLowerCase()] : void 0);
   }
@@ -7068,7 +7081,7 @@ What is typed here stays in this browser.`;
   }
   function plVocativeRule(n) {
     if (/ek$/i.test(n) && n.length > 3) return softEkStem(n) + "ku";
-    if (/(sia|zia|cia)$/i.test(n)) return n.slice(0, -1) + "u";
+    if (/(sia|zia|[^aąeęioóuy]cia)$/i.test(n)) return n.slice(0, -1) + "u";
     if (n.length > 2 && /a$/i.test(n)) return n.slice(0, -1) + "o";
     if (n.length > 2 && /[^aąeęioóuy]$/i.test(n)) {
       if (/ś$/i.test(n)) return n.slice(0, -1) + "siu";
@@ -7104,6 +7117,7 @@ What is typed here stays in this browser.`;
   }
   function plGenitiveRule(n) {
     if (/ek$/i.test(n) && n.length > 3) return softEkStem(n) + "ka";
+    if (/iia$/i.test(n)) return n.slice(0, -1);
     const ia = genitiveIa(n);
     if (ia) return ia;
     if (/[aąeęioóuy]ja$/i.test(n)) return n.slice(0, -2) + "i";
@@ -7617,6 +7631,7 @@ What is typed here stays in this browser.`;
     VAR_INLINE_ONLY: () => VAR_INLINE_ONLY,
     VAR_NAME_RE: () => VAR_NAME_RE,
     VAR_OPS: () => VAR_OPS,
+    VAR_TITLES: () => VAR_TITLES,
     VAR_TOKEN_RE: () => VAR_TOKEN_RE,
     VAR_WORD_FACT: () => VAR_WORD_FACT,
     VAR_WORD_RE: () => VAR_WORD_RE,
@@ -7632,6 +7647,7 @@ What is typed here stays in this browser.`;
     varClock: () => varClock,
     varDayPart: () => varDayPart,
     varFillWords: () => varFillWords,
+    varFirstKey: () => varFirstKey,
     varHours: () => varHours,
     varInlinePick: () => varInlinePick,
     varMinutes: () => varMinutes,
@@ -7742,8 +7758,8 @@ What is typed here stays in this browser.`;
     if (min >= h.evening || min < h.morning) return 2;
     return min < h.afternoon ? 0 : 1;
   }
-  var VAR_NAMES_M = "kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce wayne kyle dave jake luke philippe";
-  var VAR_NAMES_F = "noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie valerie denise diane elaine doris iris gladys";
+  var VAR_NAMES_M = "kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce wayne kyle dave jake luke philippe mykola mykyta illia";
+  var VAR_NAMES_F = "noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie valerie denise diane elaine doris iris gladys tiffany brittany stacy tracy kimberly beverly dorothy shirley audrey hailey lindsay courtney penny jenny abby becky vicky cindy rosemary amelie marjorie jacqueline katherine leni mimi suzi keiko inés ines nel coco";
   var VAR_NAMES_N = "kim alex aleks sasha sasza andrea nicola jean robin sam chris charlie jordan taylor morgan ariel dominique claude camille maxime luca nikita dana eden noa kai yuki michele leslie";
   var VAR_NAME_TABLE = {};
   [["m", VAR_NAMES_M], ["f", VAR_NAMES_F], ["n", VAR_NAMES_N]].forEach((p) => {
@@ -14966,8 +14982,8 @@ What is typed here stays in this browser.`;
       return said2.slice(at).join(" ");
     }
     if (first.includes(" ") && PAX_PARTICLE.test(first.split(" ")[0])) return first;
-    const words = String(full || "").split(" ").slice(1).map((w) => w.replace(/,+$/, "")).filter(Boolean);
-    while (words.length && /^(jr|sr|jnr|snr|ii|iii|iv)\.?$/i.test(words[words.length - 1])) words.pop();
+    const words = String(full || "").split(" ").slice(1).map((w) => w.replace(/[()\[\]{}]/g, "").replace(/,+$/, "")).filter((w) => /\p{L}/u.test(w));
+    while (words.length && /^(jr|sr|jnr|snr|ii|iii|iv|md|phd)\.?$/i.test(words[words.length - 1])) words.pop();
     while (words.length > 1 && (/^\p{L}\.?$/u.test(words[0]) || SECOND_GIVEN.has(words[0].toLowerCase()))) words.shift();
     return words.join(" ");
   }
@@ -14994,6 +15010,17 @@ What is typed here stays in this browser.`;
   function paxUntitled(name) {
     const words = String(name || "").split(" ");
     return words.length > 1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name || "");
+  }
+  var PAX_OWN_TITLE = {
+    en: /^(?:mr|mrs|ms|miss|mstr|sir|madam)\.?$/i,
+    de: /^(?:herr|frau|hr)\.?$/i,
+    pl: /^(?:pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i
+  };
+  function paxRetitled(name, lang2, titles) {
+    const words = String(name || "").split(" "), own = PAX_OWN_TITLE[lang2];
+    if (words.length !== 2 || !own || !titles || own.test(words[0])) return String(name || "");
+    const g = PAX_FEMALE.test(words[0]) ? "f" : PAX_MALE.test(words[0]) ? "m" : "";
+    return g ? titles[g] + " " + words[1] : String(name || "");
   }
   function paxSaidOff(name) {
     const words = String(name || "").split(" ");
@@ -15241,7 +15268,8 @@ What is typed here stays in this browser.`;
     const first = firstKeyOf(pax ? pax.value : "");
     if (handGender && handGender.first !== first) handGender = null;
     if (handGender) return { v: handGender.v, hand: true, empty: !first };
-    return { v: paxTitleGender(pax ? pax.value : "") || nameGender(plFirstName(paxUntitled(first)), lg || lang), hand: false, empty: !first };
+    const name = plFirstName(paxUntitled(first));
+    return { v: paxTitleGender(pax ? pax.value : "") || plWomanGender(varFirstKey(name)) || nameGender(name, lg || lang), hand: false, empty: !first };
   }
   function setHandGender(v) {
     if (VAR_GENDERS.indexOf(v) < 0) return;
@@ -18477,12 +18505,12 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/intent-text.js
-  function joinIntents(list2, lg) {
+  function joinIntents(list2, lg, again) {
     const L = lg || lang;
     if (list2.length < 2) return list2[0] || "";
     if (L !== "pl" && L !== "en") return joinTopics(list2, L);
     const tail = list2[list2.length - 1], head = list2.slice(0, -1);
-    return L === "pl" ? head.join(", ") + " oraz " + zForm(tail) + " " + tail : head.join(", ") + " and " + tail;
+    return L === "pl" ? head.join(", ") + " oraz " + (again ? zForm(tail) + " " : "") + tail : head.join(", ") + " and " + tail;
   }
   function scenarioForm(field, read4, l, comment) {
     const founding = (x) => x === "en" || x === "pl";
@@ -18525,11 +18553,11 @@ What is typed here stays in this browser.`;
     const names = intentIdxs.map(intentNavName).filter(Boolean).join(", ");
     return (intentIdxs.length > 1 ? t("Scenarios: {NAMES}") : t("Scenario: {NAME}")).replace(/\{NAMES?\}/, () => names);
   }
-  function intentFor(lg, X) {
+  function intentFor(lg, X, again) {
     X = X || deskContext();
     const L = lg || X.lang;
     if (X.intents.length) {
-      return joinIntents(X.intents.map((i) => pickedScenarioForm(i, "clause", L, X)).filter(Boolean), L);
+      return joinIntents(X.intents.map((i) => pickedScenarioForm(i, "clause", L, X)).filter(Boolean), L, again);
     }
     return String(X.intentText || "").trim();
   }
@@ -18888,8 +18916,9 @@ What is typed here stays in this browser.`;
     const address = (primaryVar, fallbackVar) => {
       if (!n || !m || !s.includes("{" + primaryVar + "}")) return n;
       const def = catalogVariable(primaryVar, X.vars || null) || catalogVariable(fallbackVar, X.vars || null);
-      if (def) return varWritten(def, m, L, facts(), X);
-      const first = paxFirstName(n);
+      const said2 = paxFirstName(n), first = paxRetitled(said2, L, VAR_TITLES[L]);
+      const voc = () => L === "pl" ? plVocative(first, X.gender) : first;
+      if (def) return varWritten(def, m, L, first === said2 ? facts() : Object.assign({}, facts(), { first, firstVoc: voc() }), X);
       return L === "pl" ? plVocative(first, X.gender) : first;
     };
     const nPax = address("PAX", "NAME_VOCATIVE");
@@ -18942,9 +18971,11 @@ What is typed here stays in this browser.`;
     });
     if (s.includes("{SCENARIO_INSTRUMENTAL}")) {
       const def = catalogVariable("SCENARIO_INSTRUMENTAL", X.vars || null);
-      const it = def ? varWritten(def, m, L, facts(), X) : intentFor(L, X);
+      const written = (again) => !def ? intentFor(L, X, again) : varWritten(def, m, L, again ? Object.assign({}, facts(), { intentsWords: intentFor(L, X, true) }) : facts(), X);
+      const it = written(false);
       if (!it) noteBlank("SCENARIO_INSTRUMENTAL", !!def, X);
-      if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp);
+      if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp + "\x07");
+      if (s.includes("\x07")) s = s.replace(/\u0007\{SCENARIO_INSTRUMENTAL\}/g, () => M2(written(true), varMark("SCENARIO_INSTRUMENTAL")));
       s = s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, () => M2(it, varMark("SCENARIO_INSTRUMENTAL")));
     }
     return VAR_DEPTH ? s : dropUnsaid(s, mark, X);
@@ -20803,12 +20834,14 @@ What is typed here stays in this browser.`;
     const id = String(cardId == null ? "" : cardId);
     const card = findCard(id);
     if (!card) return { refused: "no-such-card" };
+    const theirs = baseCard(id);
+    if (!theirs) return { refused: "not-offered" };
     const list2 = readFlags();
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
     if (inUse(list2).length >= FLAG_CAP) return { refused: "full" };
     const code = cardLang(card);
-    const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
+    const rec = { card: id, lang: code, seen: flagWordsHash(theirs, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
     if (!writeFlags(list2)) return { refused: "not-written" };
     const ends = readEnds();
@@ -21037,7 +21070,7 @@ What is typed here stays in this browser.`;
     return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.waits ? "w" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
-    if (!flagOfferedNow()) return "";
+    if (!flagOfferedNow() || !baseCard(id)) return "";
     const lit = !!flagState(id);
     const w = esc(t("This looks wrong"));
     return '<button type="button" class="flag-btn' + (lit ? " on" : "") + '" data-act="flag" title="' + w + '" aria-label="' + w + '" aria-pressed="' + (lit ? "true" : "false") + '" aria-expanded="' + (sentOpen === id ? "true" : "false") + '">' + ICON_FLAG + "</button>";
