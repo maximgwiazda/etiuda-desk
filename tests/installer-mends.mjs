@@ -84,6 +84,7 @@
  *   im25 ONE SETUP AT A TIME ON THE WHOLE COMPUTER: the mutex is Global\, and another account's refusal reads as running
  *   im26 THE ACCOUNT'S NAME COMES FROM WINDOWS, never from %USERNAME%, which the person's own environment may set; a name cmd.exe would read
  *       otherwise, or none told, is in no line: nothing is asked to close and the run ends at the box, 31 when silent
+ *   im27 AN UPDATE'S DOWNLOADS ARE CLEARED AS THE PERSON, never with administrator rights over a folder the person may have made a link
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -2640,6 +2641,37 @@ check(sc.ok, "im24 the patched template unpacks the program and copies the setup
     "im24 control: a template that copies the setup in a shape the tool does not know is refused, so the build stops", JSON.stringify({ was: back.unapplied, now: back.state.applied, why: back.why }));
   check(!noSetupCopy(NSH + "\nDelete \"$LOCALAPPDATA\\x\\installer.exe\"\n", COPIED).ok, "im24 control: a clean-up of the copy left in the script reads red");
 }
+
+/* ---- im27: an update's downloads are cleared as the person ---- */
+const updatesWhere = (nsh, c) => {
+  const raw = code(macro(nsh, "customUnInstall")), from = raw.findIndex(l => l.endsWith("# plant:updates-cleared")), un = raw.map(l => l.replace(/\s+# ?plant:\S+$/, "")), out = [];
+  const exec = (lines, env) => {
+    const open = [];
+    for (const l of lines) {
+      if (/^\$\{If(Not)?\} /.test(l)) { open.push(l === "${If} $installMode == \"all\"" ? c.mode === "all" : l === "${IfNot} ${isUpdated}"); continue; }
+      if (l === "${Else}") { open.push(!open.pop()); continue; }
+      if (l === "${EndIf}") { open.pop(); if (!open.length && env.top) return; continue; }
+      if (!open.every(Boolean)) continue;
+      let m;
+      if ((m = /^SetShellVarContext (\w+)$/.exec(l))) env.ctx = m[1];
+      else if (/\$LOCALAPPDATA\\/.test(l) && /^(Push|RMDir) /.test(l)) out.push(env.who + (env.ctx === "current" ? "" : " in every account's") + (env.who === "elevated" ? "!" : ""));
+      else if ((m = /^!insertmacro etiudaAsUser (\w+)$/.exec(l))) { if (c.outer) exec(code(macro(nsh, m[1])), { who: "person", ctx: "all" }); }
+      else if ((m = /^!insertmacro (etiudaUpdates\w+)$/.exec(l))) { env.top = false; exec(code(macro(nsh, m[1])), env); env.top = true; }
+    }
+  };
+  const env = { who: c.elevated ? "elevated" : "person", ctx: c.mode === "all" ? "all" : "current", top: true };
+  exec(from < 0 ? [] : un.slice(from), env);
+  return { by: [...new Set(out)].join(), ctx: env.ctx };
+};
+const asPerson = nsh => {
+  const r = { user: updatesWhere(nsh, { mode: "CurrentUser" }), reached: updatesWhere(nsh, { mode: "all", elevated: true, outer: true }), unreached: updatesWhere(nsh, { mode: "all", elevated: true }) };
+  return { ok: r.user.by === "person" && r.reached.by === "person" && r.unreached.by === "" && r.reached.ctx === "all" && r.unreached.ctx === "all", r };
+};
+const ap1 = asPerson(NSH);
+check(ap1.ok, "im27 an update's downloads are cleared by the person's own instance where the uninstall has administrator rights, and left where none is reached; a"
+  + " per-user uninstall clears its own", JSON.stringify(ap1.r));
+check(!asPerson(NSH.replace("!insertmacro etiudaAsUser etiudaUpdatesRun", "!insertmacro etiudaUpdatesRun")).ok, "im27 control: cleared with administrator rights reads red");
+check(!asPerson(NSH.replace(/(!macro etiudaUpdatesRun\n)  SetShellVarContext current\n/, "$1")).ok, "im27 control: the folder every account shares named in its place reads red");
 
 /* ---- im25: one setup at a time, on the whole computer ---- */
 const ALONE = tryOr(() => fs.readFileSync(path.join(path.dirname(TOOL.getPaths(ROOT).multiUserUi), "include", "allowOnlyOneInstallerInstance.nsh"), "utf8").replace(/\r\n/g, "\n"), "");

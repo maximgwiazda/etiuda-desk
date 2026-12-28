@@ -267,6 +267,41 @@ const CASES = {
     const g = rig(L); g.where = "machine"; if (!await g.ready()) return false; await g.u.act("restart"); g.spawned[0].c.stdout.emit("data", "ended 27\n"); await until(() => g.u.state().act === "folder"); const a = g.u.state(); await g.u.act("closed", "refused"); const b = g.u.state(); g.again(); await g.u.start(); const c = g.u.state();
     return a.is === "refused" && a.cause === "folder" && b.is === "out" && b.act === "folder" && c.act === "folder" && c.is === "out";
   }],
+  cover: ["while a Restart is under way its version is what is said: a look already out changes nothing, no other is made, and neither does the look being forbidden", async L => {
+    const g = rig(L); if (!await g.ready()) return false; let land = null; g.web.note = (q, r) => { land = () => { r.writeHead(404); r.end(); }; }; const out = g.u.look(); await until(() => land); g.web.note = noteText(); await g.u.act("restart");
+    land(); await out; const a = g.u.state(), n = g.log.length; g.web.note = noteText({ serial: 6, version: "2.0.2" }); await g.u.look(); const b = g.u.state(), none = g.log.length === n; g.off = true; const c = g.u.state();
+    return none && g.kept().withdrawn === "" && [a, b, c].every(s => s.is === "preparing" && s.version === "2.0.1" && s.size === BODY.length);
+  }, [["update-preparing-first"], ["update-look-none"], ["update-look-waits"]]],
+  endless: ["a setup that never ends does not keep the cover: after twenty minutes the running program goes on", async L => {
+    const g = rig(L); if (!await g.ready()) return false; const waits = []; g.again({ setTimeout: (fn, ms) => setTimeout(fn, ms >= 1200000 ? (waits.push(ms), 80) : ms) }); await g.u.start(); await g.u.act("restart"); g.spawned[0].c.stdout.emit("data", "checked\nstarted\n"); await rest(20); const during = g.is();
+    await until(() => g.is() !== "preparing", 2000); const s = g.u.state(); g.spawned[0].c.emit("close"); return during === "preparing" && s.is === "refused" && s.cause === "failed" && waits.join() === "1200000" && g.loss.join() === "false" && g.is() === "refused" && g.kept().asked === null;
+  }, [["update-limit"]]],
+  early: ["opened by the person before the record is written, the new version tells the helper so once it is", async L => {
+    const g = rig(L); if (!await g.ready()) return false; await g.u.act("restart"); g.again(next("2.0.1")); await g.u.start(); g.u.opened(); await rest(60); g.outcome({ code: 0, stage: "ended" });
+    return until(() => { try { return !!g.recorded().opened; } catch { return false; } }, 1500);
+  }, [["update-opened-late"]]],
+  alone: ["a helper ended while its setup works: the program stays covered and refuses the setup's close, for a minute from its first request; once the setup has ended it goes on", async L => {
+    const g = rig(L); if (!await g.ready()) return false; let runs = true, t = 1000; const busy = { now: () => t, fs: Object.assign({}, fs, { openSync: (f, how, ...a) => { if (runs && how === "r+" && String(f).endsWith("setup.exe")) throw Object.assign(new Error("busy"), { code: "EBUSY" }); return fs.openSync(f, how, ...a); } }) };
+    const closes = async () => { const got = [g.is() + " " + g.u.refuses()]; t += 59000; got.push(g.u.refuses()); t += 2000; got.push(g.u.refuses()); return got.join(); };
+    g.again(busy); await g.u.start(); await g.u.act("restart"); const before = g.u.refuses(); g.spawned[0].c.stdout.emit("data", "checked\nstarted\n"); g.spawned[0].c.emit("exit", 1); await rest(80); const a = await closes();
+    fs.unlinkSync(path.join(g.up, "2.0.1", "helper.exe")); g.again(busy); await g.u.start(); await rest(60); const b = await closes(); runs = false; await until(() => g.is() !== "preparing", 3000);
+    return !before && a === "preparing true,true,false" && b === a && g.is() === "refused" && g.cause() === "failed" && !g.u.refuses() && g.kept().asked === null;
+  }, [["update-helper-exit"], ["update-setup-runs", "    return false;"], ["update-refuses", "      return true;"]]],
+  gone: ["a file gone at Restart is said to be gone, before the press, during it or by the helper, and the next act brings it again; one of another size failed its check; one that could not be opened is kept", async L => {
+    const got = [], end = async (g, o2) => { g.outcome(o2); g.spawned[0].c.emit("close"); await until(() => g.is() !== "preparing"); return g.is() + "/" + g.cause() + (fs.existsSync(g.file()) ? "" : "!"); };
+    const a = rig(L); if (!await a.ready()) return false; fs.unlinkSync(a.file()); await a.u.act("restart"); got.push(a.is() + "/" + a.cause()); const none = !a.spawned.length && a.kept().outcome === null; await a.u.act("download"); got.push(await until(() => a.is() === "ready") ? a.is() : a.is() + "?");
+    const b = rig(L, { with: { free: async () => { if (b.pressed) try { fs.unlinkSync(b.file()); } catch { /* gone */ } return Infinity; } } }); if (!await b.ready()) return false; b.pressed = true; await b.u.act("restart"); got.push(b.is() + "/" + b.cause());
+    const c = rig(L); if (!await c.ready()) return false; await c.u.act("restart"); fs.unlinkSync(c.file()); got.push(await end(c, { code: 2, stage: "start" }));
+    const d = rig(L); if (!await d.ready()) return false; await d.u.act("restart"); got.push(await end(d, { code: 32, stage: "start" }));
+    const e = rig(L); if (!await e.ready()) return false; await e.u.act("restart"); fs.unlinkSync(e.file()); got.push(await end(e, { code: 225, stage: "start" }));
+    const f = rig(L); if (!await f.ready()) return false; fs.truncateSync(f.file(), 10); await f.u.act("restart"); got.push(f.is() + "/" + f.cause() + (fs.existsSync(f.file()) ? "" : "!"));
+    if (ONLY) console.log("       " + got.join(" ")); return none && got.join(" ") === "stopped/gone ready stopped/gone stopped/gone! refused/blocked stopped/gone! stopped/check!";
+  }, [["update-gone-before"], ["update-gone-during", ""], ["update-gone-blocked", ""]]],
+  refusedplain: ["a folder refused for good, for a person without administrator rights: said with no act until it is closed, and an administrator installs it from then on", async L => {
+    const g = rig(L); g.who = "none"; if (!await g.ready()) return false; await g.u.act("restart"); const n = g.asked.length; g.spawned[0].c.stdout.emit("data", "ended 27\n"); await until(() => g.asked.length > n && g.told[g.told.length - 1].is === "refused"); const a = g.u.state(), dl = await g.u.act("download");
+    g.again(); await g.u.start(); const b = g.u.state(); await g.u.act("closed", "refused"); const c = g.u.state(); g.again(); await g.u.start(); const d = g.u.state();
+    return [a, b].every(s => s.is === "refused" && s.cause === "folder" && s.act === "") && dl === "no" && [c, d].every(s => s.is === "admin" && s.version === "2.0.1") && g.log.filter(x => x.startsWith("file")).length === 1;
+  }, [["update-folder-admin", "    if (all && who === \"none\") return { act: \"admin\", all, args: null };"], ["update-folder-said", "    if (way && way.act === \"admin\") return Object.assign(s, { is: \"admin\" });"]]],
   /* ---- the next start ---- */
   installed: ["the new version's first start says so once and is the newest, its page still to be opened, tells the helper it opened, and clears the setup once the helper lets go", async L => {
     const g = rig(L); if (!await g.ready()) return false; await g.u.start(); await g.u.act("restart"); g.outcome({ code: 0, stage: "ended" }); const dir = path.join(g.up, "2.0.1"); let held = true;

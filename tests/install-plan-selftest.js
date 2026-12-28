@@ -1041,7 +1041,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const linkArm = link > -1 ? b.slice(link, b.indexOf("${EndIf}", link)) : [];
     const root = b.indexOf("StrLen $R1 $R0") > -1 && b.indexOf("StrLen $R1 $R0") < attr && b.includes("${If} $R1 < 4");
     const recurse = b.filter(l => /^Call\b/.test(l));
-    const callers = [macro(nsh, "customRemoveFiles"), macro(nsh, "customUnInstall"), macro(nsh, "etiudaDeskDataClear")].join("\n");
+    const callers = [macro(nsh, "customRemoveFiles"), macro(nsh, "customUnInstall"), macro(nsh, "etiudaDeskDataClear"), macro(nsh, "etiudaUpdatesClear")].join("\n");
     return attr === b.indexOf("${If} $R1 = -1") - 1 && attr > -1 && link > attr && dir > link && find > dir && root
       && linkArm.includes("RMDir $R0") && linkArm.includes("Delete $R0") && linkArm.includes("Goto etiudaTreeDone") && !linkArm.some(l => /\/r\b|FindFirst/.test(l))
       && recurse.length === 1 && recurse[0] === "Call ${ETIUDA_REMOVE_TREE}" && b.slice(find).includes("RMDir $R0")

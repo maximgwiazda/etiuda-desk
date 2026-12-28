@@ -20,6 +20,7 @@ const LOOK_MS = 30 * 1000;                     // one look at the note, whole
 const RELOOK_MS = 8 * 1000;                    // the same at a press on Restart, which goes on without an answer
 const IDLE_MS = 60 * 1000;                     // a download that brings nothing for this long is cut
 const TELL_MS = 250;
+const REFUSE_MS = 60 * 1000;                   // a setup asks for about 20 seconds, and longer where each of its questions is slow
 const HELPER_POLL_MS = 1000, HELPER_POLL_MAX = 20 * 60;
 const SWEEP_AGAIN_MS = 60 * 1000;              // the helper holds its own copy for a while after a start
 const PLAN = "plan.json", OUTCOME = "outcome.json";
@@ -64,7 +65,10 @@ function createUpdates(o) {
   let look = "";                               // how the latest look went: "" | "read" | "older" | "failed"
   let way = null;                              // how a file is installed here: { act, all, args }
   let job = null, stopped = null;              // the download under way; why the last one stopped, { version, cause, need }
-  let preparing = false, installed = false, pageUp = false, owed = "", starting = false;
+  let whole = "";                              // the version whose file was last seen whole, so its loss is told
+  let preparing = null;                        // the release a Restart is installing, until its end is known
+  let alone = false, refusedFrom = 0;          // the helper has gone and its setup works on; the setup's first request since
+  let installed = false, pageUp = false, owed = "", starting = false;
 
   /* ---- what is kept ---- */
   const obj = v => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
@@ -124,6 +128,7 @@ function createUpdates(o) {
   function state() {
     const r = kept(), off = offered();
     const s = { is: "none", version: "", old: o.version(), released: "", size: 0, got: 0, need: 0, cause: "", act: "", allUsers: !!(way && way.all), closed: "", loses: false };
+    if (preparing) return Object.assign(s, { is: "preparing", version: preparing.version, released: preparing.released, size: preparing.file.size, got: preparing.file.size, act: "restart" }); /* plant:update-preparing-first */
     if (!off) {
       const gone = r.withdrawn === "begun" && noteHeld && !o.lookOff() && N.versionAbove(noteHeld.version, o.version());
       if (gone && !(r.closed && r.closed.version === noteHeld.version && r.closed.step === "withdrawn")) return Object.assign(s, { is: "withdrawn", version: noteHeld.version });
@@ -132,14 +137,15 @@ function createUpdates(o) {
         : look === "older" || (noteHeld && N.versionAbove(noteHeld.version, o.version())) ? "none" : "newest" });
     }
     Object.assign(s, { version: off.version, released: off.released, size: off.file.size });
-    if (way && way.act === "admin") return Object.assign(s, { is: "admin" });
-    s.act = way ? way.act : "";
+    const said = r.outcome && r.outcome.version === off.version ? r.outcome.cause : "";
+    if (way && way.act === "admin" && said !== "folder") return Object.assign(s, { is: "admin" }); /* plant:update-folder-said */
+    s.act = way && way.act !== "admin" ? way.act : "";
     s.closed = r.closed && r.closed.version === off.version ? r.closed.step : "";
-    if (preparing) return Object.assign(s, { is: "preparing", got: s.size });
     if (job) return Object.assign(s, { is: "downloading", got: job.got });
     s.loses = s.act === "restart" && loses();
-    const h = here(off), cause = r.outcome && r.outcome.version === off.version ? r.outcome.cause : "";
-    if (cause === "folder" || (h.whole && cause)) return Object.assign(s, { is: "refused", cause, got: s.size, need: cause === "space" ? o.room : 0 });
+    const h = here(off);
+    if (h.whole) whole = off.version;
+    if (said === "folder" || (h.whole && said)) return Object.assign(s, { is: "refused", cause: said, got: s.size, need: said === "space" ? o.room : 0 });
     if (h.whole) return Object.assign(s, { is: s.act === "folder" ? "downloaded" : "ready", got: s.size });
     s.got = Math.min(h.part, s.size);
     if (stopped && stopped.version === off.version) return Object.assign(s, { is: "stopped", cause: stopped.cause, need: stopped.need || 0 });
@@ -194,10 +200,15 @@ function createUpdates(o) {
     }
     return "older";
   }
-  async function lookNow(ms) {
-    let said = "failed";
+  /* `own` is the Restart's look; any other waits for its end, and one already out is dropped, or it would take the file from under the setup. */
+  async function lookNow(ms, own) {
+    let said = "failed", body = null, status = 0;
+    if (preparing && !own) return look; /* plant:update-look-none */
+    try { body = await fetchNote(ms); } catch (e) { status = e && e.status; }
+    if (preparing && !own) return look; /* plant:update-look-waits */
     try {
-      const body = await fetchNote(ms), got = N.readNote(body, want), running = o.version();
+      if (status === 404) said = await takenDown(); /* plant:update-withdrawn */
+      const got = N.readNote(body, want), running = o.version();
       if (got.note && N.isVersion(running) && N.noteDay(o.built())) { /* plant:note-known-running */
         const r = kept(true);
         /* A note below the running version, or released before this build, proves nothing of newer releases, and kept it would be a floor. */
@@ -212,9 +223,7 @@ function createUpdates(o) {
           if (take !== "refused") said = "read";
         } else if (!fresh(got.note)) said = "older"; /* plant:note-older-said */
       }
-    } catch (e) {
-      if (e && e.status === 404) { try { said = await takenDown(); } catch { said = "failed"; } } /* plant:update-withdrawn */
-    }
+    } catch { said = "failed"; }
     look = said;
     if (offered()) await settleWay();
     tell();
@@ -226,10 +235,10 @@ function createUpdates(o) {
     if (o.kind !== "win") return { act: "folder", all: false, args: null };
     if (await o.nonPersistent()) return { act: "admin", all: false, args: null };
     const dir = path.dirname(o.program), where = await o.ask(["where", o.installKey, dir]), who = await o.ask(["who"]);
-    const all = where === "machine" || where === "both", folder = kept().folder;
+    const all = where === "machine" || where === "both", folder = kept().folder, refused = !!folder && sameDir(folder, dir);
     if (where === "none" || who === "full" || who === "plain-admin") return { act: "folder", all, args: null }; /* plant:update-by-hand */
-    if (all && who === "none") return { act: "admin", all, args: null };
-    if (folder && sameDir(folder, dir)) return { act: "folder", all, args: null };
+    if ((all || refused) && who === "none") return { act: "admin", all, args: null }; /* plant:update-folder-admin */
+    if (refused) return { act: "folder", all, args: null };
     /* A helper that does not answer is told at the press on Restart. */
     return { act: "restart", all, args: where && who ? ["/S", "--updated", all ? "/allusers" : "/currentuser"] : null };
   }
@@ -325,9 +334,9 @@ function createUpdates(o) {
     starting = true;
     try { await settleWay(); } finally { starting = false; }
     const act = state();
-    if (!way || (act.is !== "out" && act.is !== "stopped" && !(act.is === "refused" && act.cause === "folder"))) { tell(); return "no"; }
+    if (!way || way.act === "admin" || (act.is !== "out" && act.is !== "stopped" && !(act.is === "refused" && act.cause === "folder"))) { tell(); return "no"; }
     const j = job = { off, ctl: new AbortController(), got: Math.min(here(off).part, off.file.size), done: null };
-    stopped = null;
+    stopped = null; whole = "";
     saveQuietly({ outcome: null });
     j.done = fetchWhole(j).then(() => null, e => e).then(e => {
       job = null;
@@ -341,15 +350,24 @@ function createUpdates(o) {
   /* ---- the restart ---- */
   /* The program goes on: nothing was changed. "" where there is nothing to say but the state itself. */
   function goesOn(version, cause) {
-    preparing = false;
+    preparing = null; alone = false; refusedFrom = 0;
     try { o.mayLose(false); } catch { /* nothing was held */ }
-    if (cause === "check") { stopped = { version, cause: "check", need: 0 }; cause = ""; }
+    const off = standing();
+    if (cause === "blocked" && off && off.version === version && !sizeOf(here(off).at)) cause = "gone"; /* plant:update-gone-blocked */
+    if (cause === "check" || cause === "gone") { stopped = { version, cause, need: 0 }; whole = ""; cause = ""; } /* the next act is a download */
     const change = { asked: null, outcome: cause ? { version, cause } : null };
     if (cause === "folder") { change.folder = path.dirname(o.program); way = null; }
     saveQuietly(change);
     if (cause === "folder") settleWay().then(tell, tell); else tell();
     return cause || "no";
   }
+  /* The same, once a file that failed its check has been removed. */
+  async function ends(version, cause) {
+    const off = standing();
+    if (cause === "check" && off && off.version === version) await dropFile(here(off).at);
+    return goesOn(version, cause);
+  }
+  const lost = off => ends(off.version, sizeOf(here(off).at) ? "check" : "gone");
   const outcomeIn = version => { try { return obj(JSON.parse(F.readFileSync(path.join(dirOf(version), OUTCOME), "utf8"))); } catch { return null; } };
   /* The helper waits for this: the program it opened, or left open, has a page that answers. */
   function sayOpened() {
@@ -360,19 +378,20 @@ function createUpdates(o) {
   }
   async function restart(lose) {
     const was = state(), off = offered();
+    if (!preparing && was.is === "out" && was.act === "restart" && off && whole === off.version) return lost(off); /* plant:update-gone-before */
     if (preparing || (was.is !== "ready" && was.is !== "refused") || was.act !== "restart") return "no";
     if (o.busy && o.busy()) return "busy";
     if (loses() && lose !== true) return "asks"; /* plant:update-asks-first */
-    preparing = true;
+    preparing = off;
     tell();
     try {
-      await lookNow(RELOOK_MS);
+      await lookNow(RELOOK_MS, true);
       if (!sameFile(offered(), off)) return goesOn(off.version, "");
       way = await wayOf();
       if (way.act !== "restart") return goesOn(off.version, "");
       if (!way.args) return goesOn(off.version, "blocked");
       if (!(await roomIn([o.updatesDir, path.dirname(o.program)], o.room))) return goesOn(off.version, "space");
-      if (!here(off).whole) return goesOn(off.version, "check");
+      if (!here(off).whole) return lost(off); /* plant:update-gone-during */
       const dir = dirOf(off.version), helper = path.join(dir, path.basename(o.helper)), plan = path.join(dir, PLAN), record = path.join(dir, OUTCOME);
       await dropFile(record);
       for (let i = 1; ; i++) {
@@ -387,16 +406,18 @@ function createUpdates(o) {
     } catch (e) { return goesOn(off.version, e && e.code === "ENOSPC" ? "space" : "failed"); }
   }
   function runHelper(helper, plan, dir, off) {
-    let over = false, checked = false, line = "", child = null;
+    let over = false, checked = false, line = "", child = null, limit = null, poll = null;
     const end = cause => {
       if (over) return;
       over = true;
+      clearT(limit);
       owed = off.version;
       sayOpened();
-      if (cause === "check") dropFile(here(off).at).then(() => goesOn(off.version, cause)); else goesOn(off.version, cause);
+      if (cause === "check") ends(off.version, cause); else goesOn(off.version, cause);
     };
     try { child = o.spawn(helper, ["run", plan], { cwd: dir, detached: true, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }); }
     catch { return end("blocked"); }
+    limit = later(() => end("failed"), HELPER_POLL_MAX * HELPER_POLL_MS); /* plant:update-limit */
     child.on("error", () => end("blocked")); /* plant:update-blocked */
     if (child.stdout) child.stdout.on("data", d => {
       const lines = (line + String(d)).split(/\r?\n/);
@@ -407,24 +428,39 @@ function createUpdates(o) {
         if (m) end(causeOf({ stage: "ended", code: Number(m[1]) }, false));
       }
     });
-    child.on("close", () => { const out = outcomeIn(off.version); end(out ? causeOf(out, false) : checked ? "failed" : "blocked"); }); /* plant:update-helper-gone */
+    /* A helper that ended without a record while its setup works on leaves the program covered until the setup has ended too. */
+    const ended = () => {
+      if (over) return;
+      const out = outcomeIn(off.version);
+      clearT(poll);
+      alone = !out && setupRuns(off.version);
+      if (alone) { checked = true; poll = later(ended, HELPER_POLL_MS); return; }
+      end(out ? causeOf(out, false) : checked ? "failed" : "blocked");
+    };
+    child.on("close", ended); /* plant:update-helper-gone */
+    /* The setup holds the helper's output open after it, so no close is heard then; what the helper said is still to be read at its exit. */
+    child.on("exit", () => { clearT(poll); poll = later(ended, TELL_MS); }); /* plant:update-helper-exit */
     if (child.unref) child.unref();
   }
 
   /* ---- the start ---- */
-  /* A helper's copy that cannot be opened for writing is running. */
-  function helperRuns(version) {
-    try { F.closeSync(F.openSync(path.join(dirOf(version), path.basename(o.helper)), "r+")); return false; } catch (e) { return e.code !== "ENOENT"; }
+  /* A program that cannot be opened for writing is running. */
+  const runs = f => { try { F.closeSync(F.openSync(f, "r+")); return false; } catch (e) { return e.code !== "ENOENT"; } };
+  const helperRuns = version => runs(path.join(dirOf(version), path.basename(o.helper)));
+  function setupRuns(version) {
+    let plan = null;
+    try { plan = obj(JSON.parse(F.readFileSync(path.join(dirOf(version), PLAN), "utf8"))); } catch { return false; }
+    return !!plan && !!text(plan.setup) && runs(plan.setup); /* plant:update-setup-runs */
   }
+  function releaseOf(version) { const off = standing(); return off && off.version === version ? off : { version, released: "", file: { size: 0 } }; }
   /* The last Restart's end, where the version it asked for is not the one running. Its setup may still be at work: the program was opened by
      hand meanwhile, and the helper's record is waited for. */
   function settleAsked(version, left) {
-    const out = outcomeIn(version);
-    if (!out && left > 0 && helperRuns(version)) { preparing = true; later(() => settleAsked(version, left - 1), HELPER_POLL_MS); return; } /* plant:update-still-running */
+    const out = outcomeIn(version), helper = !out && helperRuns(version);
+    alone = !out && !helper && setupRuns(version);
+    if ((helper || alone) && left > 0) { preparing = preparing || releaseOf(version); later(() => settleAsked(version, left - 1), HELPER_POLL_MS); return; } /* plant:update-still-running */
     sayOpened();
-    const cause = out ? causeOf(out, true) : "failed", off = standing();
-    if (cause === "check" && off && off.version === version) dropFile(here(off).at).then(() => goesOn(version, cause));
-    else goesOn(version, cause);
+    ends(version, out ? causeOf(out, true) : "failed");
   }
   async function start() {
     const running = o.version();
@@ -432,7 +468,7 @@ function createUpdates(o) {
     let r;
     try { r = kept(true); } catch { later(start, HELPER_POLL_MS * 5); return; }
     installed = !!r.opened && N.versionAbove(running, r.opened); /* plant:update-installed */
-    /* The note was read again at the press on Restart, moments ago, so what it named is the newest until a look says otherwise. */
+    /* The note kept is the last one read: what it names is the newest until the first look, a minute after the start, corrects it. */
     if (installed && noteHeld && noteHeld.version === running && !look) look = "read"; /* plant:update-installed-newest */
     const asked = r.asked;
     if (asked) owed = asked.version;
@@ -447,6 +483,7 @@ function createUpdates(o) {
   /* Every version's folder but the one on offer goes, the helper's copy first: while that is held the rest stays, since the helper reads it. */
   async function sweep() {
     let names = [], left = false;
+    sayOpened(); /* plant:update-opened-late */
     try { kept(true); names = await P.readdir(o.updatesDir); } catch { return; }
     const off = standing(), keep = [off && !(way && way.act === "folder") ? off.version : "", kept().asked ? kept().asked.version : "", owed];
     for (const name of names) {
@@ -479,9 +516,16 @@ function createUpdates(o) {
     return "no";
   }
   return {
-    state, act, start, look: lookNow,
+    state, act, start, look: ms => lookNow(ms),
     /* The page is up: what the helper waits for is said, once. */
     opened() { pageUp = true; sayOpened(); },
+    /* Whether the setup's close is refused now: its helper has gone, so nobody would open the program again. It gives up by itself, with
+       nothing changed; from REFUSE_MS after its first request closing works as ever. */
+    refuses() {
+      if (!alone) return false;
+      if (!refusedFrom) refusedFrom = now();
+      return now() - refusedFrom < REFUSE_MS; /* plant:update-refuses */
+    },
     /* The page about the offered release, or the running one just installed, in `lang`; "" where there is none. */
     pageUrl(lang) {
       const s = state(), about = s.is === "newest" ? o.version() : s.version;

@@ -8570,6 +8570,7 @@ function handleUpdateClose(wins, mayLose) {
    UPDATE_SAY_MS is taken at what it last said. The window is held from the request, and after it only where a write did not happen. */
 function updateAsked() {
   if (updateAsking || quitting) return; /* plant:update-quitting */
+  if (typeof updateRefuses === "function" && updateRefuses()) return; /* plant:update-refuses-ask */
   const until = Date.now() + UPDATE_HELD_MS, win = deskWindow(), wc = win && win.webContents;
   if (updateLossStands() || branchSealable()) updateHeldUntil = until;
   let timer = null;
@@ -8779,6 +8780,14 @@ function storeQuitOnClose(on) {
 }
 function closeHeld(win, e) {
   if (updateHolds(win)) { e.preventDefault(); return true; } /* plant:update-holds */
+  const lost = win.webContents && win.webContents.etiudaLost;
+  /* While an update is made ready no close hides the window in the tray or asks: the setup would find the program open. */
+  if (typeof updatePreparing === "function" && updatePreparing() /* plant:update-quits */
+    && !(win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose || win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back))) {
+    e.preventDefault();
+    if (win.etiudaQuitAsked || !updateRefuses()) setImmediate(updateQuits, win); /* plant:update-refuses-close */
+    return true;
+  }
   if (!win.etiudaQuitAsked && updateLossStands() && !branchSealable()) return false;
   let decision = "quit";
   try {
@@ -8797,7 +8806,6 @@ function closeHeld(win, e) {
   /* Hide does not run the window's own place-keeping: a stay is not a close, and the place file stays as it was
      unless the first-close toast has something to remember. No tray is not a stay: hiding would leave the desk
      running with nothing to open it, so that close falls through. */
-  const lost = win && win.webContents && win.webContents.etiudaLost;
   /* A stopped page that has not come back is not hidden: the tray would show an empty pane. */
   if (decision === "hide" && ensureTray() && !(lost && !lost.back)) {
     try { if (e && typeof e.preventDefault === "function") e.preventDefault(); } catch { /* already held */ }
@@ -8808,7 +8816,6 @@ function closeHeld(win, e) {
   if (win && (win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose)) return false;
   if (win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
   e.preventDefault();
-  if (typeof updatePreparing === "function" && updatePreparing()) { setImmediate(updateQuits, win); return true; } /* plant:update-quits */
   /* A close while the question is up is held too: a live page answers "asked" again and keeps its one bubble, and a page
      that hung after asking says nothing, so the wait ends it. */
   if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
@@ -16161,11 +16168,13 @@ function updateFolder() {
   return local ? path.join(local, path.basename(ud), "updates") : path.join(ud, "updates");
 }
 function updateKind() { return process.platform === "win32" ? "win" : process.platform === "linux" ? (process.env.APPIMAGE ? "appimage" : "deb") : ""; }
-/* What the helper says in a box of its own where the desk cannot: its file is not there after the setup, or it did not start. */
+/* What the helper says in a box of its own where the desk cannot: its file is not there after the setup, or the version
+   just installed, or the one it had where nothing was installed, did not start. */
 function updateBoxWords(version) {
-  const w = shellWords(), close = w.trayBubbleOk;
+  const w = shellWords(), close = w.trayBubbleOk, put = s => s.split("{VERSION}").join(version).split("{OLD}").join(engineVersion());
   return { missing: { caption: "Etiuda Desk", title: w.updateMissing, text: w.updateMissingText, run: w.updateRunInstaller, close },
-    silent: { caption: "Etiuda Desk", title: w.updateSilent.split("{VERSION}").join(version), text: w.updateSilentText, close } };
+    silent: { caption: "Etiuda Desk", title: put(w.updateSilent), text: w.updateSilentText, close },
+    back: { caption: "Etiuda Desk", title: put(w.updateBack), text: put(w.updateBackText), close } };
 }
 let updatesMade = null;
 function updates() {
@@ -16187,9 +16196,11 @@ function updates() {
 }
 /* From a Restart to its end: quick replies stay shut, and a close or a quit asks nothing. */
 function updatePreparing() { return !!updatesMade && updatesMade.state().is === "preparing"; }
-/* A close that would have asked keeps what is typed as the setup's own close does; where that is not written the window stays open. */
+/* The setup's close is refused where nobody is left to open the desk again (updates.cjs). */
+function updateRefuses() { return !!updatesMade && updatesMade.refuses(); }
+/* A close or a Quit meanwhile keeps what is typed as the setup's own close does; where that is not written the window stays open. */
 function updateQuits(win) {
-  if (!handleUpdateClose(null, updateLossStands()).closed) win.etiudaQuitAsked = false;
+  if (!handleUpdateClose(null, updateLossStands()).closed) win.etiudaQuitAsked = false; /* plant:update-quits-tray */
 }
 /* How the last Restart ended, and what it left cleared. */
 function startUpdates() { updates().start().catch(e => { console.error("etiuda: the last update could not be settled - " + e.message); }); }
@@ -16444,6 +16455,8 @@ const SHELL_WORDS = {
         updateRunInstaller: "Run installer",
         updateSilent: "Etiuda Desk {VERSION} did not start",
         updateSilentText: "Installing it did not change its data. An earlier version can be installed by running that version's installer.",
+        updateBack: "Etiuda Desk {OLD} did not start",
+        updateBackText: "Version {VERSION} was not installed.",
         jumpRecent: "Recent catalogs",
         jumpReplies: "Quick replies",
         jumpNewTab: "New tab",
@@ -16471,8 +16484,10 @@ const SHELL_WORDS = {
         updateMissing: "Po aktualizacji nie udało się otworzyć Etiudy Desk",
         updateMissingText: "Dane pozostały nienaruszone. Ponowne uruchomienie instalatora przywróci działanie programu, gdy żaden inny program nie będzie używał jego plików.",
         updateRunInstaller: "Uruchom instalator",
-        updateSilent: "Etiuda Desk {VERSION} nie uruchamia się",
+        updateSilent: "Etiuda Desk {VERSION} nie uruchomiła się",
         updateSilentText: "Instalacja nie zmieniła danych programu. Można zainstalować wcześniejszą wersję, uruchamiając jej instalator.",
+        updateBack: "Etiuda Desk {OLD} nie uruchomiła się",
+        updateBackText: "Wersja {VERSION} nie została zainstalowana.",
         jumpRecent: "Ostatnie katalogi",
         jumpReplies: "Szybkie odpowiedzi",
         jumpNewTab: "Nowa rozmowa",

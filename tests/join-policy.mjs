@@ -928,7 +928,7 @@ function loadDesk(name, desk, reg, shell) {
     : (path.isAbsolute(n) && /\.cjs$/.test(n)) ? (own[n] || (own[n] = ownModule(n))) : nodeRequire(n));
   const ownModule = n => {
     const m = { exports: {} };
-    new Function("require", "module", "exports", "__dirname", "__filename", fs.readFileSync(n, "utf8"))(req, m, m.exports, path.dirname(n), n);
+    new Function("require", "module", "exports", "__dirname", "__filename", fs.readFileSync(n, "utf8"))(x => req(/^\.\.?\//.test(x) ? path.join(path.dirname(n), x) : x), m, m.exports, path.dirname(n), n); /* a name beside it is read from its own folder */
     return m.exports;
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";

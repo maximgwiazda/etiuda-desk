@@ -1031,18 +1031,17 @@ Var etiudaAccount
   ${EndIf}
   !endif
 
-  # AN UPDATE DOWNLOADED FROM INSIDE THE PROGRAM goes with it, whatever is kept: the setup waits in the local folder of the account this runs
-  # as, outside the data step's folders, and never where the uninstall is an update's own (shell/updates/updates.cjs).
+  # AN UPDATE DOWNLOADED FROM INSIDE THE PROGRAM goes with it, whatever is kept: the setup waits in the person's own local folder, outside the
+  # data step's folders, and never where the uninstall is an update's own (shell/updates/updates.cjs). With administrator rights it goes from
+  # the person's instance alone, for that folder is theirs to make a link of; none reached, it is left.
   !ifdef APP_PACKAGE_NAME
   ${IfNot} ${isUpdated} # plant:updates-cleared
     ${If} $installMode == "all"
-      SetShellVarContext current
-    ${EndIf}
-    Push "$LOCALAPPDATA\${APP_PACKAGE_NAME}\updates"
-    Call un.etiudaRemoveTree
-    RMDir "$LOCALAPPDATA\${APP_PACKAGE_NAME}"
-    ${If} $installMode == "all"
-      SetShellVarContext all
+      Push $R9
+      !insertmacro etiudaAsUser etiudaUpdatesRun
+      Pop $R9
+    ${Else}
+      !insertmacro etiudaUpdatesClear
     ${EndIf}
   ${EndIf}
   !endif
@@ -2408,6 +2407,18 @@ Var etiudaKeptFolder
       Call un.ClearDeskFolder
     !endif
   !endif
+!macroend
+# An update's downloads, in the local folder of the account this runs as; run as the person (etiudaAsUser) from an all-users uninstall.
+!macro etiudaUpdatesClear
+  Push "$LOCALAPPDATA\${APP_PACKAGE_NAME}\updates"
+  Call un.etiudaRemoveTree
+  RMDir "$LOCALAPPDATA\${APP_PACKAGE_NAME}"
+!macroend
+!macro etiudaUpdatesRun
+  SetShellVarContext current
+  !insertmacro etiudaUpdatesClear
+  SetShellVarContext all
+  StrCpy $R9 "ran"
 !macroend
 # Run as the person (etiudaAsUser), the elevated instance's own $APPDATA in $R8: another profile is cleared here and $R9 reads "ran";
 # the same profile is left to the elevated instance, which clears it as before. An all-users run's context is put back after, as customUnInstall does.
