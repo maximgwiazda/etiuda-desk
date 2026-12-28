@@ -38,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 106;
+const EXPECTED = 108;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -1743,6 +1743,26 @@ await block(async () => {
     const A = aiFrom(edited(AI_SRC, "function numbersChanged(from, to) { /* plant:reword-numbers */", "function numbersChanged(from, to) { return null;"));
     const r = await A.createReword({ config: () => CONFIG, fetch: fetchOf(() => ({ status: 200, text: rewordSaying("We refund 200 EUR.") })) }).ask({ act: "shorter", words: "We refund 250 EUR." });
     check(r.ok && !r.numbers, "dw12p with the comparison taken out, a changed number comes back unsaid and dw12 fails: " + JSON.stringify(r));
+  }
+});
+
+/* The numbers line of one paraphrase, "missing>extra", "" where there is none. */
+const numbersLine = async (from, to, lib) => {
+  const r = await (lib || AI).createReword({ config: () => CONFIG, fetch: fetchOf(() => ({ status: 200, text: rewordSaying(to) })) }).ask({ act: "shorter", words: from });
+  return !r.ok ? r.why : r.numbers ? r.numbers.missing.join() + ">" + r.numbers.extra.join() : "";
+};
+
+/* dw14: NO GUESS AT THE LANGUAGE. Number words of both are read in any text; "ten" and "Stu" are no numbers where no unit follows. */
+await block(async () => {
+  const got = [await numbersLine("The fee at our Łódź desk is fifty zł.", "Our Łódź desk charges ninety zł."),
+    await numbersLine("Dwa bagaze.", "Trzy bagaze."), await numbersLine("Ten adres jest błędny.", "Adres jest błędny."),
+    await numbersLine("Stu will call you.", "He will call you."), await numbersLine("You may take ten bags.", "You may take 10 bags.")];
+  check(JSON.stringify(got) === JSON.stringify(["fifty>ninety", "dwa>trzy", "", "", ""]),
+    "dw14 number words are read in either language with no guess at it, and a demonstrative or a name is no number: " + JSON.stringify(got));
+  if (PLANTS_OFF) skipPlant("dw14p the Polish words left out (ETIUDA_PLANTS=off)");
+  else {
+    const red = await numbersLine("Dwa bagaze.", "Trzy bagaze.", aiFrom(edited(AI_SRC, "? NUM_PL[w] : undefined", "? undefined : undefined")));
+    check(red === "", "dw14p with the Polish words left out, a changed Polish number comes back unsaid and dw14 fails: " + JSON.stringify(red));
   }
 });
 

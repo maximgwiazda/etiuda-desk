@@ -322,15 +322,19 @@ const NUM_PL = {};
 ("4 czwart|5 piąt|6 szóst|7 siódm|8 ósm|9 dziewiąt|10 dziesiąt|11 jedenast|12 dwunast|13 trzynast|14 czternast|15 piętnast|16 szesnast|17 siedemnast|"
   + "18 osiemnast|19 dziewiętnast|20 dwudziest|30 trzydziest|40 czterdziest|50 pięćdziesiąt|60 sześćdziesiąt|70 siedemdziesiąt|80 osiemdziesiąt|90 dziewięćdziesiąt")
   .split("|").forEach(row => { const [n, stem] = row.split(" "); ["y", "a", "e", "ego", "ej", "emu", "ą", "ym", "ych", "ymi"].forEach(end => { NUM_PL[stem + end] = Number(n); }); });
-/* "one" and "jeden" are a number only before a unit: elsewhere they are a pronoun or an article. */
-const NUM_ONE = new Set(["one", "jeden", "jedna", "jedno", "jednego", "jednej", "jednemu", "jedną", "jednym"]);
+/* "one", "jeden", "ten" and "stu" are other words too (a pronoun, an article, a demonstrative, a name): before no unit, one
+   of them is never named as a change. */
+const NUM_SOFT = new Set(["one", "ten", "stu", "jeden", "jedna", "jedno", "jednego", "jednej", "jednemu", "jedną", "jednym"]);
 const NUM_UNIT = new Set(("working business calendar day days week weeks month months year years hour hours minute minutes pound euro dollar zloty percent kg hundred thousand million "
   + "dzień dnia dniu doba doby dobę dobie godzina godziny godzinę godzinie minuta minuty minutę tydzień tygodnia tygodniu miesiąc miesiąca miesiącu rok roku "
-  + "złoty złotego zł zl funt funta dolar dolara procent tysiąc tysiąca").split(" "));
+  + "złoty złotego zł zl funt funta dolar dolara procent tysiąc tysiąca pounds euros dollars zlotys dni tygodni miesięcy lat godzin minut "
+  + "złotych funtów dolarów euro").split(" "));
 const NUM_TIMES = { hundred: 100, thousand: 1000, million: 1000000, tysiąc: 1000, tysiąca: 1000, tysiące: 1000, tysięcy: 1000, milion: 1000000, miliony: 1000000, milionów: 1000000 };
-const NUM_PL_MARK = /[ąćęłńśźż]|(?<!\p{L})(?:się|nie|jest|oraz|dla|przez|Pan|Pani|dni|godz)(?!\p{L})/u;
+/* A number word's value in either language, or undefined. */
+const numberWord = w => (Object.prototype.hasOwnProperty.call(NUM_EN, w) ? NUM_EN[w]
+  : Object.prototype.hasOwnProperty.call(NUM_PL, w) ? NUM_PL[w] : undefined);
 /** Every number of `text`, {key, said}: `key` the value, "10:00" for a clock time, `said` as the text writes it. */
-function numbersOf(text, polish) {
+function numbersOf(text) {
   const out = [];
   const take = (key, said) => { out.push({ key, said: said.trim() }); return " "; };
   const clock = (h, m, half) => {
@@ -347,29 +351,33 @@ function numbersOf(text, polish) {
     const plain = all.replace(/[\s\u00a0\u202f]+/g, "").replace(/,(?=\d{3}(?:\D|$))/g, "").replace(",", "."), n = Number(plain);
     return take(Number.isFinite(n) ? String(n) : plain, all);
   });
-  const words = polish ? NUM_PL : NUM_EN;
   const tokens = s.toLowerCase().match(/\p{L}+|[.,;:!?]/gu) || [];
   for (let i = 0; i < tokens.length; i++) {
     const w = tokens[i];
-    if (!Object.prototype.hasOwnProperty.call(words, w) || (NUM_ONE.has(w) && !NUM_UNIT.has(tokens[i + 1]))) continue;
-    let n = words[w];
+    let n = numberWord(w);
+    if (n === undefined) continue;
     const said = [w];
-    const next = () => (Object.prototype.hasOwnProperty.call(words, tokens[i + 1]) ? words[tokens[i + 1]] : undefined);
+    const next = () => numberWord(tokens[i + 1]);
     while (n >= 20 && next() !== undefined && next() < (n >= 100 ? 100 : 10) && next() > 0) { n += next(); said.push(tokens[++i]); }
     if (Object.prototype.hasOwnProperty.call(NUM_TIMES, tokens[i + 1])) { n *= NUM_TIMES[tokens[i + 1]]; said.push(tokens[++i]); }
-    take(String(n), said.join(" "));
+    const soft = NUM_SOFT.has(w) && said.length === 1 && !NUM_UNIT.has(tokens[i + 1]);
+    out.push({ key: String(n), said: said.join(" "), soft });
   }
   return out;
 }
 /** {missing, extra} between `from` and `to`, each a list as written, or null where the two hold the same numbers. */
 function numbersChanged(from, to) { /* plant:reword-numbers */
-  const polish = NUM_PL_MARK.test(String(from || "")) || NUM_PL_MARK.test(String(to || ""));
-  const left = numbersOf(to, polish), missing = [];
-  for (const a of numbersOf(from, polish)) {
-    const at = left.findIndex(b => b.key === a.key);
-    if (at < 0) missing.push(a.said); else left.splice(at, 1);
-  }
-  return missing.length || left.length ? { missing, extra: left.map(b => b.said) } : null;
+  const rest = numbersOf(from), right = numbersOf(to);
+  const pair = same => {
+    for (let i = 0; i < rest.length; i++) {
+      const at = right.findIndex(b => same(rest[i], b));
+      if (at >= 0) { rest.splice(i--, 1); right.splice(at, 1); }
+    }
+  };
+  pair((a, b) => a.key === b.key && !a.soft && !b.soft);
+  pair((a, b) => a.key === b.key);
+  const missing = rest.filter(a => !a.soft).map(a => a.said), extra = right.filter(b => !b.soft).map(b => b.said);
+  return missing.length || extra.length ? { missing, extra } : null;
 }
 const bracesOf = s => (String(s || "").match(/\{[^{}\n]*\}/g) || []).sort().join("\n");
 /** The reword asks: `ask(a)` sends one request where `config()` (which may answer a promise) gives a configuration, and answers
