@@ -5,7 +5,7 @@ import { dropNews } from "./revision-news.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
 import { CONTENT_LANGS, catalogLangs, intentFieldKey } from "./content-model.js";
 import { flagSha256 } from "./card-flag.js";
-import { behindEdit, cardValue, keptOver, revOf, wroteOver } from "./edit-over.js";
+import { behindEdit, cardValue, keptOver, revOf, teamTextHash, wroteOver } from "./edit-over.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
@@ -288,7 +288,10 @@ function keepShape(o,m,b,shape,bodies,left,took,all){
 function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
   const q=pack.unanswered||(pack.unanswered={}), rec=q[id];
   if(answered){ delete q[id]; return false; }
-  const left=bodyKeys.filter(k=>o[k]!=null && !same(k,o[k],m[k]));
+  // A text answered with Keep mine, on this computer or another, is not asked about again.
+  const seen=((pack.editOver||{})[id]||{}).seen||{};
+  let left=bodyKeys.filter(k=>o[k]!=null && !same(k,o[k],m[k]));
+  left=left.filter(k=>seen[k]!==teamTextHash(m[k])); /* plant:answered-not-asked */
   const moved=left.filter(k=>b && !same(k,b[k],m[k]));
   if(!left.length){ delete q[id]; return false; }
   const was={};
@@ -354,7 +357,7 @@ function settleEdits(c,list,was){
     // What the shape's keeping put in the edit is the team's text before this one, and is recorded as that.
     wroteOver("editOver",id,Object.keys(o).filter(k=>had.indexOf(k)<0),b ? k=>cardValue(b,k) : null,rev);
     const kept=!!keptFor.get(c) && keptFor.get(c).has(id);
-    if(kept) bodies.filter(k=>k in o && b && !same(k,b[k],m[k])).forEach(k=>keptOver(id,k,m[k]));
+    if(kept) bodies.filter(k=>k in o && b && !same(k,b[k],m[k])).forEach(k=>keptOver(id,k,m[k],rev));
     if(noteChoice(c,id,o,b,m,bodyKeys,same,took || kept)) moved++; /* plant:choice-noted */
     // The date stays with what is left of the edit, and alone is no edit.
     if(!Object.keys(o).some(k=>k!=="changedAt")){ delete ov[id]; moved++; }

@@ -22259,9 +22259,11 @@ What is typed here stays in this browser.`;
   function wroteOver(name, id, keys2, of, r) {
     if (keys2.length) (pack[name] || (pack[name] = {}))[id] = withFields(pack[name][id], keys2, of, r);
   }
-  function keptOver(id, key, v) {
+  function keptOver(id, key, v, rev) {
     const all = pack.editOver || (pack.editOver = {}), rec = all[id] || { r: null, was: {} };
-    all[id] = Object.assign({}, rec, { seen: Object.assign({}, rec.seen, { [key]: teamTextHash(v) }) });
+    const next = Object.assign({}, rec, { seen: Object.assign({}, rec.seen, { [key]: teamTextHash(v) }) });
+    if (rev != null) next.kept = Math.max(rec.kept == null ? rev : rec.kept, rev);
+    all[id] = next;
   }
   function keepEditsOver() {
     let rev;
@@ -22274,7 +22276,11 @@ What is typed here stays in this browser.`;
         if (!keys2.length || !rec && !of) return;
         if (rec) {
           const seen = only2(rec.seen);
-          rec = Object.assign({ r: rec.r, was: only2(rec.was) }, Object.keys(seen).length ? { seen } : null);
+          rec = Object.assign(
+            { r: rec.r, was: only2(rec.was) },
+            Object.keys(seen).length ? { seen } : null,
+            Object.keys(seen).length && rec.kept != null ? { kept: rec.kept } : null
+          );
         }
         if (of && !(rec && keys2.every((k) => k in rec.was))) {
           if (rev === void 0) rev = revOf(storedCatalog());
@@ -22636,7 +22642,9 @@ What is typed here stays in this browser.`;
       delete q[id];
       return false;
     }
-    const left = bodyKeys.filter((k) => o[k] != null && !same2(k, o[k], m[k]));
+    const seen = ((pack.editOver || {})[id] || {}).seen || {};
+    let left = bodyKeys.filter((k) => o[k] != null && !same2(k, o[k], m[k]));
+    left = left.filter((k) => seen[k] !== teamTextHash(m[k]));
     const moved = left.filter((k) => b && !same2(k, b[k], m[k]));
     if (!left.length) {
       delete q[id];
@@ -22700,7 +22708,7 @@ What is typed here stays in this browser.`;
       if (shape && keepShape(o, m, b, shape, bodies, bodies.filter((k) => k in o), took, bodyKeys)) moved++;
       wroteOver("editOver", id, Object.keys(o).filter((k) => had.indexOf(k) < 0), b ? (k) => cardValue(b, k) : null, rev);
       const kept = !!keptFor.get(c) && keptFor.get(c).has(id);
-      if (kept) bodies.filter((k) => k in o && b && !same2(k, b[k], m[k])).forEach((k) => keptOver(id, k, m[k]));
+      if (kept) bodies.filter((k) => k in o && b && !same2(k, b[k], m[k])).forEach((k) => keptOver(id, k, m[k], rev));
       if (noteChoice(c, id, o, b, m, bodyKeys, same2, took || kept)) moved++;
       if (!Object.keys(o).some((k) => k !== "changedAt")) {
         delete ov[id];
@@ -22896,7 +22904,7 @@ What is typed here stays in this browser.`;
     if (take2) takeAsked(id, key, rec);
     else {
       delete rec.was[key];
-      keptOver(id, key, (baseCard(id) || {})[key]);
+      keptOver(id, key, (baseCard(id) || {})[key], revOf(storedCatalog()));
     }
     const left = Object.keys(rec.was).length;
     if (!left) delete pack.unanswered[id];

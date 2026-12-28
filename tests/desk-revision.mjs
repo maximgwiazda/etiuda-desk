@@ -22,7 +22,7 @@
  *   f1  a flagged reply the revision removes is named once in the bubble; one only retired is not said to be removed
  *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
  *   s1  a reply filed in a category this desk does not know reads No category, its stored key kept, and is back in it when it returns
- *   t1 to t6  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
+ *   t1 to t8  two computers of one person, one a revision behind: the layer is handed from one page to the other as the sync does.
  *       Edits, stars and the order made over the later revision stand, and a second hand-over of the same content changes nothing.
  * Plants, each in a copy of the built page, turn their own t check red.
  */
@@ -44,7 +44,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 51;
+const EXPECTED = 55;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -406,13 +406,46 @@ async function orderBehind(file) {
   await shut([a, b]);
   return { t5: kept === short && same === full, t6: moved.join() === "t:t-new,t:t-two,t:t-one", moved, rows: at.length };
 }
+const CHANGED = { "c-a": [THEIRS, BASE["c-a"][1]] };
+/* Answered on one computer while the other is still on revision 12, which then takes 13. */
+async function answeredBehind(file) {
+  const [a, b] = await pair(file);
+  await edit(a, "c-a", MINE["c-a"]);
+  await hand(a, b);
+  await load(a, two(13, CHANGED));
+  await press(a, "c-a", "keep");
+  await hand(a, b);
+  await load(b, two(13, CHANGED));
+  const at = await card(b, "c-a"), asked = (await mineOf(b)).asked;
+  await shut([a, b]);
+  return { t7: at.offered === "" && at.text === MINE["c-a"] && !asked.length, at, asked };
+}
+async function askedBehind(file) {
+  const [a, b] = await pair(file);
+  await edit(a, "c-a", MINE["c-a"]);
+  await hand(a, b);
+  await load(a, two(13, CHANGED));
+  const open = await hand(a, b);
+  let at = await card(b, "c-a");
+  await restart(b);
+  const older = at.offered === "" && (await card(b, "c-a")).offered === "" && (await layerOf(b)) === open;
+  await press(a, "c-a", "keep");
+  const done = await hand(a, b);
+  await restart(b);
+  at = await card(b, "c-a");
+  const quiet = at.offered === "" && (await layerOf(b)) === done;
+  await shut([a, b]);
+  return { t8: quiet, t9: older, at };
+}
 const TWO = {
   t1: [editsBehind, "t1 a computer behind, started again, keeps the edit of a reply it does not have yet and makes no second reply"],
   t2: [editsBehind, "t2 and keeps an edit that says what its older text says, writing nothing"],
   t3: [starsBehind, "t3 a star on a reply it does not have yet stands through its start and another star, and nothing is said"],
   t4: [starsBehind, "t4 and so does a star on a scenario it does not have yet"],
   t5: [orderBehind, "t5 an order of scenarios taken from the other computer is drawn and not written again, either way"],
-  t6: [orderBehind, "t6 a scenario moved on the computer behind leaves the one it does not have in its place"]
+  t6: [orderBehind, "t6 a scenario moved on the computer behind leaves the one it does not have in its place"],
+  t7: [answeredBehind, "t7 Keep mine answered on one computer is not asked on the other once it takes the revision"],
+  t8: [askedBehind, "t8 nor does the other, still behind, ask after the answer or write anything"]
 };
 /* Each check's mend taken out of a copy of the built page: [check, the built text, what stands in its place]. */
 const PLANTS = [
@@ -421,7 +454,9 @@ const PLANTS = [
   ["t3", "const hasCatalog = (cards || []).some((m) => m && !m._custom);", "const hasCatalog = (cards || []).some((m) => m && !m._custom); if (hasCatalog) pack.favourites = (pack.favourites || []).filter((id) => alive.has(id));"],
   ["t4", "pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);\n    }\n    savePack();\n    drawIntentRail();", "pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);\n    }\n    pack.intentFavourites = pack.intentFavourites.filter((x) => Array.from({ length: intentCount() }, (_, j) => intentIdAt(j)).includes(x));\n    savePack();\n    drawIntentRail();"],
   ["t5", "for (let i = 0; i < intentCount(); i++) place2(i);\n    setIntentOrder(out);", "for (let i = 0; i < intentCount(); i++) place2(i);\n    setIntentOrder(out); saveIntentOrder();"],
-  ["t6", "if (intentIdxFromId(id) < 0) out.splice(at, 0, id);", "void 0;"]
+  ["t6", "if (intentIdxFromId(id) < 0) out.splice(at, 0, id);", "void 0;"],
+  ["t7", "left = left.filter((k) => seen[k] !== teamTextHash(m[k]));", "void 0;"],
+  ["t8", "if (rev != null) next.kept = Math.max(rec.kept == null ? rev : rec.kept, rev);", "void 0;"]
 ];
 async function twoRuns() {
   const seen = new Map();
