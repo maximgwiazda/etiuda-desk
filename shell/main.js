@@ -16824,11 +16824,7 @@ function pickStandingTell(on) {
 /* The desk's own window, forward and focused: where a reply needs the agent's name first, and where
    the hotkey lands while the page cannot answer. */
 function focusDesk() {
-  const win = theWindow;
-  if (!win || win.isDestroyed()) return;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  win.focus();
+  showDesk(theWindow);
 }
 /* The hash of the last selection counted as an opening with suggestions, so one message is counted once. */
 let lastCountedText = "";

@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 181;
+const EXPECTED = 183;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -2130,6 +2130,18 @@ try {
   } catch (e) { d6MaxWhy = String(e && e.message || e).split("\n")[0]; }
   finally { fs.watch = realWatchMax; process.argv.pop(); deskAreas = null; fs.writeFileSync(placeAt, placeWas); }
   check(d6Max, "D6-hidden-maximised a hidden start of a window saved maximised keeps it saved so, and the first opening maximises it (" + d6MaxWhy + ")");
+  /* Quick replies and the rest bring the desk forward by focusDesk, which must open it as showDesk does. */
+  {
+    const src = shellText(ROOT), cut = name => { const at = src.indexOf("\nfunction " + name + "("); return src.slice(at, src.indexOf("\n}\n", at) + 3); };
+    const byReply = focus => {
+      const w = { etiudaMaximise: true, grown: 0, maximize() { this.grown++; }, show() {}, focus() {}, restore() {}, isMinimized: () => false, isDestroyed: () => false };
+      new Function("theWindow", cut("showDesk") + focus + "\nfocusDesk();")(w);
+      return w.grown;
+    };
+    check(byReply(cut("focusDesk")) === 1, "D6-reply-maximised a desk started hidden and opened by focusDesk, as Quick replies opens it, is maximised");
+    if (PLANTS_OFF) skip("D6-reply-maximised-plant focusDesk showing the window itself (ETIUDA_PLANTS=off)");
+    else check(byReply(cut("focusDesk").replace("showDesk(theWindow)", "theWindow.show()")) === 0, "D6-reply-maximised-plant with focusDesk showing the window itself, it opens unmaximised and D6-reply-maximised fails");
+  }
 
   let d6Menu = false, d6MenuWhy = "";
   const realWatchMenu = fs.watch;
