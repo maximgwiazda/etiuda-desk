@@ -276,6 +276,10 @@ const CASES = {
     const g = rig(L); if (!await g.ready()) return false; const waits = []; g.again({ setTimeout: (fn, ms) => setTimeout(fn, ms >= 1200000 ? (waits.push(ms), 80) : ms) }); await g.u.start(); await g.u.act("restart"); g.spawned[0].c.stdout.emit("data", "checked\nstarted\n"); await rest(20); const during = g.is();
     await until(() => g.is() !== "preparing", 2000); const s = g.u.state(); g.spawned[0].c.emit("close"); return during === "preparing" && s.is === "refused" && s.cause === "failed" && waits.join() === "1200000" && g.loss.join() === "false" && g.is() === "refused" && g.kept().asked === null;
   }, [["update-limit"]]],
+  early: ["opened by the person before the record is written, the new version tells the helper so once it is", async L => {
+    const g = rig(L); if (!await g.ready()) return false; await g.u.act("restart"); g.again(next("2.0.1")); await g.u.start(); g.u.opened(); await rest(60); g.outcome({ code: 0, stage: "ended" });
+    return until(() => { try { return !!g.recorded().opened; } catch { return false; } }, 1500);
+  }, [["update-opened-late"]]],
   /* ---- the next start ---- */
   installed: ["the new version's first start says so once and is the newest, its page still to be opened, tells the helper it opened, and clears the setup once the helper lets go", async L => {
     const g = rig(L); if (!await g.ready()) return false; await g.u.start(); await g.u.act("restart"); g.outcome({ code: 0, stage: "ended" }); const dir = path.join(g.up, "2.0.1"); let held = true;

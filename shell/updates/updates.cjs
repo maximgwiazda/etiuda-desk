@@ -454,6 +454,7 @@ function createUpdates(o) {
   /* Every version's folder but the one on offer goes, the helper's copy first: while that is held the rest stays, since the helper reads it. */
   async function sweep() {
     let names = [], left = false;
+    sayOpened(); /* plant:update-opened-late */
     try { kept(true); names = await P.readdir(o.updatesDir); } catch { return; }
     const off = standing(), keep = [off && !(way && way.act === "folder") ? off.version : "", kept().asked ? kept().asked.version : "", owed];
     for (const name of names) {
