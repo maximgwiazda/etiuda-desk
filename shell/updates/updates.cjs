@@ -137,15 +137,15 @@ function createUpdates(o) {
         : look === "older" || (noteHeld && N.versionAbove(noteHeld.version, o.version())) ? "none" : "newest" });
     }
     Object.assign(s, { version: off.version, released: off.released, size: off.file.size });
-    if (way && way.act === "admin") return Object.assign(s, { is: "admin" });
-    s.act = way ? way.act : "";
+    const said = r.outcome && r.outcome.version === off.version ? r.outcome.cause : "";
+    if (way && way.act === "admin" && said !== "folder") return Object.assign(s, { is: "admin" }); /* plant:update-folder-said */
+    s.act = way && way.act !== "admin" ? way.act : "";
     s.closed = r.closed && r.closed.version === off.version ? r.closed.step : "";
     if (job) return Object.assign(s, { is: "downloading", got: job.got });
     s.loses = s.act === "restart" && loses();
     const h = here(off);
     if (h.whole) whole = off.version;
-    const cause = r.outcome && r.outcome.version === off.version ? r.outcome.cause : "";
-    if (cause === "folder" || (h.whole && cause)) return Object.assign(s, { is: "refused", cause, got: s.size, need: cause === "space" ? o.room : 0 });
+    if (said === "folder" || (h.whole && said)) return Object.assign(s, { is: "refused", cause: said, got: s.size, need: said === "space" ? o.room : 0 });
     if (h.whole) return Object.assign(s, { is: s.act === "folder" ? "downloaded" : "ready", got: s.size });
     s.got = Math.min(h.part, s.size);
     if (stopped && stopped.version === off.version) return Object.assign(s, { is: "stopped", cause: stopped.cause, need: stopped.need || 0 });
@@ -235,10 +235,10 @@ function createUpdates(o) {
     if (o.kind !== "win") return { act: "folder", all: false, args: null };
     if (await o.nonPersistent()) return { act: "admin", all: false, args: null };
     const dir = path.dirname(o.program), where = await o.ask(["where", o.installKey, dir]), who = await o.ask(["who"]);
-    const all = where === "machine" || where === "both", folder = kept().folder;
+    const all = where === "machine" || where === "both", folder = kept().folder, refused = !!folder && sameDir(folder, dir);
     if (where === "none" || who === "full" || who === "plain-admin") return { act: "folder", all, args: null }; /* plant:update-by-hand */
-    if (all && who === "none") return { act: "admin", all, args: null };
-    if (folder && sameDir(folder, dir)) return { act: "folder", all, args: null };
+    if ((all || refused) && who === "none") return { act: "admin", all, args: null }; /* plant:update-folder-admin */
+    if (refused) return { act: "folder", all, args: null };
     /* A helper that does not answer is told at the press on Restart. */
     return { act: "restart", all, args: where && who ? ["/S", "--updated", all ? "/allusers" : "/currentuser"] : null };
   }
@@ -334,7 +334,7 @@ function createUpdates(o) {
     starting = true;
     try { await settleWay(); } finally { starting = false; }
     const act = state();
-    if (!way || (act.is !== "out" && act.is !== "stopped" && !(act.is === "refused" && act.cause === "folder"))) { tell(); return "no"; }
+    if (!way || way.act === "admin" || (act.is !== "out" && act.is !== "stopped" && !(act.is === "refused" && act.cause === "folder"))) { tell(); return "no"; }
     const j = job = { off, ctl: new AbortController(), got: Math.min(here(off).part, off.file.size), done: null };
     stopped = null; whole = "";
     saveQuietly({ outcome: null });

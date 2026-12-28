@@ -297,6 +297,11 @@ const CASES = {
     const f = rig(L); if (!await f.ready()) return false; fs.truncateSync(f.file(), 10); await f.u.act("restart"); got.push(f.is() + "/" + f.cause() + (fs.existsSync(f.file()) ? "" : "!"));
     if (ONLY) console.log("       " + got.join(" ")); return none && got.join(" ") === "stopped/gone ready stopped/gone stopped/gone! refused/blocked stopped/gone! stopped/check!";
   }, [["update-gone-before"], ["update-gone-during", ""], ["update-gone-blocked", ""]]],
+  refusedplain: ["a folder refused for good, for a person without administrator rights: said with no act until it is closed, and an administrator installs it from then on", async L => {
+    const g = rig(L); g.who = "none"; if (!await g.ready()) return false; await g.u.act("restart"); const n = g.asked.length; g.spawned[0].c.stdout.emit("data", "ended 27\n"); await until(() => g.asked.length > n && g.told[g.told.length - 1].is === "refused"); const a = g.u.state(), dl = await g.u.act("download");
+    g.again(); await g.u.start(); const b = g.u.state(); await g.u.act("closed", "refused"); const c = g.u.state(); g.again(); await g.u.start(); const d = g.u.state();
+    return [a, b].every(s => s.is === "refused" && s.cause === "folder" && s.act === "") && dl === "no" && [c, d].every(s => s.is === "admin" && s.version === "2.0.1") && g.log.filter(x => x.startsWith("file")).length === 1;
+  }, [["update-folder-admin", "    if (all && who === \"none\") return { act: \"admin\", all, args: null };"], ["update-folder-said", "    if (way && way.act === \"admin\") return Object.assign(s, { is: \"admin\" });"]]],
   /* ---- the next start ---- */
   installed: ["the new version's first start says so once and is the newest, its page still to be opened, tells the helper it opened, and clears the setup once the helper lets go", async L => {
     const g = rig(L); if (!await g.ready()) return false; await g.u.start(); await g.u.act("restart"); g.outcome({ code: 0, stage: "ended" }); const dir = path.join(g.up, "2.0.1"); let held = true;
