@@ -156,7 +156,7 @@ function pickPage() {
      cannot tell, or nothing was selected, it is the foot under the replies ("foot"). A press of an act is the one thing that
      sends; a later press, or Esc, drops an answer still on its way. */
   const rwFoot = document.getElementById("rw"), rwOnly = document.getElementById("rwo"), rwRes = document.getElementById("rwr");
-  let reword = null, rwMode = "", rwAt = 0, rwN = 0, rwOn = null, rwWords = "", rwOut = "", rwSaid = "", rwLang = "", rwTo = "", rwBub = "", rwFrom = null, rwBubN = 0, rwAsked = false;
+  let reword = null, rwMode = "", rwAt = 0, rwN = 0, rwOn = null, rwWords = "", rwOut = "", rwSaid = "", rwLang = "", rwTo = "", rwBub = "", rwFrom = null, rwBubN = 0, rwAsked = false, rwNumbers = null;
   const rwBubP = document.getElementById("rwp"), rwBubL = document.getElementById("rwl");
   const blank = () => !q.value.trim() || stands(); /* plant:pick-selected-rest */
   /* THE KEYSTROKE FILTERS HERE, on the rows the open handed over. The order is the desk's
@@ -597,6 +597,13 @@ function pickPage() {
     rwAt = i;
     if (a[0] === "spelling") rwSend("spelling", "", ""); else rwOpen(a[0]);
   }
+  /* The line above a result whose numbers are not the original's (shell/desk-ai.cjs). */
+  const rwNumLine = () => {
+    const n = rwOut ? rwNumbers : null;
+    if (!n) return "";
+    const a = n.missing.join(", "), b = n.extra.join(", ");
+    return String((a && b ? words.rwNumDiff : a ? words.rwNumMissing : words.rwNumExtra) || "").split("{A}").join(a).split("{B}").join(b);
+  };
   /* One request: an act's, or for "own" the person's words of how; the shell refuses any other act. */
   function rwSend(act, how, to) {
     const text = rwText();
@@ -604,18 +611,18 @@ function pickPage() {
     const mine = ++rwN;
     rwShut("from");
     if (act === "own") rwAt = 1;
-    rwOn = act; rwTo = to || ""; rwWords = text; rwOut = ""; rwSaid = rwSay(words.rwWait);
+    rwOn = act; rwTo = to || ""; rwWords = text; rwOut = ""; rwNumbers = null; rwSaid = rwSay(words.rwWait);
     paintRw();
     Promise.resolve(P.reword(act === "own" ? { act: act, words: text, how: how, to: "" } : { act: act, words: text, to: to })).then(r => {
       if (mine !== rwN) return;
       if (r && r.ok === true && typeof r.text === "string" && r.text) {
-        rwOut = r.text; rwSaid = rwSay(words.rwAfter);
+        rwOut = r.text; rwNumbers = r.numbers || null; rwSaid = rwSay(words.rwAfter);
         if (rwMode === "only" && typeof P.grow === "function") P.grow();
       } else {
         rwOn = null; rwOut = "";
         const why = r && r.why;
         rwSaid = rwSay(why === "late" ? words.rwLate : why === "busy" ? words.rwBusy : why === "paused" ? words.rwPaused : why === "toolong" ? words.rwTooLong
-          : why === "switch" ? words.rwSwitch : why === "model" ? words.rwModel : why === "unavailable" || why === "refused" || why === "off" ? words.rwUnavail : words.rwNone);
+          : why === "switch" ? words.rwSwitch : why === "model" ? words.rwModel : why === "lost" ? words.rwLost : why === "unavailable" || why === "refused" || why === "off" ? words.rwUnavail : words.rwNone);
       }
       paintRw();
     }, () => { if (mine === rwN) { rwOn = null; rwSaid = rwSay(words.rwNone); paintRw(); } });
@@ -763,6 +770,7 @@ function pickPage() {
       set(rwRes, ".rw-lab", rwMode === "foot" ? (words.rwYou || "") : "");
       set(rwRes, ".rw-words", rwMode === "foot" ? (rwWords || rwText()) : "");
       set(rwRes, ".rw-act", rwMode === "foot" ? label : "");
+      set(rwRes, ".rw-num", rwNumLine()); /* plant:pick-numbers-line */
       set(rwRes, ".rw-out", rwOut);
       line(rwRes, rwSaid);
       const out = rwRes.querySelector ? rwRes.querySelector(".rw-out") : null;
@@ -1347,10 +1355,10 @@ function pickerDoc() {
     + '#sg ~ #rows li:not(.grp) .t{max-width:52%}\n'
     + '#sel{flex:0 0 auto;padding:0 12px;color:var(--dim);font-size:12px}\n#sel[hidden]{display:none}\n'
     + '#top[hidden],#sp[hidden],#rows[hidden],#count[hidden],#sg[hidden],#rw[hidden],#rwo[hidden],#rwr[hidden],.rw-h[hidden],.rw-lab[hidden],'
-    + '.rw-words[hidden],.rw-act[hidden],.rw-out[hidden],.rw-line[hidden]{display:none}\n'
+    + '.rw-words[hidden],.rw-act[hidden],.rw-num[hidden],.rw-out[hidden],.rw-line[hidden]{display:none}\n'
     + '#rwo,#rwr{display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px 10px 0;outline:none}\n'
     + '#rwo{flex:0 0 auto}\n#rwr{flex:1 1 auto;min-height:0;overflow-y:auto}\n'
-    + '.rw-lab,.rw-act,.rw-line{color:var(--dim);font-size:12px}\n'
+    + '.rw-lab,.rw-act,.rw-num,.rw-line{color:var(--dim);font-size:12px}\n'
     + '.rw-words{color:var(--ink);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:4.2em;overflow-y:auto}\n'
     + '.rw-out{padding:10px 12px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 14%,transparent);'
     + 'color:var(--ink);font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}\n'
@@ -1438,7 +1446,7 @@ function pickerDoc() {
     + '<button id="lang" type="button" hidden></button></div>\n<div id="sel" hidden></div>\n'
     + '<div id="rwo" tabindex="-1" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-acts" role="group"></div></div>\n'
     + '<div id="rwr" role="status" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-act"></div>'
-    + '<div class="rw-out rw-text"></div><div class="rw-line"></div></div>\n'
+    + '<div class="rw-num"></div><div class="rw-out rw-text"></div><div class="rw-line"></div></div>\n'
     + '<div id="sp"><ul id="rows" role="listbox"></ul></div>\n'
     + '<div id="rw" hidden><span class="rw-h"></span><span class="rw-acts" role="group"></span></div>\n'
     + '<div id="rwp" class="bub rw-bub" role="dialog" hidden><div class="rw-g" role="group"></div>' + HOW_FIELD + '<i class="bub-tip" aria-hidden="true"></i></div>\n'

@@ -87,6 +87,15 @@ function rewordLineHtml(m){
       lineAct("back", t("Put back"))+lineAct("again", t("Another try"))+lineAct("keep-rw", t("Save"), true))
     +(rw.no ? replyLine("e-line-fail", ICON_LINT_WARNING+esc(marginMarkWords(rw.no)), "") : "");
 }
+/* The line above a paraphrase whose numbers are not the reply's, as the shell compared them (shell/desk-ai.cjs). */
+function rewordNumbersHtml(m){
+  const rw=rewordShown(m), n=rw && rw.numbers;
+  if(!n) return "";
+  const a=n.missing.join(", "), b=n.extra.join(", ");
+  const said=a && b ? t("Numbers differ: {A} in the original, {B} here.").split("{A}").join(a).split("{B}").join(b)
+    : a ? t("Numbers missing here: {A}.").split("{A}").join(a) : t("Numbers not in the original: {B}.").split("{B}").join(b);
+  return replyLine("e-line-fail e-line-nums", ICON_LINT_WARNING+esc(said), ""); /* plant:reword-numbers-line */
+}
 /* The words a paraphrase brought, tinted by phrase as the revision marks its own; what they took the place of is not shown. */
 const FILL_SPANS=[[FILL_A,'<span class="fillx">'],[FILL_B,"</span>"],[FILL_M_A,'<span class="fillmiss">'],[FILL_M_B,"</span>"]];
 function rewordDiffParts(m,L,ps,rw){
@@ -125,7 +134,7 @@ function rewordStart(id,act,how){
     if(!rewordKeepsShape(from, r.text, !!m.alt)) return fail({why:"lost"});
     rewordRunDrop(id,conv,L);
     const now=findCard(id);
-    if(now && cardText(now,"body",L)===from) rewordKeep(id, {L:L, from:from, text:r.text, act:act, how:how||"", at:eLayer()}, conv);
+    if(now && cardText(now,"body",L)===from) rewordKeep(id, {L:L, from:from, text:r.text, act:act, how:how||"", numbers:r.numbers||null, at:eLayer()}, conv);
     hooks.rebuildCards();
   }, ()=>fail(null));
 }
@@ -244,6 +253,7 @@ export {
   rewordButtonHtml,
   rewordKeepsShape,
   rewordLineHtml,
+  rewordNumbersHtml,
   rewordLineAct,
   rewordDiffParts,
   openRewordMenu,

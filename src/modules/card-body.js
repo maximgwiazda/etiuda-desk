@@ -19,7 +19,7 @@ import { t } from "./ui-lang.js";
 import { entrySel, lang, intentIdxs, editionView } from "./app-state.js";
 import { flagButtonHtml, flagLineHtml } from "./card-flag-desk.js";
 import { shareButtonHtml, shareFromBadgeHtml, shareKeptBadgeHtml } from "./card-share.js";
-import { rewordButtonHtml, rewordLineHtml, rewordDiffParts } from "./card-reword.js";
+import { rewordButtonHtml, rewordLineHtml, rewordNumbersHtml, rewordDiffParts } from "./card-reword.js";
 
 /* The card body, extracted so a language flip can rebuild one card at a time - the
    render map and the flip's idle chunks must write the same bytes (verifyPool checks).
@@ -97,7 +97,7 @@ function cardBodyHtml(m,i,ctx){
     if(ps.length){
       // _L, never lang: on a pinned card the badge must name the language actually shown.
       const many=ps.length>1, word=m.seq?t("STEP"):_L.toUpperCase();
-      cardH+=ps.map((p,vi)=>{
+      cardH+=rewordNumbersHtml(m)+ps.map((p,vi)=>{
         const on=entrySel&&entrySel.id===m.id&&entrySel.vi===vi?" sel":"";
         const label=m.seq?"":altLabelAt(m,_L,vi);
         const tag=word+(label?" "+label:(many?" "+(vi+1)+"/"+ps.length:""));

@@ -38,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 104;
+const EXPECTED = 106;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -1539,7 +1539,7 @@ await block(async () => {
    is made by any route, whatever the organisation's configuration or policy says. On by default; the ordering's own switch is not touched. */
 async function rewordSwitchDrive(o) {
   const opts = o || {};
-  const fetch = fetchOf(() => ({ status: 200, text: rewordSaying("Sorry for the late reply.") }));
+  const fetch = fetchOf(() => ({ status: 200, text: rewordSaying((opts.arg || RW_ARG).words) }));
   const ctx = loadMain({ fetch, mainSrc: opts.mainSrc, fs: opts.fs, answer: (op) => op === "open" ? { ai: true, words: {}, look: {} } : null });
   ctx.T.setConfig(() => RW_CONFIG);
   if (opts.file !== undefined) fs.writeFileSync(path.join(ctx.electron.app.getPath("userData"), "desk-reword.json"), opts.file);
@@ -1718,6 +1718,32 @@ await block(async () => {
   }
   check(shut.every(x => x === "unavailable,unavailable,unavailable,unavailable 4"),
     "dw13b a 401, 403 or 404 says paraphrasing is not available, and never counts towards the pause: " + JSON.stringify(shut));
+});
+
+/* dw12: THE NUMBERS AND THE NAMES. A result whose names in braces are not the words' is no result; one whose numbers are not is
+   shown with both lists, for every act but a translation; the person's own instruction is compared with nothing. */
+await block(async () => {
+  const WORDS = "We refund 250 EUR to you by 14 January, {NAME}.";
+  const ask = (act, said, words) => AI.createReword({ config: () => CONFIG, fetch: fetchOf(() => ({ status: 200, text: rewordSaying(said) })), langs: ["en", "pl"] })
+    .ask({ act, words: words || WORDS, how: "as told", to: "pl" });
+  const moved = await ask("friendlier", "We will gladly refund 200 EUR to you by 24 January, {NAME}.");
+  const same = await ask("spelling", "By 14 January we refund 250 EUR to you, {NAME}.");
+  const lost = await ask("shorter", "We refund 250 EUR by 14 January.");
+  const own = await ask("own", "We refund 200 EUR.");
+  const translated = await ask("translate", "Zwrócimy 200 EUR do 24 stycznia, {NAME}.");
+  const clock = await ask("formal", "We are open from 10:00.", "We open at 10 am.");
+  const pl = await ask("natural", "Zwrócimy 200 zł do czternastego stycznia.", "Zwrócimy 250 zł do 14 stycznia.");
+  check(moved.ok && JSON.stringify(moved.numbers) === JSON.stringify({ missing: ["250", "14"], extra: ["200", "24"] })
+    && same.ok && !same.numbers && lost.ok === false && lost.why === "lost" && own.ok && !own.numbers && translated.ok && !translated.numbers
+    && clock.ok && !clock.numbers && pl.ok && JSON.stringify(pl.numbers) === JSON.stringify({ missing: ["250"], extra: ["200"] }),
+    "dw12 a changed number comes back with the result, a lost name in braces brings none, and the person's own words of how are not compared: "
+    + JSON.stringify({ moved, same, lost, own, translated, clock, pl }));
+  if (PLANTS_OFF) skipPlant("dw12p the comparison taken out (ETIUDA_PLANTS=off)");
+  else {
+    const A = aiFrom(edited(AI_SRC, "function numbersChanged(from, to) { /* plant:reword-numbers */", "function numbersChanged(from, to) { return null;"));
+    const r = await A.createReword({ config: () => CONFIG, fetch: fetchOf(() => ({ status: 200, text: rewordSaying("We refund 200 EUR.") })) }).ask({ act: "shorter", words: "We refund 250 EUR." });
+    check(r.ok && !r.numbers, "dw12p with the comparison taken out, a changed number comes back unsaid and dw12 fails: " + JSON.stringify(r));
+  }
 });
 
 check(wallHits === 0, "da0 no leg called the global fetch: " + wallHits);

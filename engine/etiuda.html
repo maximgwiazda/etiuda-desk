@@ -11362,6 +11362,9 @@ What is typed here stays in this browser.`;
     "This desk is on a team": "To stanowisko należy do zespołu",
     "Its catalogs are in the Library.": "Katalogi zespołu są w Bibliotece.",
     "Open the Library": "Otwórz Bibliotekę",
+    "Numbers differ: {A} in the original, {B} here.": "Różnią się liczby: w oryginale {A}, tutaj {B}.",
+    "Numbers missing here: {A}.": "Brakujące liczby: {A}.",
+    "Numbers not in the original: {B}.": "Liczby, których nie ma w oryginale: {B}.",
     "Team": "Zespół",
     "the team leader": "lidera zespołu",
     "{NAME}, asked {WHEN}": "{NAME}, prośba {WHEN}",
@@ -34631,6 +34634,7 @@ What is typed here stays in this browser.`;
     rewordKeepsShape: () => rewordKeepsShape,
     rewordLineAct: () => rewordLineAct,
     rewordLineHtml: () => rewordLineHtml,
+    rewordNumbersHtml: () => rewordNumbersHtml,
     rewordState: () => rewordState,
     rewordSwitchSet: () => rewordSwitchSet
   });
@@ -35550,6 +35554,13 @@ What is typed here stays in this browser.`;
       lineAct("back", t("Put back")) + lineAct("again", t("Another try")) + lineAct("keep-rw", t("Save"), true)
     ) + (rw.no ? replyLine("e-line-fail", ICON_LINT_WARNING + esc(marginMarkWords(rw.no)), "") : "");
   }
+  function rewordNumbersHtml(m) {
+    const rw = rewordShown(m), n = rw && rw.numbers;
+    if (!n) return "";
+    const a = n.missing.join(", "), b = n.extra.join(", ");
+    const said2 = a && b ? t("Numbers differ: {A} in the original, {B} here.").split("{A}").join(a).split("{B}").join(b) : a ? t("Numbers missing here: {A}.").split("{A}").join(a) : t("Numbers not in the original: {B}.").split("{B}").join(b);
+    return replyLine("e-line-fail e-line-nums", ICON_LINT_WARNING + esc(said2), "");
+  }
   var FILL_SPANS = [[FILL_A, '<span class="fillx">'], [FILL_B, "</span>"], [FILL_M_A, '<span class="fillmiss">'], [FILL_M_B, "</span>"]];
   function rewordDiffParts(m, L, ps, rw) {
     const old = m.alt ? splitPartsRaw(rw.from).map(v2PartText) : [rw.from];
@@ -35596,7 +35607,7 @@ What is typed here stays in this browser.`;
       if (!rewordKeepsShape(from, r.text, !!m.alt)) return fail({ why: "lost" });
       rewordRunDrop(id, conv, L);
       const now2 = findCard(id);
-      if (now2 && cardText(now2, "body", L) === from) rewordKeep(id, { L, from, text: r.text, act: act2, how: how || "", at: eLayer() }, conv);
+      if (now2 && cardText(now2, "body", L) === from) rewordKeep(id, { L, from, text: r.text, act: act2, how: how || "", numbers: r.numbers || null, at: eLayer() }, conv);
       hooks.rebuildCards();
     }, () => fail(null));
   }
@@ -36294,7 +36305,7 @@ What is typed here stays in this browser.`;
     const ps = parts(m, _L), cls = (_L === CONTENT_LANGS[0] ? "" : " plx") + (standIn ? " standin" : ""), edDiff = rw ? rewordDiffParts(m, _L, ps, rw) : editionDiffParts(m, _L, ps);
     if (ps.length) {
       const many = ps.length > 1, word = m.seq ? t("STEP") : _L.toUpperCase();
-      cardH += ps.map((p, vi) => {
+      cardH += rewordNumbersHtml(m) + ps.map((p, vi) => {
         const on = entrySel && entrySel.id === m.id && entrySel.vi === vi ? " sel" : "";
         const label2 = m.seq ? "" : altLabelAt(m, _L, vi);
         const tag = word + (label2 ? " " + label2 : many ? " " + (vi + 1) + "/" + ps.length : "");
@@ -55249,6 +55260,10 @@ What is typed here stays in this browser.`;
       rwBack: t("Back to the replies"),
       rwWait: t("Waiting for the service at {ADDRESS}…"),
       rwNone: t("No result came back from {ADDRESS}. Your words are as you wrote them."),
+      rwLost: t("The result lost a name or a part of the reply, so it is not shown."),
+      rwNumDiff: t("Numbers differ: {A} in the original, {B} here."),
+      rwNumMissing: t("Numbers missing here: {A}."),
+      rwNumExtra: t("Numbers not in the original: {B}."),
       rwLate: t("The service at {ADDRESS} did not answer in time. Your words are as you wrote them."),
       rwBusy: t("The service at {ADDRESS} is busy; a later try may go through. Your words are as you wrote them."),
       /* Each case where nothing was sent says so, never "No result came back": the service paused, words over 4000 characters, the person's

@@ -262,6 +262,8 @@ function pickWords(){
           rwEnter:t("Enter puts it in place of your selection"), rwBack:t("Back to the replies"),
           rwWait:t("Waiting for the service at {ADDRESS}…"),
           rwNone:t("No result came back from {ADDRESS}. Your words are as you wrote them."),
+          rwLost:t("The result lost a name or a part of the reply, so it is not shown."),
+          rwNumDiff:t("Numbers differ: {A} in the original, {B} here."), rwNumMissing:t("Numbers missing here: {A}."), rwNumExtra:t("Numbers not in the original: {B}."),
           rwLate:t("The service at {ADDRESS} did not answer in time. Your words are as you wrote them."),
           rwBusy:t("The service at {ADDRESS} is busy; a later try may go through. Your words are as you wrote them."),
           /* Each case where nothing was sent says so, never "No result came back": the service paused, words over 4000 characters, the person's
