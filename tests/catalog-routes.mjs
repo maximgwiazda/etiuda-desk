@@ -1198,6 +1198,27 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   if (!PLANTS_ON) console.log("  SKIP 66p lifting plant:due-by-record turns 66 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("card-carry.js", "due-by-record", "", M => dueScene(() => M.settleSynced()));
     check("66p lifting plant:due-by-record judges by the older computer's copy, so 66 goes red", r !== got66, String(r)); }
+  /* Replies new in revision 3, marked and moved to the top there, while the other computer goes from 1 to 2, which also drops one. */
+  const grown = rev => twoReq(rev, d => { if (rev >= 2) d.cards = d.cards.filter(c => c.id !== "c-c");
+    if (rev >= 3) ["c-n", "c-h"].forEach(id => d.cards.push({ id, shelf: "t-op", bodyShape: "plain", title: { en: id }, body: { en: id } })); });
+  const markScene = (carry, order) => {
+    const [a, b] = seats(grown(3), grown(1));
+    at(a, () => { OC2.ensureCardOrder(); PK.pack.favourites = ["c-n", "c-c"]; PK.pack.hidden = ["c-h"];
+      PK.pack.cardOrder = ["c-n"].concat(PK.pack.cardOrder.filter(id => id !== "c-n")); PK.savePack(); });
+    over(a, b);
+    startsOn(b.cat); layStored(b.text);
+    takes(grown(2), x => carry(x, true)); b.cat = grown(2);
+    (order || OC2).ensureCardOrder(); PK.savePack(); b.text = JSON.stringify(PK.pack);
+    return JSON.stringify([PK.pack.favourites, PK.pack.hidden, PK.pack.cardOrder[0]]);
+  };
+  const got67 = markScene(CS.carryCatalogState);
+  check("67 a star, a hidden mark and a place at the top on a reply new in a later revision stand through the older computer's next revision, which drops the star of the reply it put down",
+    got67 === JSON.stringify([["c-n"], ["c-h"], "c-n"]), got67);
+  if (!PLANTS_ON) console.log("  SKIP 67p lifting plant:unheld-stays and plant:order-keeps-card each turn 67 red (ETIUDA_PLANTS=off)");
+  else {
+    const r = await withPlanted("catalog-scope.js", "unheld-stays", "  const stays=id=>alive.has(id);", M => markScene(M.carryCatalogState));
+    const o = await withPlanted("card-order.js", "order-keeps-card", "  const kept=pack.cardOrder.filter(id=>(cards||[]).some(m=>m&&m.id===id));", M => markScene(CS.carryCatalogState, M));
+    check("67p lifting plant:unheld-stays and plant:order-keeps-card each turn 67 red", r !== got67 && o !== got67, r + " // " + o); }
   delete HK.hooks.storedCatalog;
   /* A reply made here, filed under a scenario and given a next reply after it was sent, before the revision that takes it. */
   const sentThen = async (carry, own, theirs) => {

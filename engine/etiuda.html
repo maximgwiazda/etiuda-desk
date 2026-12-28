@@ -22859,7 +22859,8 @@ What is typed here stays in this browser.`;
     setLinksAside(lost);
     carryIntentLayer(find);
     keepOwnShelves(c && c.categories || {});
-    const stars = (pack.favourites || []).filter((id) => !alive.has(id)).length;
+    const had = new Set(BASE_M.map((m) => m.id));
+    const stars = (pack.favourites || []).filter((id) => !alive.has(id) && had.has(id)).length;
     if (kept || stars) {
       try {
         ssSet(CARRIED, JSON.stringify({ kept, stars }));
@@ -26167,10 +26168,8 @@ What is typed here stays in this browser.`;
       cardOrderTouched();
     }
     if (eOrderCards === cards && eOrderPos && eOrderPos.size === pack.cardOrder.length) return;
-    const alive = new Set((cards || []).map((m) => m && m.id).filter(Boolean));
-    retiredCards().forEach((m) => alive.add(m.id));
     const listed = new Set(pack.cardOrder);
-    const kept = pack.cardOrder.filter((id) => alive.has(id));
+    const kept = pack.cardOrder.slice();
     let changed = kept.length !== pack.cardOrder.length;
     (cards || []).forEach((m) => {
       if (m && m.id && !listed.has(m.id)) {
@@ -42280,11 +42279,13 @@ What is typed here stays in this browser.`;
     }
     const idAt = [];
     for (let i = 0; i < intentCount(); i++) idAt.push(intentIdAt(i));
+    const had = new Set(BASE_M.map((m) => m.id));
     const alive = carryCardLayer(c);
+    const stays = (id) => alive.has(id) || !had.has(id);
     pack.baseCards = null;
-    pack.hidden = (pack.hidden || []).filter((id) => alive.has(id));
-    pack.favourites = (pack.favourites || []).filter((id) => alive.has(id));
-    pack.cardOrder = (pack.cardOrder || []).filter((id) => alive.has(id));
+    pack.hidden = (pack.hidden || []).filter(stays);
+    pack.favourites = (pack.favourites || []).filter(stays);
+    pack.cardOrder = (pack.cardOrder || []).filter(stays);
     cardOrderTouched();
     savePack();
     keepBasesFrom(c && c.cards || []);

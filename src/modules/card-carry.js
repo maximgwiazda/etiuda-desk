@@ -494,7 +494,8 @@ function carryCardLayer(c){
   setLinksAside(lost);
   carryIntentLayer(find);
   keepOwnShelves((c&&c.categories)||{});
-  const stars=(pack.favourites||[]).filter(id=>!alive.has(id)).length;
+  const had=new Set(BASE_M.map(m=>m.id));
+  const stars=(pack.favourites||[]).filter(id=>!alive.has(id) && had.has(id)).length;
   if(kept||stars){ try{ ssSet(CARRIED,JSON.stringify({kept,stars})); }catch(e){} }
   return alive;
 }
