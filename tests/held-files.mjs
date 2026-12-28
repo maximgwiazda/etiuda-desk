@@ -661,6 +661,21 @@ async function tabsLeg() {
   const unsealed = f => { try { return JSON.parse(Buffer.from(Buffer.from(fs.readFileSync(f)).map(b => b ^ 0x5a)).toString("utf8")); } catch { return null; } };
   const inTyping = ud => Object.keys(((unsealed(path.join(ud, "typing.json")) || {}).typing || {}).facts || {}).sort().join();
   const open1 = r => r.closed === false && r.closes === 0, shut1 = r => r.closed === true && r.closes === 1;
+  /* Held at the start, then read by a seal that could not be written: the typing read waits for a page, and the file with it. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    fs.writeFileSync(at, Buffer.from(Buffer.from(JSON.stringify({ v: 1, windows: [{ id: 1, tabs: [{ id: "t1", pax: "earlier" }], activeTabId: "t1", typing: { editors: [], facts: { one: "earlier" } } }] })).map(b => b ^ 0x5a)));
+    const was = bytesOf(at);
+    hold(at);
+    const S = desk(ud);
+    says(S, { two: "since" }, "t2");
+    release();
+    hold(at, "EPERM", Infinity, ["renameSync"]);
+    const wrote = S.T.write();
+    release();
+    const read = /"one":"earlier"/.test(String(S.T.pend()));
+    says(S, { two: "since" }, "t2");
+    const stands = fs.existsSync(at) && bytesOf(at) === was, again = S.T.write(), sealed = JSON.stringify(unsealed(at));
+    check(wrote === false && read && stands && again === true && /"one":"earlier"/.test(sealed), "a page's word leaves the tabs' file while the typing read from it waits for a page: " + brief({ wrote, read, stands, again })); }
   { const ud = scratch("tabs"), at = path.join(ud, "typing.json");
     fs.writeFileSync(at, Buffer.from(Buffer.from(JSON.stringify({ v: 1, who: WHO_A, typing: { editors: [], facts: { one: "earlier" } } })).map(b => b ^ 0x5a)));
     const was = bytesOf(at);
@@ -1149,6 +1164,7 @@ async function plantLegs() {
     ["typed-now-first", "tabs", "typingJoin(now ? JSON.parse(now) : null, late.typing)", "typingJoin(late.typing, now ? JSON.parse(now) : null)", "a newer draft typed while the tabs' file was held"],
     ["update-last", "tabs", "setupClosing.has(id)", "false", "what a page says while closing for the installer"],
     ["tabs-typing-first", "tabs", "typingKept === typingHeld()", "true", "the tabs' file goes once typing.json holds"],
+    ["tabs-unread", "tabs", "savedTabsLate(true)", "savedTabsLate(false)", "a page's word leaves the tabs' file while"],
     ["update-quitting", "tabs", " || quitting", "", "a setup's request while the program is leaving"],
     ["tabs-unmark", "tabs", "if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false;", "", "a quit keeps what is open over conversations read and not removed"],
     ["tabs-note-stays", "tabs", "if (!tabsSpend()) return;", "tabsSpend();", "the note saying whose copy it is goes only once"],
