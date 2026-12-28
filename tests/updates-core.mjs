@@ -287,6 +287,16 @@ const CASES = {
     fs.unlinkSync(path.join(g.up, "2.0.1", "helper.exe")); g.again(busy); await g.u.start(); await rest(60); const b = await closes(); runs = false; await until(() => g.is() !== "preparing", 3000);
     return !before && a === "preparing true,true,false" && b === a && g.is() === "refused" && g.cause() === "failed" && !g.u.refuses() && g.kept().asked === null;
   }, [["update-helper-exit"], ["update-setup-runs", "    return false;"], ["update-refuses", "      return true;"]]],
+  gone: ["a file gone at Restart is said to be gone, before the press, during it or by the helper, and the next act brings it again; one of another size failed its check; one that could not be opened is kept", async L => {
+    const got = [], end = async (g, o2) => { g.outcome(o2); g.spawned[0].c.emit("close"); await until(() => g.is() !== "preparing"); return g.is() + "/" + g.cause() + (fs.existsSync(g.file()) ? "" : "!"); };
+    const a = rig(L); if (!await a.ready()) return false; fs.unlinkSync(a.file()); await a.u.act("restart"); got.push(a.is() + "/" + a.cause()); const none = !a.spawned.length && a.kept().outcome === null; await a.u.act("download"); got.push(await until(() => a.is() === "ready") ? a.is() : a.is() + "?");
+    const b = rig(L, { with: { free: async () => { if (b.pressed) try { fs.unlinkSync(b.file()); } catch { /* gone */ } return Infinity; } } }); if (!await b.ready()) return false; b.pressed = true; await b.u.act("restart"); got.push(b.is() + "/" + b.cause());
+    const c = rig(L); if (!await c.ready()) return false; await c.u.act("restart"); fs.unlinkSync(c.file()); got.push(await end(c, { code: 2, stage: "start" }));
+    const d = rig(L); if (!await d.ready()) return false; await d.u.act("restart"); got.push(await end(d, { code: 32, stage: "start" }));
+    const e = rig(L); if (!await e.ready()) return false; await e.u.act("restart"); fs.unlinkSync(e.file()); got.push(await end(e, { code: 225, stage: "start" }));
+    const f = rig(L); if (!await f.ready()) return false; fs.truncateSync(f.file(), 10); await f.u.act("restart"); got.push(f.is() + "/" + f.cause() + (fs.existsSync(f.file()) ? "" : "!"));
+    if (ONLY) console.log("       " + got.join(" ")); return none && got.join(" ") === "stopped/gone ready stopped/gone stopped/gone! refused/blocked stopped/gone! stopped/check!";
+  }, [["update-gone-before"], ["update-gone-during", ""], ["update-gone-blocked", ""]]],
   /* ---- the next start ---- */
   installed: ["the new version's first start says so once and is the newest, its page still to be opened, tells the helper it opened, and clears the setup once the helper lets go", async L => {
     const g = rig(L); if (!await g.ready()) return false; await g.u.start(); await g.u.act("restart"); g.outcome({ code: 0, stage: "ended" }); const dir = path.join(g.up, "2.0.1"); let held = true;

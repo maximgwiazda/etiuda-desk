@@ -4,9 +4,9 @@
 //   update-helper.exe where <key> <folder>   one word, whose install the folder is: user | machine | both | none; the registry is read as it
 //                                            stands, since reg.exe prints a name in the console's code page
 //   update-helper.exe run <plan.json>        { setup, size, sha256, args, program, programArgs, record, words }; says "checked", "started" and
-//                                            "ended <code>", and writes the record { at, code, stage }: stage "check" (another file), "start"
-//                                            (Windows did not start it, code its error) or "ended" (code the setup's)
-// Exit codes: 0 answered, or the setup ended; 1 the setup is not the file checked; 2 Windows did not start it; 64 no such mode; 70 anything else.
+//                                            "ended <code>", and writes the record { at, code, stage }: stage "check" (another size or
+//                                            sum), "start" (it could not be opened or started, code Windows' error) or "ended" (code the setup's)
+// Exit codes: 0 answered, or the setup ended; 1 the setup is not the file checked; 2 it could not be opened or started; 64 no such mode; 70 anything else.
 // Built by electron-builder.js with the C# compiler Windows carries.
 using System;
 using System.Collections.Generic;
@@ -32,7 +32,7 @@ static class UpdateHelper {
   const int ELEVATION_TYPE = 18, ELEVATION_FULL = 2, ELEVATION_LIMITED = 3;
   const uint QUERY_LIMITED = 0x1000;
   // How long the program may refuse to start, may start with no process seen, and may live without saying it opened.
-  static int openMs = 40 * 1000, answerMs = 90 * 1000, lifeMs = 15 * 60 * 1000, pollMs = 500;
+  static int openMs = 40 * 1000, answerMs = 90 * 1000, lifeMs = 15 * 60 * 1000, pollMs = 500, heldMs = 10 * 1000;
   static JavaScriptSerializer json = new JavaScriptSerializer();
 
   [STAThread]
@@ -101,16 +101,16 @@ static class UpdateHelper {
     Dictionary<string, object> plan = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(file, Encoding.UTF8));
     string setup = Text(plan, "setup"), record = Text(plan, "record"), program = Text(plan, "program");
     object w;
-    // A test's shorter waits, in milliseconds: [refusing to start, no process seen, at most, between looks].
-    if (plan.TryGetValue("waits", out w)) { string[] m = List(plan, "waits"); openMs = int.Parse(m[0]); answerMs = int.Parse(m[1]); lifeMs = int.Parse(m[2]); pollMs = int.Parse(m[3]); }
+    // A test's shorter waits, in milliseconds: [refusing to start, no process seen, at most, between looks, a setup held].
+    if (plan.TryGetValue("waits", out w)) { string[] m = List(plan, "waits"); openMs = int.Parse(m[0]); answerMs = int.Parse(m[1]); lifeMs = int.Parse(m[2]); pollMs = int.Parse(m[3]); heldMs = int.Parse(m[4]); }
     int code;
     FileStream held = null;
     try {
-      try {
-        // Others may read it and nothing more: not write, rename or delete it, nor rename the folder it is in.
-        held = new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read); // plant:helper-holds
-        if (held.Length != Convert.ToInt64(plan["size"]) || Sum(held) != Text(plan, "sha256")) throw new InvalidDataException(); // plant:helper-checks
-      } catch (Exception) { Write(record, 0, "check"); return 1; }
+      long size = Convert.ToInt64(plan["size"]);
+      int refused;
+      held = Hold(setup, heldMs, out refused);
+      if (held == null) { Write(record, refused, "start"); return 2; }
+      if (!Right(held, size, Text(plan, "sha256"))) { Write(record, 0, "check"); return 1; } // plant:helper-checks
       Say("checked");
       try {
         ProcessStartInfo start = new ProcessStartInfo(setup, Quoted(List(plan, "args")));
@@ -124,6 +124,18 @@ static class UpdateHelper {
     Reopen(setup, program, List(plan, "programArgs"), record, plan.ContainsKey("words") ? plan["words"] as Dictionary<string, object> : null);
     return 0;
   }
+  // Others may read it from here on and nothing more: not write, rename or delete it, nor rename the folder it is in. One another program
+  // holds is asked for again within `ms`, one that is gone is not; null then, and Windows' error.
+  static FileStream Hold(string file, int ms, out int refused) {
+    for (Stopwatch t = Stopwatch.StartNew(); ; Thread.Sleep(200)) {
+      try { refused = 0; return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read); } // plant:helper-holds
+      catch (Exception e) {
+        refused = Marshal.GetHRForException(e) & 0xFFFF;
+        if (e is FileNotFoundException || e is DirectoryNotFoundException || t.ElapsedMilliseconds > ms) return null; // plant:helper-waits
+      }
+    }
+  }
+  static bool Right(FileStream s, long size, string sum) { return s.Length == size && Sum(s) == sum; }
   static string Sum(Stream s) {
     using (SHA256 h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
   }

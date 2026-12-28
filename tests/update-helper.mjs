@@ -16,7 +16,7 @@ if (process.platform !== "win32") { console.log("update-helper: Windows only, no
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), SRC = fs.readFileSync(path.join(ROOT, "shell", "updates", "update-helper.cs"), "utf8");
 const CSC = path.join(process.env.WINDIR || "C:/Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
 if (!fs.existsSync(CSC)) { console.log("update-helper: no C# compiler here, so no verdict"); process.exit(78); }
-const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off", EXPECTED = 15 + (PLANTS_OFF ? 0 : 3);
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off", EXPECTED = 16 + (PLANTS_OFF ? 0 : 4);
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-update-helper-"));
 let asserted = 0, failed = 0;
 function check(ok, line) { asserted++; if (!ok) failed++; console.log((ok ? "  ok   " : "  FAIL ") + line); }
@@ -39,6 +39,8 @@ const PROGRAM = `using System; using System.Diagnostics; using System.IO; using 
   if (w[0] == "die") { if (w.Length > 1) Thread.Sleep(int.Parse(w[1])); return; }
   if (w[0] == "open") { for (int i = 0; i < 200 && !File.Exists(w[1]); i++) Thread.Sleep(20); File.WriteAllText(w[1], File.ReadAllText(w[1]).Replace("{", "{\\"opened\\":\\"now\\",")); Thread.Sleep(1500); return; }
   Thread.Sleep(20000); } }`;
+/* Another program over a file: held whole for so long, once it has said so. */
+const HOLDER = `using System; using System.IO; using System.Threading; static class H { static void Main(string[] a) { using (new FileStream(a[0], FileMode.Open, FileAccess.Read, FileShare.None)) { File.WriteAllText(a[0] + ".held", ""); Thread.Sleep(int.Parse(a[1])); } } }`;
 const sha = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 let n = 0;
 /* One update folder and one install, and the helper's run over them. */
@@ -48,7 +50,7 @@ function lab(o = {}) {
   g.setup = path.join(dir, "setup.exe"); g.program = path.join(inst, "prog" + n + ".exe"); g.record = path.join(dir, "outcome.json"); g.helper = path.join(dir, "update-helper.exe");
   fs.copyFileSync(o.helper || HELPER, g.helper); if (o.notExe) fs.writeFileSync(g.setup, "MZ and no more"); else fs.copyFileSync(SETUP_EXE, g.setup);
   fs.writeFileSync(path.join(dir, "code.txt"), String(o.code || 0)); fs.copyFileSync(PROGRAM_EXE, g.program); fs.writeFileSync(path.join(inst, "do.txt"), o.does || "open " + g.record);
-  const plan = Object.assign({ setup: g.setup, size: fs.statSync(g.setup).size, sha256: sha(g.setup), args: ["/S", "--updated", "/currentuser"], program: g.program, programArgs: ["--back", "a b"], record: g.record, waits: [1500, 3000, 4000, 40] }, o.plan);
+  const plan = Object.assign({ setup: g.setup, size: fs.statSync(g.setup).size, sha256: sha(g.setup), args: ["/S", "--updated", "/currentuser"], program: g.program, programArgs: ["--back", "a b"], record: g.record, waits: [1500, 3000, 4000, 40, 3000] }, o.plan);
   fs.writeFileSync(path.join(dir, "plan.json"), JSON.stringify(plan));
   g.start = () => { const c = g.child = spawn(g.helper, ["run", path.join(dir, "plan.json")], { cwd: dir, detached: true, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }); started.add(c.pid);
     c.stdout.on("data", d => { g.out += d; }); g.end = new Promise(r => c.on("exit", code => { started.delete(c.pid); r(code); })); return g; };
@@ -71,7 +73,7 @@ async function heldBy(helper) {
 }
 const changed = async helper => { const g = lab({ helper }), b = fs.readFileSync(g.setup); b[b.length - 1] ^= 1; fs.writeFileSync(g.setup, b); const code = await g.start().ended(); return { code, ran: g.ran(), out: g.outcome(), runs: g.runs().length, lines: g.lines() }; };
 try {
-  HELPER = compile("helper", SRC); SETUP_EXE = compile("setup", SETUP); PROGRAM_EXE = compile("program", PROGRAM);
+  HELPER = compile("helper", SRC); SETUP_EXE = compile("setup", SETUP); PROGRAM_EXE = compile("program", PROGRAM); const HOLDER_EXE = compile("holder", HOLDER);
   const word = (...a) => { const r = spawnSync(HELPER, a, { encoding: "utf8", windowsHide: true, timeout: 20000 }); return r.status + " " + r.stdout; };
   check(/^0 (limited|full|plain-admin|none)\n$/.test(word("who")) && word("where", "Software\\etiuda-no-such-key", LAB) === "0 none\n" && word() === "64 " && word("run") === "64 ", "uh1 who answers one word of four, where answers none for a key that is not there, and anything else is refused: " + word("who").trim());
 
@@ -81,7 +83,11 @@ try {
   const h = await heldBy(HELPER);
   check(h.got.every(x => x !== "done") && h.free === "done", "uh4 from the check to its end the setup cannot be written, renamed, deleted or moved with its folder, and nothing in the install folder is held: " + h.got.join(" ") + ", " + h.free);
   const c1 = await changed(HELPER), s1 = lab({ plan: { size: 5 } }).start(), c2 = await s1.ended(), m1 = lab(); fs.unlinkSync(m1.setup); const c3 = await m1.start().ended();
-  check(c1.code === 1 && !c1.ran && c1.out.stage === "check" && c1.runs === 0 && c1.lines === "" && c2 === 1 && !s1.ran() && c3 === 1 && m1.outcome().stage === "check", "uh5 a file changed since, of another size or gone is never run: the record says check, and the program is left as it is");
+  check(c1.code === 1 && !c1.ran && c1.out.stage === "check" && c1.runs === 0 && c1.lines === "" && c2 === 1 && !s1.ran() && c3 === 2 && m1.outcome().stage === "start" && m1.outcome().code === 2 && m1.lines() === "", "uh5 a file changed since or of another size is never run: the record says check; one that is gone is told with Windows' own code, at once; the program is left as it is");
+  const heldFor = async (ms, helper, waits) => { const g = lab({ helper, plan: { waits: [1500, 3000, 4000, 40, waits] } }), c = spawn(HOLDER_EXE, [g.setup, String(ms)], { windowsHide: true, stdio: "ignore" }); started.add(c.pid); const end = new Promise(r => c.on("exit", () => { started.delete(c.pid); r(); })); await until(() => fs.existsSync(g.setup + ".held"));
+    const code = await g.start().ended(); await end; return { code, ran: g.ran(), out: g.outcome(), there: fs.existsSync(g.setup) }; };
+  const w1 = await heldFor(700, HELPER, 6000), w2 = await heldFor(2500, HELPER, 300);
+  check(w1.code === 0 && w1.ran && w2.code === 2 && !w2.ran && w2.there && w2.out.stage === "start" && w2.out.code === 32, "uh16 a setup another program holds is waited for and then run; held past the wait it is told with Windows' own code, and is kept: " + JSON.stringify(w2.out));
   const x = lab({ notExe: true }).start(), xc = await x.ended();
   check(xc === 2 && x.outcome().stage === "start" && x.outcome().code > 0 && x.lines() === "checked", "uh6 one Windows will not start is told with Windows' own code: " + JSON.stringify(x.outcome()));
   const open = lab({ code: 31, does: "open " }), rec = open.record; fs.writeFileSync(path.join(open.inst, "do.txt"), "open " + rec); open.alone(); await until(() => open.runs().length === 1); const oc = await open.start().ended();
@@ -132,9 +138,10 @@ try {
   if (PLANTS_OFF) console.log("  NOT RUN uh-plants: ETIUDA_PLANTS=off");
   else {
     const lifted = (tag, to) => { const l = SRC.split("\n"), i = l.findIndex(y => y.includes("plant:" + tag)); if (i < 0) throw new Error(tag); l.splice(i, 1, to); return compile(tag, l.join("\n")); };
-    const p1 = await heldBy(lifted("helper-holds", "held = new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);"));
+    const p1 = await heldBy(lifted("helper-holds", "try { refused = 0; return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }"));
     check(p1.got.some(y => y === "done"), "uh-plant helper-holds turned leaves the setup open to others while it runs: " + p1.got.join(" "));
     const p2 = await changed(lifted("helper-checks", "")); check(p2.ran, "uh-plant helper-checks lifted runs a changed file");
+    const p4 = await heldFor(700, lifted("helper-waits", "return null;"), 6000); check(!p4.ran, "uh-plant helper-waits turned gives up on a held file at once");
     const p3 = lab({ does: "live", helper: lifted("helper-ends", "") }).start(), pc = await p3.ended(8000); check(pc === "still running", "uh-plant helper-ends lifted waits on");
     try { process.kill(p3.child.pid); } catch { /* ended */ } p3.runs().forEach(r => { try { process.kill(+r.split(" ")[0]); } catch { /* ended */ } });
   }
