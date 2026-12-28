@@ -11356,10 +11356,12 @@ What is typed here stays in this browser.`;
     "The catalog stays in use as it is, with no new revisions.": "Katalog pozostaje w użyciu w obecnej postaci, bez nowych wersji.",
     "Joining the team": "Dołączanie do zespołu",
     "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.": "Katalog zespołu jest gotowy do użycia. To, co ten komputer wysyła do lidera zespołu, poczeka tutaj do najbliższego otwarcia Studia lidera.",
-    "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
-    "Waiting for the team leader to accept this desk. Etiuda Desk will then ask whether to load the team's catalog.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Etiuda Desk zapyta wtedy, czy wczytać katalog zespołu.",
     "This desk is on {TEAM}. Its first catalog opens here automatically.": "To stanowisko należy do zespołu {TEAM}. Pierwszy katalog otworzy się tu automatycznie.",
     "This desk is on a team. Its first catalog opens here automatically.": "To stanowisko należy do zespołu. Pierwszy katalog otworzy się tu automatycznie.",
+    "This desk is on {TEAM}": "To stanowisko należy do zespołu {TEAM}",
+    "This desk is on a team": "To stanowisko należy do zespołu",
+    "Its catalogs are in the Library.": "Katalogi zespołu są w Bibliotece.",
+    "Open the Library": "Otwórz Bibliotekę",
     "Team": "Zespół",
     "the team leader": "lidera zespołu",
     "{NAME}, asked {WHEN}": "{NAME}, prośba {WHEN}",
@@ -21439,6 +21441,7 @@ What is typed here stays in this browser.`;
   // src/modules/team-join.js
   var team_join_exports = {};
   __export(team_join_exports, {
+    CATALOGS_OWED: () => CATALOGS_OWED,
     closeJoinBubble: () => closeJoinBubble,
     closeTeamBubble: () => closeTeamBubble,
     forgetTeamLead: () => forgetTeamLead,
@@ -24888,6 +24891,7 @@ What is typed here stays in this browser.`;
     if (!l || !l.awaitsEdition || teamListed.length) return "";
     return teamFill(t("This desk is on {TEAM}. Its first catalog opens here automatically."), teamNameOf(l), l.lead) || t("This desk is on a team. Its first catalog opens here automatically.");
   }
+  var CATALOGS_OWED = "eTeamCatalogsSay";
   function teamLeads() {
     return (joinNow && joinNow.leads || []).slice();
   }
@@ -25176,6 +25180,7 @@ What is typed here stays in this browser.`;
     const order = orderTook(s.order), arrived = arrivedTook(s.arrived);
     if (order) joinNow.order = order;
     if (arrived) joinNow.arrived = arrived;
+    if (s.joined && s.joined.team) lsSet(CATALOGS_OWED, String(s.joined.team));
     const comes = [s.joined, s.opens].find((x) => x && typeof x.file === "string" && x.file);
     if (comes) joinComes = { team: String(comes.team), file: comes.file };
     if (s.joined && s.joined.file) {
@@ -25390,8 +25395,7 @@ What is typed here stays in this browser.`;
         acts: [["cancel", t("Cancel the request")]]
       };
       let relayWait = t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
-      if (j.invite.open !== true) relayWait = t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically.");
-      if (j.invite.open !== true && keepsOwnCatalog()) relayWait = t("Waiting for the team leader to accept this desk. Etiuda Desk will then ask whether to load the team's catalog.");
+      if (j.invite.open !== true) relayWait = t("Waiting for the team leader to accept this desk.");
       return {
         title: joiningTitle,
         line: j.invite.relay ? relayWait : t("Waiting for the team leader to accept this desk."),
@@ -47277,6 +47281,20 @@ What is typed here stays in this browser.`;
   var up2 = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
   var libraryOpenedFor = /* @__PURE__ */ new Set();
   var manyTimer = 0;
+  var manyWatch = null;
+  var manyBubble = () => {
+    const b = document.getElementById("eTeamCatalogs");
+    return up2(b) ? b : null;
+  };
+  var otherUp = (mine) => Array.prototype.some.call(document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil"), (x) => x !== mine && x.getClientRects().length > 0);
+  var manyMayStand = () => atGap() && !revisionDue() && !signinOpenNow() && !aboutFront();
+  function manyDown() {
+    if (manyWatch) {
+      manyWatch.disconnect();
+      manyWatch = null;
+    }
+    closeTeamBubble("eTeamCatalogs");
+  }
   function manyLater() {
     manyTimer = setTimeout(teamManySync, GAP_EVERY_MS);
     if (manyTimer && manyTimer.unref) manyTimer.unref();
@@ -47285,14 +47303,65 @@ What is typed here stays in this browser.`;
     if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
     clearTimeout(manyTimer);
     manyTimer = 0;
-    const l = teamMember(), ids = teamCatalogIds(), held3 = storedCatalog();
-    if (!l || ids.length < 2 || held3 && ids.indexOf(String(held3.id || "")) >= 0 || keepsOwnCatalog() || libraryOpenedFor.has(l.team)) return;
-    if (!atGap() || document.querySelector(".e-launch-veil")) {
-      manyLater();
+    const l = teamMember(), ids = teamCatalogIds(), held3 = storedCatalog(), owed = lsGet(CATALOGS_OWED) || "";
+    const theirs = !!held3 && ids.indexOf(String(held3.id || "")) >= 0;
+    if (!l || ids.length < 2 || theirs) {
+      if (owed && (theirs || l && l.team === owed && ids.length === 1 && !l.awaitsEdition)) lsDel(CATALOGS_OWED);
+      manyDown();
       return;
     }
-    libraryOpenedFor.add(l.team);
-    hooks.openManage();
+    if (!keepsOwnCatalog()) {
+      manyDown();
+      if (libraryOpenedFor.has(l.team)) return;
+      if (!atGap() || document.querySelector(".e-launch-veil")) {
+        manyLater();
+        return;
+      }
+      libraryOpenedFor.add(l.team);
+      lsDel(CATALOGS_OWED);
+      hooks.openManage();
+      return;
+    }
+    if (owed !== l.team) {
+      manyDown();
+      return;
+    }
+    const mine = manyBubble();
+    if (mine) {
+      if (!manyMayStand()) manyDown();
+    } else if (manyMayStand() && !otherUp(null)) openManyBubble(l);
+    manyLater();
+  }
+  function openManyBubble(l) {
+    const answered2 = () => {
+      lsDel(CATALOGS_OWED);
+      clearTimeout(manyTimer);
+      manyTimer = 0;
+      manyDown();
+    };
+    const title = teamFill(t("This desk is on {TEAM}"), teamNameOf(l), l.lead) || t("This desk is on a team");
+    const b = openTeamBubble({
+      id: "eTeamCatalogs",
+      labelId: "etcTitle",
+      cls: "e-several-bub",
+      role: "status",
+      hang: true,
+      origin: () => document.getElementById("catNow"),
+      html: '<h3 id="etcTitle">' + esc(title) + '</h3><p class="ec-sub">' + esc(t("Its catalogs are in the Library.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eTeamCatalogsClose">' + esc(t("Close")) + '</button><button type="button" class="btn primary" id="eTeamCatalogsOpen">' + esc(t("Open the Library")) + "</button></div>",
+      onEscape: answered2
+    });
+    if (!b) return;
+    b.wrap.querySelector("#eTeamCatalogsClose").onclick = answered2;
+    b.wrap.querySelector("#eTeamCatalogsOpen").onclick = () => {
+      answered2();
+      hooks.openManage();
+    };
+    if (typeof MutationObserver === "function") {
+      manyWatch = new MutationObserver(() => {
+        if (aboutFront()) manyDown();
+      });
+      manyWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
+    }
   }
   var arriving = null;
   var arriveTimer = 0;

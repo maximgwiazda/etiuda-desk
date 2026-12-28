@@ -870,7 +870,7 @@ try {
      expired is said on the same card, in English and in Polish, with acts that clear it; a join naming no relay shows the plain line. */
   const escPage = (await import(MOD("esc.js"))).esc;
   /* Until the shell has opened the team's catalog here, the line says what it waits for (987e). */
-  const COPY = { waitEn: "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.", waitPl: "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.", usedEn: "This invitation has already been used. Ask your team leader for a new one.", usedPl: "To zaproszenie zostało już użyte. Nowe wystawi lider zespołu.",
+  const COPY = { waitEn: "Waiting for the team leader to accept this desk.", waitPl: "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.", usedEn: "This invitation has already been used. Ask your team leader for a new one.", usedPl: "To zaproszenie zostało już użyte. Nowe wystawi lider zespołu.",
     endedEn: "This invitation has expired. Ask your team leader for a new one.", endedPl: "To zaproszenie wygasło. Nowe wystawi lider zespołu." };
   const SHARED_EN = "Waiting for the team leader to accept this desk.";
   const SHARED_PL = "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.";
@@ -1974,8 +1974,8 @@ try {
      once it holds the key, the shell names the team's catalog in the mirror, the page opens it on the empty
      desk with nothing pressed, and only then does the line say the catalogs are open. */
   const OPEN_EN = "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.";
-  const WAIT_EN = "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.";
-  const WAIT_PL = "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.";
+  const WAIT_EN = "Waiting for the team leader to accept this desk.";
+  const WAIT_PL = "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.";
   const openKey = crypto.randomBytes(32);
   async function wrapScene(name, src, M, extra) {
     const box = {};

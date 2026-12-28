@@ -28,6 +28,7 @@
  *   op18 an untouched sample is not kept on the list, an edited one is
  *   op19 on a team with no catalog yet, the empty desk says so in one sentence and offers no join
  *   op20 on a team of two catalogs, the empty desk offers no join and the Library opens on them by itself, once
+ *   op21 admitted to a team of two with a catalog in use: one bubble at the catalog's name, between conversations, until answered
  *   op22 a team catalog is announced once, those of the first listing not at all, and with the window in front by a toast
  */
 import fs from "node:fs";
@@ -621,6 +622,46 @@ legs.op20 = async () => {
     "op20 on a team of two catalogs the Library opens on them by itself, once, and the empty desk behind it offers no join", { there, bub, shut, empty });
   await page.close();
 };
+legs.op21 = async () => {
+  const own = Object.assign({}, CAT_OLD.row, { leadSigned: false });
+  const start = lang => desk(base({ view: ALONE, files: [own], keys: [{ keyId: NEW.keyId, public: NEW.pub }] }), { lang });
+  const let_in = { files: [CAT_NEW.row, CAT_TWO.row], view: Object.assign({}, ALONE, { joined: { team: NEW.team, file: "" }, leads: [row(NEW)] }) };
+  const read = page => page.evaluate(() => { const b = document.querySelector("#eTeamCatalogs:not(.e-gone)"); return b ? [b.querySelector("h3").textContent, b.querySelector("p").textContent,
+    ...[...b.querySelectorAll("button")].map(x => x.textContent + (x.classList.contains("primary") ? "*" : ""))].join("|").replace(/\u00a0/g, " ") : ""; });
+  const no = await start("en");
+  await talk(no, true);
+  await set(no, let_in);
+  await sleep(1500);
+  const during = await read(no);
+  await again(no);
+  await set(no, { view: Object.assign({}, ALONE, { leads: [row(NEW)] }) });
+  await talk(no, true); await talk(no, false); await sleep(1500);
+  const shown = await read(no);
+  await no.evaluate(() => window.openSettings());
+  await sleep(1500);
+  const inSettings = await read(no);
+  await no.evaluate(() => document.querySelector("#tabsBar .tab.screen .tab-x").click());
+  await sleep(1500);
+  const back = await read(no);
+  if (back) await press(no, "#eTeamCatalogsClose");
+  await again(no);
+  await set(no, {});
+  await sleep(1500);
+  const after = await read(no), use = await inUse(no);
+  await no.close();
+  const yes = await start("pl");
+  await set(yes, let_in);
+  await sleep(1500);
+  const polish = await read(yes);
+  if (polish) await press(yes, "#eTeamCatalogsOpen");
+  await sleep(800);
+  const opened = await yes.evaluate(() => !!document.querySelector("#screenHost #mgCatList")), gone = await read(yes);
+  await yes.close();
+  const said = "This desk is on Claims Porto|Its catalogs are in the Library.|Close|Open the Library*";
+  check(!during && shown === said && !inSettings && back === said && !after && use === "claims-lodz"
+    && polish === "To stanowisko należy do zespołu Claims Porto|Katalogi zespołu są w Bibliotece.|Zamknij|Otwórz Bibliotekę*" && opened && !gone,
+    "op21 admitted to a team of two catalogs with one in use: one bubble, between conversations and never over Settings, gone once answered", { during, shown, inSettings, back, after, use, polish, opened, gone });
+};
 legs.op22 = async () => {
   const three = Object.assign({}, CAT_TWO.row, { name: "claims-faro.ec" }), four = Object.assign({}, CAT_TWO.row, { name: "claims-braga.ec", id: "claims-braga", sha: "sha256:" + "4".repeat(64) });
   const page = await desk(base({ view: { sealed: null, join: null, joined: null, leads: [row(NEW)] }, files: [CAT_NEW.row], keys: [{ keyId: NEW.keyId, public: NEW.pub }] }));
@@ -650,7 +691,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 33;
+const EXPECTED = 34;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");

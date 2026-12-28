@@ -14,7 +14,7 @@ import { placeBubble, hangBubble } from "./bubble.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { hooks } from "./hooks.js";
 import { ICON_LOCK, ICON_DESK, ICON_LOOK, ICON_TEAM, ICON_CHEVRON_R } from "./icons.js";
-import { nsGet } from "./storage.js";
+import { nsGet, lsSet } from "./storage.js";
 import { openUpdatePage, updateOffered, watchOffer } from "./update-offer.js";
 import { eNotice, dropNotice } from "./pack.js";
 import { setStatsWithheld } from "./desk-stats.js";
@@ -321,6 +321,8 @@ function teamFirstLine(){
   return teamFill(t("This desk is on {TEAM}. Its first catalog opens here automatically."),teamNameOf(l),l.lead)
     || t("This desk is on a team. Its first catalog opens here automatically.");
 }
+/* Set at admission, until the desk has said where a team's several catalogs are. */
+const CATALOGS_OWED="eTeamCatalogsSay";
 /* The leads this desk trusts, as the shell last said them. */
 function teamLeads(){ return ((joinNow&&joinNow.leads)||[]).slice(); }
 /* True while the shell has not yet said which teams this desk is on. */
@@ -585,6 +587,7 @@ function joinTook(v,changed){
   if(arrived) joinNow.arrived=arrived;
   /* Admitted: an empty desk loads the catalog the invitation named. A desk that already has one keeps it, but where the one in use is of a team
      that took this desk off: the joined team's then takes its place between conversations, as one an order brings does. */
+  if(s.joined && s.joined.team) lsSet(CATALOGS_OWED,String(s.joined.team)); /* plant:admission-owed */
   const comes=[s.joined,s.opens].find(x=>x && typeof x.file==="string" && x.file);
   if(comes) joinComes={team:String(comes.team), file:comes.file};
   if(s.joined && s.joined.file){
@@ -783,8 +786,7 @@ function joinParts(){
       line:t("The team cannot take more requests now. This computer will ask again."),
       body:meta, acts:[["cancel",t("Cancel the request")]]};
     let relayWait=t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
-    if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
-    if(j.invite.open!==true && keepsOwnCatalog()) relayWait=t("Waiting for the team leader to accept this desk. Etiuda Desk will then ask whether to load the team's catalog.");
+    if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk."); /* plant:wait-not-open */
     return {title:joiningTitle,
       line:j.invite.relay?relayWait
         :t("Waiting for the team leader to accept this desk."),
@@ -1026,4 +1028,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, keepsOwnCatalog, onTeamComes, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamsUnheard, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, teamMember, noteTeamCatalogs, teamCatalogIds, teamFirstLine, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, keepsOwnCatalog, onTeamComes, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamsUnheard, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, teamMember, noteTeamCatalogs, teamCatalogIds, teamFirstLine, CATALOGS_OWED, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

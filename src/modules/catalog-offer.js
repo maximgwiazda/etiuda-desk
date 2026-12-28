@@ -13,7 +13,7 @@ import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eOnTeamSaid, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile, eCatalogFileAct } from "./host.js";
 import { settleSaid } from "./card-flag.js";
 import { ejectCatalog, putCatalogDown } from "./local-memory.js";
-import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
+import { lsGet, lsSet, lsDel, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
 import { doorHolds, whenDoorLowers, signinOpenNow } from "./signin.js";
 import { placeBubble, hangBubble } from "./bubble.js";
@@ -29,7 +29,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onTeamComes, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamMember, noteTeamCatalogs, teamCatalogIds, keepsOwnCatalog } from "./team-join.js";
+import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onTeamComes, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamMember, noteTeamCatalogs, teamCatalogIds, keepsOwnCatalog, CATALOGS_OWED, teamFill } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./edition-panel.js";
@@ -44,7 +44,7 @@ import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./de
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
 import { tabs, snapshotActiveTab, tabHasWork, paraphrasesAwaited } from "./tabs.js";
-import { wireUpdateGap } from "./update-offer.js";
+import { wireUpdateGap, aboutFront } from "./update-offer.js";
 import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldFromLead, signedAsHeld, signedByLead, heldChangedHands, signedByWriter, leadsAsked, AUTHOR_PRINT, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
@@ -1119,9 +1119,18 @@ function waitingNow(){
   return gapNext ? gapNext.c : null;
 }
 const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
-/* A TEAM OF SEVERAL CATALOGS opens none by itself: an empty desk lands on the Library, once a run. */
+/* A TEAM OF SEVERAL CATALOGS opens none by itself. An empty desk lands on the Library, once a run. A desk with a catalog of its
+   own in use is told at admission by one bubble at the catalog's name, between conversations, which takes its turn with the
+   revision's, the sign-in's and the update's and never stands while About is in front. */
 const libraryOpenedFor=new Set();
-let manyTimer=0;
+let manyTimer=0, manyWatch=null;
+const manyBubble=()=>{ const b=document.getElementById("eTeamCatalogs"); return up(b) ? b : null; };
+const otherUp=mine=>Array.prototype.some.call(document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil"), x=>x!==mine && x.getClientRects().length>0);
+const manyMayStand=()=>atGap() && !revisionDue() && !signinOpenNow() && !aboutFront(); /* plant:several-turn */
+function manyDown(){
+  if(manyWatch){ manyWatch.disconnect(); manyWatch=null; }
+  closeTeamBubble("eTeamCatalogs");
+}
 function manyLater(){
   manyTimer=setTimeout(teamManySync,GAP_EVERY_MS);
   if(manyTimer && manyTimer.unref) manyTimer.unref();
@@ -1129,11 +1138,45 @@ function manyLater(){
 function teamManySync(){
   if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
   clearTimeout(manyTimer); manyTimer=0;
-  const l=teamMember(), ids=teamCatalogIds(), held=storedCatalog();
-  if(!l || ids.length<2 || (held && ids.indexOf(String(held.id||""))>=0) || keepsOwnCatalog() || libraryOpenedFor.has(l.team)) return;
-  if(!atGap() || document.querySelector(".e-launch-veil")){ manyLater(); return; }
-  libraryOpenedFor.add(l.team);
-  hooks.openManage(); /* plant:several-open-library */
+  const l=teamMember(), ids=teamCatalogIds(), held=storedCatalog(), owed=lsGet(CATALOGS_OWED)||"";
+  const theirs=!!held && ids.indexOf(String(held.id||""))>=0;
+  if(!l || ids.length<2 || theirs){
+    /* A team whose whole list is here and is one catalog owes nothing: that one is opened or offered. */
+    if(owed && (theirs || (l && l.team===owed && ids.length===1 && !l.awaitsEdition))) lsDel(CATALOGS_OWED);
+    manyDown();
+    return;
+  }
+  if(!keepsOwnCatalog()){
+    manyDown();
+    if(libraryOpenedFor.has(l.team)) return;
+    if(!atGap() || document.querySelector(".e-launch-veil")){ manyLater(); return; }
+    libraryOpenedFor.add(l.team);
+    lsDel(CATALOGS_OWED);
+    hooks.openManage(); /* plant:several-open-library */
+    return;
+  }
+  if(owed!==l.team){ manyDown(); return; }
+  const mine=manyBubble();
+  if(mine){ if(!manyMayStand()) manyDown(); }
+  else if(manyMayStand() && !otherUp(null)) openManyBubble(l);
+  manyLater();
+}
+function openManyBubble(l){
+  const answered=()=>{ lsDel(CATALOGS_OWED); clearTimeout(manyTimer); manyTimer=0; manyDown(); };
+  const title=teamFill(t("This desk is on {TEAM}"),teamNameOf(l),l.lead) || t("This desk is on a team");
+  const b=openTeamBubble({id:"eTeamCatalogs", labelId:"etcTitle", cls:"e-several-bub", role:"status", hang:true, origin:()=>document.getElementById("catNow"),
+    html:'<h3 id="etcTitle">'+esc(title)+'</h3><p class="ec-sub">'+esc(t("Its catalogs are in the Library."))+'</p>'
+      +'<div class="tour-actions"><button type="button" class="btn" id="eTeamCatalogsClose">'+esc(t("Close"))+'</button>'
+      +'<button type="button" class="btn primary" id="eTeamCatalogsOpen">'+esc(t("Open the Library"))+'</button></div>',
+    onEscape:answered});
+  if(!b) return;
+  b.wrap.querySelector("#eTeamCatalogsClose").onclick=answered;
+  b.wrap.querySelector("#eTeamCatalogsOpen").onclick=()=>{ answered(); hooks.openManage(); };
+  /* About comes forward between two looks: seen as the page draws it. */
+  if(typeof MutationObserver==="function"){
+    manyWatch=new MutationObserver(()=>{ if(aboutFront()) manyDown(); });
+    manyWatch.observe(document.body,{subtree:true, childList:true, attributes:true, attributeFilter:["hidden","class"]});
+  }
 }
 /* THE CATALOG OF A TEAM AN ADMINISTRATOR'S ORDER BROUGHT, loaded with no press at the first gap between conversations, whatever is in use:
    that one is kept on the desk's list first, and where it cannot be nothing changes and a later try is made. Read as an unasked find is, so
