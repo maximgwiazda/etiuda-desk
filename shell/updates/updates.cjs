@@ -468,7 +468,7 @@ function createUpdates(o) {
     let r;
     try { r = kept(true); } catch { later(start, HELPER_POLL_MS * 5); return; }
     installed = !!r.opened && N.versionAbove(running, r.opened); /* plant:update-installed */
-    /* The note was read again at the press on Restart, moments ago, so what it named is the newest until a look says otherwise. */
+    /* The note kept is the last one read: what it names is the newest until the first look, a minute after the start, corrects it. */
     if (installed && noteHeld && noteHeld.version === running && !look) look = "read"; /* plant:update-installed-newest */
     const asked = r.asked;
     if (asked) owed = asked.version;
