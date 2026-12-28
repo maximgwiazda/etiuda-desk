@@ -104,10 +104,10 @@ static class UpdateHelper {
     object w;
     // A test's shorter waits, in milliseconds: [refusing to start, no process seen, at most, between looks, a setup held].
     if (plan.TryGetValue("waits", out w)) { string[] m = List(plan, "waits"); openMs = int.Parse(m[0]); answerMs = int.Parse(m[1]); lifeMs = int.Parse(m[2]); pollMs = int.Parse(m[3]); heldMs = int.Parse(m[4]); }
+    long size = Convert.ToInt64(plan["size"]);
     int code;
     FileStream held = null;
     try {
-      long size = Convert.ToInt64(plan["size"]);
       int refused;
       held = Hold(setup, heldMs, out refused);
       if (held == null) { Write(record, refused, "start"); return 2; }
@@ -123,7 +123,9 @@ static class UpdateHelper {
     } finally { if (held != null) held.Dispose(); }
     Write(record, code, "ended");
     Say("ended " + code);
-    Reopen(setup, program, List(plan, "programArgs"), record, plan.ContainsKey("words") ? plan["words"] as Dictionary<string, object> : null);
+    Dictionary<string, object> words = plan.ContainsKey("words") ? plan["words"] as Dictionary<string, object> : null;
+    string box = Reopen(program, List(plan, "programArgs"), record);
+    if (box != "") Box(words, box, setup, size, Text(plan, "sha256"));
     return 0;
   }
   // Others may read it from here on and nothing more: not write, rename or delete it, nor rename the folder it is in. One another program
@@ -185,24 +187,26 @@ static class UpdateHelper {
     }
     return found;
   }
-  static void Reopen(string setup, string program, string[] args, string record, Dictionary<string, object> words) {
-    if (!File.Exists(program)) { Box(words, "missing", setup); return; }
+  // The box to show where the program did not open, or "".
+  static string Reopen(string program, string[] args, string record) {
+    if (!File.Exists(program)) return "missing";
     Stopwatch t = Stopwatch.StartNew();
     bool started = false, seen = false;
     // A slow first start is no fault: while a process lives it is waited for, and then left without a word. One seen before this one's own
     // start is the old copy still closing, or the person's; the program is started once that has gone.
     while (!Opened(record)) {
-      if (t.ElapsedMilliseconds > lifeMs) return; // plant:helper-ends
+      if (t.ElapsedMilliseconds > lifeMs) return ""; // plant:helper-ends
       if (Running(program) != 0) { seen = true; Thread.Sleep(pollMs); continue; }
       Thread.Sleep(pollMs * 2);
-      if (Opened(record)) return;
+      if (Opened(record)) return "";
       if (Running(program) != 0) continue;
       if (!started) {
         started = Start(program, args); seen = false;
         if (started) t.Restart();
-        else if (t.ElapsedMilliseconds > openMs) { Box(words, "silent", setup); return; }
-      } else if (seen || t.ElapsedMilliseconds > answerMs) { Box(words, "silent", setup); return; }
+        else if (t.ElapsedMilliseconds > openMs) return "silent";
+      } else if (seen || t.ElapsedMilliseconds > answerMs) return "silent";
     }
+    return "";
   }
   // Through the shell, so the program inherits no handle of this one's, and its working folder is not the one an update swaps.
   static bool Start(string program, string[] args) {
@@ -216,7 +220,7 @@ static class UpdateHelper {
 
   // A box of Windows' own look, only where the program itself cannot say it. `words`: a title, a text and the buttons for "missing" and
   // "silent". Without words nothing is drawn, and the line alone is said.
-  static void Box(Dictionary<string, object> words, string which, string setup) {
+  static void Box(Dictionary<string, object> words, string which, string setup, long size, string sum) {
     Say("box " + which);
     Dictionary<string, object> w = words != null && words.ContainsKey(which) ? words[which] as Dictionary<string, object> : null;
     if (w == null) return;
@@ -229,14 +233,26 @@ static class UpdateHelper {
       Label head = new Label(); head.Text = Text(w, "title") ?? ""; head.AutoSize = true; head.MaximumSize = new Size(420, 0); head.Font = new Font(font.FontFamily, font.Size * 1.3f); head.Margin = new Padding(0, 0, 0, 10);
       Label body = new Label(); body.Text = Text(w, "text") ?? ""; body.AutoSize = true; body.MaximumSize = new Size(420, 0); body.Margin = new Padding(0, 0, 0, 16);
       FlowLayoutPanel row = new FlowLayoutPanel(); row.FlowDirection = FlowDirection.LeftToRight; row.AutoSize = true; row.Anchor = AnchorStyles.Right; row.Margin = new Padding(0);
-      Button run = Text(w, "run") == null ? null : Press(row, Text(w, "run"), DialogResult.OK), close = Press(row, Text(w, "close") ?? "OK", DialogResult.Cancel);
+      Button run = Text(w, "run") == null || !Whole(setup, size, sum) ? null : Press(row, Text(w, "run"), DialogResult.OK), close = Press(row, Text(w, "close") ?? "OK", DialogResult.Cancel);
       f.AcceptButton = run ?? close; f.CancelButton = close;
       all.Controls.Add(head); all.Controls.Add(body); all.Controls.Add(row); f.Controls.Add(all);
-      if (f.ShowDialog() == DialogResult.OK) {
-        // By hand, as the person would: with its own pages and its own question for rights.
-        try { ProcessStartInfo s = new ProcessStartInfo(setup); s.UseShellExecute = true; using (Process p = Process.Start(s)) { } } catch (Exception) { }
-      }
+      if (f.ShowDialog() == DialogResult.OK) ByHand(setup, size, sum);
     }
+  }
+  static bool Whole(string setup, long size, string sum) {
+    int refused;
+    try { using (FileStream s = Hold(setup, 0, out refused)) return s != null && Right(s, size, sum); } catch (Exception) { return false; }
+  }
+  // As the person would run it, with its own pages and its own question for rights, and held as at the first run until it ends.
+  static void ByHand(string setup, long size, string sum) {
+    int refused;
+    try {
+      using (FileStream s = Hold(setup, heldMs, out refused)) {
+        if (s == null || !Right(s, size, sum)) return; // plant:helper-hand-checks
+        ProcessStartInfo i = new ProcessStartInfo(Final(s)); i.UseShellExecute = true;
+        using (Process p = Process.Start(i)) if (p != null) p.WaitForExit(); // plant:helper-hand-holds
+      }
+    } catch (Exception) { }
   }
   static Button Press(Control row, string text, DialogResult r) {
     Button b = new Button(); b.Text = text; b.AutoSize = true; b.DialogResult = r; b.Padding = new Padding(8, 2, 8, 2); b.Margin = new Padding(8, 0, 0, 0); row.Controls.Add(b); return b;
