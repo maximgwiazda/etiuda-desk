@@ -1268,7 +1268,7 @@ function quickFactsDefaultTests() {
     "fees, deadlines, links, anything used often.",
     "",
     "A catalog can bring its own,",
-    "and loading it replaces what is here.",
+    "shown here while it is in use.",
   ].join("\n");
   const EN_WEB = EN_APP + "\n\nWhat is typed here stays in this browser.";
   const PL_APP = [
@@ -1278,7 +1278,7 @@ function quickFactsDefaultTests() {
     "opłaty, terminy, linki, wszystko, czego często się używa.",
     "",
     "Katalog może zawierać własne,",
-    "a jego wczytanie zastępuje to, co jest tutaj.",
+    "widoczne tutaj, gdy jest w użyciu.",
   ].join("\n");
   const PL_WEB = PL_APP + "\n\nTo, co się tu wpisze, zostaje w tej przeglądarce.";
 

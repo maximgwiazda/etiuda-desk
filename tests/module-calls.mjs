@@ -3550,7 +3550,7 @@ const CARD_B = {
   const EM = await import(MOD("edition-marks.js")), ST = await import(MOD("storage.js")), AS = await import(MOD("app-state.js"));
   const news = kinds => ({ r: 13, e: "", items: kinds.map((k, i) => ({ id: "c-rv" + i, kind: k, used: false, uses: 0 })) });
   const titles = M => [["new", "new"], ["new"], ["new", "changed"], ["gone", "gone"], ["changed", "gone"]].map(k => M.titleOf(news(k))).join(" | ");
-  const want = "Rev 13 loaded: 2 new replies | Rev 13 loaded: 1 new reply | Rev 13 loaded: 2 replies changed or added"
+  const want = "Rev 13 loaded: 2 replies added | Rev 13 loaded: 1 reply added | Rev 13 loaded: 2 replies changed or added"
     + " | Rev 13 loaded: 2 replies are withdrawn | Rev 13 loaded: 2 replies have changed";
   const hadCards = AS.cards, hadCats = AS.cats.slice();
   try {

@@ -18,8 +18,8 @@ function defaultFacts(builtIn){
   let host=false;
   if(eHost()) host=true; /* plant:facts-host */
   return t(host
-    ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here."
-    : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
+    ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use."
+    : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use.\n\nWhat is typed here stays in this browser.");
 }
 function getFactsText(){
   if(pack && typeof pack.facts==="string") return pack.facts;

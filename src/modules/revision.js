@@ -49,7 +49,7 @@ function titleOf(news){
   if(n) return say(n,"Rev {R} loaded: {N} reply you use has changed","Rev {R} loaded: {N} replies you use have changed");
   if(lost) return say(lost,"Rev {R} loaded: {N} reply you use is withdrawn","Rev {R} loaded: {N} replies you use are withdrawn");
   const is=(...of)=>news.items.every(x=>of.indexOf(x.kind)>-1) && of.every(k=>news.items.some(x=>x.kind===k));
-  if(is("new")) return say(all,"Rev {R} loaded: {N} new reply","Rev {R} loaded: {N} new replies"); /* plant:rev-title-kinds */
+  if(is("new")) return say(all,"Rev {R} loaded: {N} reply added","Rev {R} loaded: {N} replies added"); /* plant:rev-title-kinds */
   if(is("gone")) return say(all,"Rev {R} loaded: {N} reply is withdrawn","Rev {R} loaded: {N} replies are withdrawn");
   if(is("new","changed")) return say(all,"Rev {R} loaded: {N} reply changed or added","Rev {R} loaded: {N} replies changed or added");
   return say(all,"Rev {R} loaded: {N} reply has changed","Rev {R} loaded: {N} replies have changed");

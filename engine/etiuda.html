@@ -6926,7 +6926,7 @@ The pencil above opens them for editing:
 fees, deadlines, links, anything used often.
 
 A catalog can bring its own,
-and loading it replaces what is here.
+shown here while it is in use.
 
 What is typed here stays in this browser.`;
   var FACTS = FACTS_BUILT_IN;
@@ -10334,10 +10334,10 @@ What is typed here stays in this browser.`;
     "Rev {R} loaded: {N} replies have changed": "Wczytano wersję {R}: zmieniło się {N} odpowiedzi",
     "few␟Rev {R} loaded: {N} replies have changed": "Wczytano wersję {R}: zmieniły się {N} odpowiedzi",
     "many␟Rev {R} loaded: {N} replies have changed": "Wczytano wersję {R}: zmieniło się {N} odpowiedzi",
-    "Rev {R} loaded: {N} new reply": "Wczytano wersję {R}, nowe odpowiedzi: {N}",
-    "Rev {R} loaded: {N} new replies": "Wczytano wersję {R}, nowe odpowiedzi: {N}",
-    "few␟Rev {R} loaded: {N} new replies": "Wczytano wersję {R}, nowe odpowiedzi: {N}",
-    "many␟Rev {R} loaded: {N} new replies": "Wczytano wersję {R}, nowe odpowiedzi: {N}",
+    "Rev {R} loaded: {N} reply added": "Wczytano wersję {R}, dodane odpowiedzi: {N}",
+    "Rev {R} loaded: {N} replies added": "Wczytano wersję {R}, dodane odpowiedzi: {N}",
+    "few␟Rev {R} loaded: {N} replies added": "Wczytano wersję {R}, dodane odpowiedzi: {N}",
+    "many␟Rev {R} loaded: {N} replies added": "Wczytano wersję {R}, dodane odpowiedzi: {N}",
     "Rev {R} loaded: {N} reply changed or added": "Wczytano wersję {R}, zmienione lub dodane odpowiedzi: {N}",
     "Rev {R} loaded: {N} replies changed or added": "Wczytano wersję {R}, zmienione lub dodane odpowiedzi: {N}",
     "few␟Rev {R} loaded: {N} replies changed or added": "Wczytano wersję {R}, zmienione lub dodane odpowiedzi: {N}",
@@ -10455,8 +10455,8 @@ What is typed here stays in this browser.`;
     "Scenario panel hidden": "Panel sytuacji ukryty",
     "Quick facts saved": "Zapisano szybkie fakty",
     "Quick facts match built-in default": "Szybkie fakty zgodne z wbudowanymi",
-    "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.": "Szybkie fakty można uzupełnić samodzielnie.\n\nOłówek powyżej otwiera je do edycji:\nopłaty, terminy, linki, wszystko, czego często się używa.\n\nKatalog może zawierać własne,\na jego wczytanie zastępuje to, co jest tutaj.",
-    "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.": "Szybkie fakty można uzupełnić samodzielnie.\n\nOłówek powyżej otwiera je do edycji:\nopłaty, terminy, linki, wszystko, czego często się używa.\n\nKatalog może zawierać własne,\na jego wczytanie zastępuje to, co jest tutaj.\n\nTo, co się tu wpisze, zostaje w tej przeglądarce.",
+    "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use.": "Szybkie fakty można uzupełnić samodzielnie.\n\nOłówek powyżej otwiera je do edycji:\nopłaty, terminy, linki, wszystko, czego często się używa.\n\nKatalog może zawierać własne,\nwidoczne tutaj, gdy jest w użyciu.",
+    "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use.\n\nWhat is typed here stays in this browser.": "Szybkie fakty można uzupełnić samodzielnie.\n\nOłówek powyżej otwiera je do edycji:\nopłaty, terminy, linki, wszystko, czego często się używa.\n\nKatalog może zawierać własne,\nwidoczne tutaj, gdy jest w użyciu.\n\nTo, co się tu wpisze, zostaje w tej przeglądarce.",
     "is now a supporting category": "jest teraz kategorią wspierającą",
     "is an ordinary category": "jest zwykłą kategorią",
     "No {LANG} version for this reply": "Ta odpowiedź nie ma jeszcze wersji {LANG}",
@@ -22928,7 +22928,7 @@ What is typed here stays in this browser.`;
     if (n) return say(n, "Rev {R} loaded: {N} reply you use has changed", "Rev {R} loaded: {N} replies you use have changed");
     if (lost) return say(lost, "Rev {R} loaded: {N} reply you use is withdrawn", "Rev {R} loaded: {N} replies you use are withdrawn");
     const is = (...of) => news2.items.every((x) => of.indexOf(x.kind) > -1) && of.every((k) => news2.items.some((x) => x.kind === k));
-    if (is("new")) return say(all, "Rev {R} loaded: {N} new reply", "Rev {R} loaded: {N} new replies");
+    if (is("new")) return say(all, "Rev {R} loaded: {N} reply added", "Rev {R} loaded: {N} replies added");
     if (is("gone")) return say(all, "Rev {R} loaded: {N} reply is withdrawn", "Rev {R} loaded: {N} replies are withdrawn");
     if (is("new", "changed")) return say(all, "Rev {R} loaded: {N} reply changed or added", "Rev {R} loaded: {N} replies changed or added");
     return say(all, "Rev {R} loaded: {N} reply has changed", "Rev {R} loaded: {N} replies have changed");
@@ -30474,7 +30474,7 @@ What is typed here stays in this browser.`;
     if (FACTS !== FACTS_BUILT_IN && !builtIn) return FACTS;
     let host = false;
     if (eHost()) host = true;
-    return t(host ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here." : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
+    return t(host ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use." : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nshown here while it is in use.\n\nWhat is typed here stays in this browser.");
   }
   function getFactsText() {
     if (pack && typeof pack.facts === "string") return pack.facts;
