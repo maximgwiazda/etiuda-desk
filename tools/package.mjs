@@ -100,10 +100,11 @@ if (r.status === 0) {
     process.exit(1);
   }
   console.log('npm run package: the tray\'s picture is in the asar');
-  /* The caret helper is skipped where the C# compiler is missing, so an installer is refused without it. */
-  const caret = join(DIST, 'win-unpacked', 'resources', 'caret.exe');
-  if (!existsSync(caret)) {
-    console.error('npm run package: ' + caret + ' is missing, so the picker would only copy');
+  /* The two helpers are skipped where the C# compiler is missing, so an installer is refused without either. */
+  for (const [name, so] of [['caret.exe', 'the picker would only copy'], ['update-helper.exe', 'no update could be installed from inside the desk']]) {
+    const at = join(DIST, 'win-unpacked', 'resources', name);
+    if (existsSync(at)) continue;
+    console.error('npm run package: ' + at + ' is missing, so ' + so);
     process.exit(1);
   }
   /* GOOGLE'S CLIENT SECRET, read back from the package's resources and said as present or absent, never its value; a package that

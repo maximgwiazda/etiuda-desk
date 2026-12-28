@@ -65,15 +65,15 @@ try {
   const fresh = require('../electron-builder.js');
   if (was === undefined) delete process.env.ETIUDA_DIST; else process.env.ETIUDA_DIST = was;
   const iconDir = fresh.linux.icon;
-  /* Packing for Windows writes the caret helper alone, into the lab's output folder, and only where the C# compiler is;
+  /* Packing for Windows writes the two helpers alone, into the lab's output folder, and only where the C# compiler is;
      elsewhere it writes nothing and says so. */
   const caretOut = path.join(LAB, 'dist', '.caret'), compiler = path.join(process.env.WINDIR || 'C:/Windows', 'Microsoft.NET',
     'Framework64', 'v4.0.30319', 'csc.exe');
   const canCompile = process.platform === 'win32' && fs.existsSync(compiler);
   fresh.beforePack({ electronPlatformName: 'win32', targets: [{ name: 'dir' }] });
   const caretWritten = fs.existsSync(caretOut) ? fs.readdirSync(caretOut) : [];
-  check(!fs.existsSync(iconDir) && J(caretWritten) === J(canCompile ? ['caret.exe'] : []),
-    '2a before packing for Windows the icons are not written, and the caret helper is ' + (canCompile ? 'compiled into the lab\'s output'
+  check(!fs.existsSync(iconDir) && J(caretWritten) === J(canCompile ? ['caret.exe', 'update-helper.exe'] : []),
+    '2a before packing for Windows the icons are not written, and the two helpers are ' + (canCompile ? 'compiled into the lab\'s output'
       : 'not built, there being no C# compiler') + ': ' + J({ icons: fs.existsSync(iconDir), caret: caretWritten }));
   fresh.beforePack({ electronPlatformName: 'linux', targets: [{ name: 'dir' }] });
   const ico = fs.readFileSync(path.join(ROOT, 'shell', 'etiuda.ico'));
@@ -148,10 +148,10 @@ try {
   check(J(fresh.linux.extraResources) === J([{ from: path.join(DIST, '.dictionaries'), to: 'dictionaries' },
         { from: path.join(DIST, '.embed'), to: 'embed' }])
       && cfg.extraResources === undefined && cfg.nsis.extraResources === undefined
-      && J(fresh.win.extraResources) === J([{ from: path.join(DIST, '.caret'), to: '.', filter: ['caret.exe'] }, { from: 'shell/policy', to: 'policy' },
+      && J(fresh.win.extraResources) === J([{ from: path.join(DIST, '.caret'), to: '.', filter: ['caret.exe', 'update-helper.exe'] }, { from: 'shell/policy', to: 'policy' },
         { from: path.join(DIST, '.embed'), to: 'embed' }]),
     '5a the Linux block copies the output folder\'s .dictionaries into resources/dictionaries and its .embed into resources/embed,'
-    + ' the Windows block the caret helper, the Group Policy template and the same embed folder (tests/join-policy.mjs 19i),'
+    + ' the Windows block the two helpers, the Group Policy template and the same embed folder (tests/join-policy.mjs 19i),'
     + ' and nothing above them copies a resource: ' + J(fresh.linux.extraResources) + ' ' + J(fresh.win.extraResources));
   const shellFiles = (/files: (\[[^\]]*\])/.exec(shellText(ROOT)) || [])[1] || '';
   check(real.dictionaries === FILES && J(FILES.map(f => f.name)) === J(['en-US-10-1.bdic', 'pl-PL-3-0.bdic', 'README_en_US.txt', 'README_pl_PL.txt', 'COPYING.MPL'])

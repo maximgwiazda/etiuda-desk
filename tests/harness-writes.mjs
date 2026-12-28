@@ -15,7 +15,7 @@ const MAIN = path.join(ROOT, "shell", "main.js");
 const SHELL_FILES = ["shell/main.js", "shell/preload.js", "shell/tray.cjs", "shell/win-proxy.cjs", "shell/policy-read.cjs", "shell/proxy-net.cjs", "shell/page-watch.cjs",
   "shell/clip-suggest.cjs", "shell/desk-ai.cjs", "shell/desk-reset.cjs", "shell/relay/channel.cjs", "shell/relay/blob.cjs", "shell/sync/store.cjs", "shell/sync/sync.cjs",
   "shell/embed/suggest.cjs", "shell/embed/core.cjs",
-  "shell/embed/worker.cjs", "shell/updates/note.cjs", "shell/updates/updates.cjs", "shell/caret.cs"];
+  "shell/embed/worker.cjs", "shell/updates/note.cjs", "shell/updates/updates.cjs", "shell/caret.cs", "shell/updates/update-helper.cs"];
 let checks = 0, fails = 0;
 const ok = (cond, what) => { checks++; console.log((cond ? "  ok   " : "  FAIL ") + what); if (!cond) fails++; };
 
@@ -136,6 +136,12 @@ for (const rel of [...new Set(SHELL_FILES.concat(shellParts(MAIN).map(n => "shel
   const at = path.join(ROOT, rel);
   if (!fs.existsSync(at)) continue;
   const text = fs.readFileSync(at, "utf8");
+  /* The update's helper reads one value of the install's own key and writes none: opened read-only, by the one call that cannot write. */
+  if (rel.endsWith("update-helper.cs")) {
+    const bare = text.replace(/\/\/[^\n]*/g, "");
+    if (/\b(?:CreateSubKey|SetValue|DeleteSubKey|DeleteSubKeyTree|DeleteValue|RegistryKeyPermissionCheck|RegistryRights)\b|\bRegistry\.|OpenSubKey\([^)]*,/.test(bare) || (bare.match(/\bOpenSubKey\(/g) || []).length !== 1) verbs.push(rel + " writes the registry");
+    continue;
+  }
   if (rel.endsWith(".cs")) { if (/Microsoft\.Win32|Registry\./.test(text)) verbs.push(rel + " uses the registry"); continue; }
   for (const v of regVerbs(text)) verbs.push(rel + " " + v);
   if (/Set-ItemProperty|New-ItemProperty|Remove-ItemProperty|regedit|reg\s+(add|delete|import)\b|"(add|delete|import|restore|load|copy)"\s*,\s*"HK/i.test(code(text)))

@@ -43,22 +43,25 @@ function linuxIcons() {
   }
 }
 
-// THE CARET HELPER (shell/caret.cs) is compiled for every Windows pack by the C# compiler Windows
-// carries, into the output folder like the Linux icons, and goes beside the asar where the shell finds
-// it. Without the compiler nothing is written and the pack carries no helper, which tools/package.mjs
-// refuses for an installer. -noconfig keeps csc's default libraries out, Windows Forms among them; UI Automation's two client
-// libraries, which the selection is read through, come from the WPF folder beside the compiler.
-const CARET = path.resolve(output, ".caret", "caret.exe");
+// THE TWO HELPERS, the caret's (shell/caret.cs) and the update's (shell/updates/update-helper.cs), are compiled for every Windows pack by
+// the C# compiler Windows carries, into the output folder like the Linux icons, and go beside the asar where the shell finds
+// them. Without the compiler nothing is written and the pack carries neither, which tools/package.mjs
+// refuses for an installer. -noconfig keeps csc's default libraries out, Windows Forms among them, which the update's asks for; UI
+// Automation's two client libraries, which the selection is read through, come from the WPF folder beside the compiler.
+const CARET = path.resolve(output, ".caret", "caret.exe"), UPDATE_HELPER = path.resolve(output, ".caret", "update-helper.exe");
 function caretHelper() {
   const csc = path.join(process.env.WINDIR || "C:/Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
   if (process.platform !== "win32" || !fs.existsSync(csc)) {
-    console.log("caret helper: no C# compiler at " + csc + ", so none is built and the picker only copies");
+    console.log("caret helper: no C# compiler at " + csc + ", so none is built, the picker only copies and an update is run by hand");
     return;
   }
   fs.mkdirSync(path.dirname(CARET), { recursive: true });
   require("node:child_process").execFileSync(csc, ["-noconfig", "-nologo", "-optimize", "-target:winexe", "-platform:anycpu",
     "-r:System.dll", "-lib:" + path.join(path.dirname(csc), "WPF"), "-r:UIAutomationClient.dll", "-r:UIAutomationTypes.dll",
     "-out:" + CARET, path.resolve(__dirname, "shell", "caret.cs")], { stdio: "inherit" });
+  require("node:child_process").execFileSync(csc, ["-noconfig", "-nologo", "-optimize", "-target:winexe", "-platform:anycpu",
+    "-r:System.dll", "-r:System.Drawing.dll", "-r:System.Windows.Forms.dll", "-r:System.Web.Extensions.dll",
+    "-out:" + UPDATE_HELPER, path.resolve(__dirname, "shell", "updates", "update-helper.cs")], { stdio: "inherit" });
 }
 
 // GOOGLE'S CLIENT SECRET (tools/signin-secret.cjs): copied into resources only when ETIUDA_GOOGLE_CLIENT_SECRET is set for the
@@ -170,10 +173,10 @@ module.exports = packUpdate.packUpdateConfig(linuxTest.linuxTestConfig(sellerAdd
     // THE GROUP POLICY TEMPLATE goes beside the program as it stands, resources/policy holding etiuda.admx and its
     // en-US and pl-PL etiuda.adml, so an administrator who installs a desk has the template that pins its lead's key
     // (sense pass finding 17; tests/join-policy.mjs 19i). Windows only: no other system reads it.
-    // The caret helper as a folder of one, not as the file: electron-builder signs what it copies out of a folder and
+    // The two helpers as a folder, not as files: electron-builder signs what it copies out of a folder and
     // copies a lone file unsigned (tests/sign-all.mjs 1c).
     extraResources: [
-      { from: path.dirname(CARET), to: ".", filter: [path.basename(CARET)] }, /* plant:sign-caret */
+      { from: path.dirname(CARET), to: ".", filter: [path.basename(CARET), path.basename(UPDATE_HELPER)] }, /* plant:sign-caret */
       { from: "shell/policy", to: "policy" }, { from: EMBED, to: "embed" }, ...SIGNIN_SECRET],
     // EVERY LIBRARY SIGNED AS THE PROGRAMS ARE: Electron's DLLs beside the exe and the model's runtime, a DLL and a Node
     // addon, each of which a publisher rule judges on its own (tests/sign-all.mjs); afterExtract below spares one its maker signed.

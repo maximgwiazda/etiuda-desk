@@ -7,7 +7,7 @@
  * start. Nothing here packages, signs or asks Windows anything. What each leg holds:
  *   1  electron-builder's own code, given the real electron-builder.js and a certificate, hands its signer
  *      every PE file of an app laid out as Electron's dist and the config's extra resources lay it out
- *      (the top-level DLLs, the caret helper, the model's runtime) except those its maker already signed,
+ *      (the top-level DLLs, the two helpers, the model's runtime) except those its maker already signed,
  *      which the config's afterExtract door keeps from it: a Microsoft-signed DLL is never handed; with no
  *      certificate the door reads nothing; with plant:sign-exts, plant:sign-caret or plant:sign-keep
  *      lifted, the files each one brings in go unsigned, or the maker's DLLs go to the signer
@@ -130,7 +130,7 @@ async function build(name, text, { cert = true, door = null } = {}) {
     put(path.join(app, f === 'electron.exe' ? 'Etiuda Desk.exe' : f), real ? PE() : 'not code');
   }
   put(path.join(app, 'resources', 'app.asar'), 'an archive, not code');
-  put(path.join(out, '.caret', 'caret.exe'), PE());
+  for (const f of ['caret.exe', 'update-helper.exe']) put(path.join(out, '.caret', f), PE());
   for (const f of RUNTIME.native.win32) put(path.join(out, '.embed', 'runtime', 'node_modules', f.name), PE());
   put(path.join(out, '.embed', 'runtime', 'node_modules', RUNTIME.common[0].name), 'module.exports = {};');
   put(path.join(out, '.embed', 'model', 'model.onnx'), 'weights, not code');
@@ -175,7 +175,7 @@ try {
     const top = real.pe.filter(f => /^[^/]+\.dll$/i.test(f));
     const native = RUNTIME.native.win32.map(f => 'resources/embed/runtime/node_modules/' + f.name);
     check(!unsigned.length && !msHanded.length && real.signed.every(f => real.pe.includes(f)) && top.some(f => !isMs(f)) && top.some(isMs)
-      && real.pe.includes('resources/caret.exe') && native.every(f => real.pe.includes(f)) && real.pe.includes('Etiuda Desk.exe')
+      && ['caret.exe', 'update-helper.exe'].every(f => real.pe.includes('resources/' + f)) && native.every(f => real.pe.includes(f)) && real.pe.includes('Etiuda Desk.exe')
       && real.reads === real.pe.length && ESCAPES.length === 0,
       '1a electron-builder, given the real electron-builder.js and a certificate, hands its signer ' + real.signed.length + ' of the ' + real.pe.length
       + ' PE files the gate\'s walk finds, each read once at the door (' + real.reads + '), ' + real.pe.filter(isMs).length

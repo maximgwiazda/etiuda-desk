@@ -190,6 +190,7 @@ try {
       'if (process.env.FUSES_LAB_PROGRAM) fs.copyFileSync(process.env.FUSES_LAB_PROGRAM, p.join(d, "win-unpacked", "Etiuda Desk.exe"));',
       'fs.mkdirSync(p.join(d, "win-unpacked", "resources"), { recursive: true });',
       'if (!process.env.FUSES_LAB_NO_CARET) fs.writeFileSync(p.join(d, "win-unpacked", "resources", "caret.exe"), "a stub helper");',
+      'if (!process.env.FUSES_LAB_NO_UPDATER) fs.writeFileSync(p.join(d, "win-unpacked", "resources", "update-helper.exe"), "a stub helper");',
       'if (process.env.FUSES_LAB_ASAR) fs.copyFileSync(process.env.FUSES_LAB_ASAR, p.join(d, "win-unpacked", "resources", "app.asar"));',
       'fs.writeFileSync(p.join(d, "etiuda-lab-setup.exe"), "a stub installer");'].join('\n'));
     fs.writeFileSync(path.join(LAB, 'node_modules', '.bin', 'electron-builder.cmd'), '@node "%~dp0..\\..\\stub.cjs" %*\r\n');
@@ -205,10 +206,12 @@ try {
     await require('@electron/asar').createPackage(ASAR_SRC, ASAR);
     /* The lab has no model and an installer is refused without one unless the pack says so (tools/model.mjs), so each pack carries
        the variable but the one that holds the refusal; ETIUDA_PACK_MODEL points at nothing so a model on this machine is never read. */
-    const pack = (name, file, noCaret, noVar) => {
+    const pack = (name, file, noCaret, noVar, noUpdater) => {
       const env = { ...process.env, ETIUDA_DIST: path.join(TMP, 'out-' + name), ETIUDA_PACK_MODEL: path.join(TMP, 'no-model') };
       delete env.FUSES_LAB_PROGRAM;
       delete env.FUSES_LAB_NO_CARET;
+      delete env.FUSES_LAB_NO_UPDATER;
+      if (noUpdater) env.FUSES_LAB_NO_UPDATER = '1';
       if (noVar) delete env.ETIUDA_PACK_WITHOUT_MODEL; else env.ETIUDA_PACK_WITHOUT_MODEL = '1';
       if (file) env.FUSES_LAB_PROGRAM = file;
       if (noCaret) env.FUSES_LAB_NO_CARET = '1';
@@ -217,7 +220,7 @@ try {
         { cwd: LAB, env, encoding: 'utf8', windowsHide: true, timeout: 60000 });
       return { status: r.status, out: (r.stdout || '') + (r.stderr || '') };
     };
-    const a = pack('good', good), b = pack('flipped', flipped), c = pack('missing', null), e = pack('no-caret', good, true);
+    const a = pack('good', good), b = pack('flipped', flipped), c = pack('missing', null), e = pack('no-caret', good, true), u = pack('no-updater', good, false, false, true);
     check(a.status === 0 && /7 fuse\(s\) read back from .*Etiuda Desk\.exe as asked/.test(a.out),
       '5a the step passes a program carrying the seven as asked, and says so, exit ' + a.status);
     check(b.status === 1 && /runAsNode is on where electron-builder\.js asks for it off/.test(b.out),
@@ -225,8 +228,8 @@ try {
     check(c.status === 1 && /is not there, so no fuse was read/.test(c.out),
       '5c the step refuses a build that left no program to read, exit ' + c.status);
     /* The caret helper is skipped where the C# compiler is missing (electron-builder.js), so the installer is refused. */
-    check(e.status === 1 && /caret\.exe is missing, so the picker would only copy/.test(e.out),
-      '5d the step refuses a build whose fuses are as asked but which carries no caret helper, exit ' + e.status);
+    check(e.status === 1 && /caret\.exe is missing, so the picker would only copy/.test(e.out) && u.status === 1 && /update-helper\.exe is missing, so no update/.test(u.out),
+      '5d the step refuses a build whose fuses are as asked but which carries no caret helper, or no update helper, exit ' + e.status + ', ' + u.status);
     /* The built-in model: an installer pack without it and without the variable is refused before electron-builder runs. */
     const refused = r => r.status === 1 && /ETIUDA_PACK_MODEL/.test(r.out) && /embed-pack/.test(r.out) && /ETIUDA_PACK_WITHOUT_MODEL=1/.test(r.out)
       && !fs.existsSync(path.join(TMP, 'out-no-model', 'etiuda-lab-setup.exe'));

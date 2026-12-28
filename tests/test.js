@@ -8166,7 +8166,7 @@ if (require.main === module) {
     const facts = {
       relay: /const BUILTIN_RELAY_URL = "https:\/\/etiuda\.dev\/relay\/v1"/.test(main),
       licence: /"https:\/\/etiuda\.dev\/licence\/v1\//.test(main),
-      caret: /const CARET = path\.resolve\(output, "\.caret", "caret\.exe"\)/.test(cfg) && /\{ from: path\.dirname\(CARET\), to: "\.", filter: \[path\.basename\(CARET\)\] \}/.test(cfg),
+      caret: /const CARET = path\.resolve\(output, "\.caret", "caret\.exe"\)/.test(cfg) && /\{ from: path\.dirname\(CARET\), to: "\.", filter: \[path\.basename\(CARET\), path\.basename\(UPDATE_HELPER\)\] \}/.test(cfg),
     };
     const DENY = [
       ["relay", /\bno network (request|call|connection|access)|makes no (network )?connection|(never|does not|doesn't) (connect|contact)s?\b|works (entirely |fully )?offline|(asks|sends) (anything|nothing) over a network/i],
