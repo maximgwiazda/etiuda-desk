@@ -12,7 +12,7 @@ import { t, toast, TOAST_MS, toastSerial, dismissStandingUndo } from "./ui-lang.
 import { catSlot } from "./cat-identity.js";
 import { pageScrollY, pageScroller, scrollPageTop } from "./page-scroll.js";
 import { cssEsc } from "./css-esc.js";
-import { paxFirstName } from "./pax-name.js";
+import { paxFirstName, paxOtherPerson } from "./pax-name.js";
 import { syncIntentClearBtns } from "./intent-clear.js";
 import { intentEscapeStep } from "./escape-ladder.js";
 import { syncRoleDrum, soleRole } from "./role-drum.js";
@@ -90,6 +90,7 @@ function blankTab(who){
     lang:lang,
     pax:"",
     paxNamed:false,
+    paxSettled:"",
     intentIdxs:[],
     intentText:"",
     intentBox:"",
@@ -448,12 +449,15 @@ function activeHeard(field){
    tab's name and its filter's accent, and the rest of the snapshot, the scroll read included,
    waits for the save, which takes it anyway. */
 let paxBlurWired=null, paxTabId=null;
-/* A NAMED CONVERSATION ENDS WHEN ITS NAME BOX IS LEFT EMPTY: left, cleared by its x, or empty at a copy or a switch of tab. Emptied and
-   retyped without leaving the box is one name set right. What was sent goes, and the paraphrases with the old conversation's mark. */
+/* A NAMED CONVERSATION ENDS WHEN ITS NAME BOX IS LEFT EMPTY, OR HOLDING ANOTHER PERSON'S FIRST NAME: left, cleared by its x, or so at a
+   copy or a switch of tab. A name set right is the same conversation. What was sent goes, and the paraphrases with the old mark. */
 function endPaxConversation(tb){
-  if(!tb || !tb.paxNamed || String(tb.pax||"").trim()) return;
+  if(!tb || !tb.paxNamed) return;
+  const now=String(tb.pax||"").trim(), was=tb.paxSettled||"";
+  tb.paxSettled=now;
+  if(now && !(was && paxOtherPerson(was,now))) return; /* plant:name-typed-over */
   const sent=Array.isArray(tb.path) && tb.path.length, held=rewordHeld(tb.conv);
-  tb.paxNamed=false;
+  tb.paxNamed=Boolean(now);
   tb.conv=newConv();
   if(tb.id===activeTabId) rewordHand(tb.conv);
   if(sent){ tb.path=[]; tb.log=[]; hooks.syncNextDock(); }
@@ -538,6 +542,7 @@ function loadTabSession(){
       path:Array.isArray(t.path)?t.path.filter(x=>typeof x==="string"&&x).slice(-TAB_PATH_MAX):[],
       log:Array.isArray(t.log)?t.log.filter(tabLogEntry).slice(-1):[],
       paxNamed:Boolean(t.paxNamed||String(t.pax||"").trim()),
+      paxSettled:String(t.paxSettled||t.pax||"").trim(),
       customName:typeof t.customName === "string" ? t.customName : "",
       who:String(t.who||"")||soleRole(), /* plant:sole-role-restore */
       title:typeof t["title"] === "string" ? t["title"] : (typeof t.customName === "string" ? t.customName : "")

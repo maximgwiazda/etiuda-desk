@@ -15170,6 +15170,23 @@ What is typed here stays in this browser.`;
   function paxCouple(name) {
     return PAX_PAIR.test(String(name || ""));
   }
+  function paxOtherPerson(was, now2) {
+    const words = (s) => paxSaidOff(formatPaxName(s)).toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/\p{M}/gu, "").split(" ").filter(Boolean);
+    const first = (s) => words(paxSaidOff(paxFirstName(s)))[0] || "";
+    const a = first(was), b = first(now2);
+    if (!a || !b || a.startsWith(b) || b.startsWith(a) || a.slice(0, 3) === b.slice(0, 3)) return false;
+    if (words(now2).length === 1 && words(was).indexOf(b) >= 0 || words(was).length === 1 && words(now2).indexOf(a) >= 0) return false;
+    return slips(a, b) > (Math.min(a.length, b.length) >= 6 ? 2 : 1);
+  }
+  function slips(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 0; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
 
   // src/modules/card-intent.js
   var card_intent_exports = {};
@@ -16651,6 +16668,7 @@ What is typed here stays in this browser.`;
       lang,
       pax: "",
       paxNamed: false,
+      paxSettled: "",
       intentIdxs: [],
       intentText: "",
       intentBox: "",
@@ -17009,9 +17027,12 @@ What is typed here stays in this browser.`;
   var paxBlurWired = null;
   var paxTabId = null;
   function endPaxConversation(tb) {
-    if (!tb || !tb.paxNamed || String(tb.pax || "").trim()) return;
+    if (!tb || !tb.paxNamed) return;
+    const now2 = String(tb.pax || "").trim(), was = tb.paxSettled || "";
+    tb.paxSettled = now2;
+    if (now2 && !(was && paxOtherPerson(was, now2))) return;
     const sent = Array.isArray(tb.path) && tb.path.length, held3 = rewordHeld(tb.conv);
-    tb.paxNamed = false;
+    tb.paxNamed = Boolean(now2);
     tb.conv = newConv();
     if (tb.id === activeTabId) rewordHand(tb.conv);
     if (sent) {
@@ -17094,6 +17115,7 @@ What is typed here stays in this browser.`;
         path: Array.isArray(t2.path) ? t2.path.filter((x) => typeof x === "string" && x).slice(-TAB_PATH_MAX) : [],
         log: Array.isArray(t2.log) ? t2.log.filter(tabLogEntry).slice(-1) : [],
         paxNamed: Boolean(t2.paxNamed || String(t2.pax || "").trim()),
+        paxSettled: String(t2.paxSettled || t2.pax || "").trim(),
         customName: typeof t2.customName === "string" ? t2.customName : "",
         who: String(t2.who || "") || soleRole(),
         /* plant:sole-role-restore */

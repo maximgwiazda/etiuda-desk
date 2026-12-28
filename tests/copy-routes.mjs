@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 42;
+const EXPECTED = 43;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -611,6 +611,20 @@ try {
       check(credited.answered && credited.from === "c-a9" && credited.to === "",
         "3r a copy the clipboard takes after a switch of tab is a step of the tab it was copied in, not of the tab in front: " +
         JSON.stringify(credited));
+      // 3s a clearly different first name left in the box ends the conversation; a changed letter or an added surname does not:
+      TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+      Dom.grabDom();
+      const leave = typed => { name.focus(); name.value = typed; TB.scheduleTabSave(); name.blur(); };
+      const conv = () => TB.activeConv();
+      leave("Anna Kowalska");
+      LP.bumpUseCount("c-a9", "en"); LP.bumpUseCount("c-b9", "en");
+      const first = conv();
+      const close = ["Hanna", "Hanna Kowalska", "Hanne Kowalska", "Pani Hanne"].map(n => { leave(n); return path() + (conv() === first ? "" : " new"); });
+      leave("Piotr Nowak");
+      const other = { path: path(), renewed: conv() !== first, name: TB.tabs[0].pax };
+      check(close.every(p => p === "c-a9,c-b9") && other.path === "" && other.renewed && other.name === "Piotr Nowak",
+        "3s another customer's name typed over the last ends the conversation, and a close spelling or an added surname keeps it: " +
+        JSON.stringify({ close, other }));
     } finally {
       ND.foldNextDock(); TB.watchTabPath(null);
       fabEl.remove(); delete els["#toast"]; HK.hooks.syncNextDock = hadSync;
