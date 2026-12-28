@@ -129,6 +129,9 @@ function condHolds(c,F){
   if(!kind || VAR_OPS[kind].indexOf(op)<0) return false;
   const list=Array.isArray(val)?val:[val];
   const among=(have,want)=>want.some(x=>varFold(x)===have);
+  // A comparison left blank is unfinished, so it holds for nobody, "is not" included.
+  const named=list.filter(x=>varText(x).trim()!=="");
+  if((op==="is" || op==="isnot" || op==="oneof") && !named.length) return false; /* plant:blank-never */
   switch(kind){
     case "time":{
       const at=varMinutes(val);
@@ -160,7 +163,7 @@ function condHolds(c,F){
       if(op==="set") return have!=="";
       if(op==="unset") return have==="";
       if(op==="isnot") return !among(have,[val]);
-      return among(have, op==="oneof" ? list : [val]);
+      return among(have, op==="oneof" ? named : [val]);
     }
   }
 }

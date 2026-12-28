@@ -7840,6 +7840,8 @@ What is typed here stays in this browser.`;
     if (!kind2 || VAR_OPS[kind2].indexOf(op) < 0) return false;
     const list2 = Array.isArray(val) ? val : [val];
     const among = (have, want) => want.some((x) => varFold(x) === have);
+    const named2 = list2.filter((x) => varText(x).trim() !== "");
+    if ((op === "is" || op === "isnot" || op === "oneof") && !named2.length) return false;
     switch (kind2) {
       case "time": {
         const at = varMinutes(val);
@@ -7871,7 +7873,7 @@ What is typed here stays in this browser.`;
         if (op === "set") return have !== "";
         if (op === "unset") return have === "";
         if (op === "isnot") return !among(have, [val]);
-        return among(have, op === "oneof" ? list2 : [val]);
+        return among(have, op === "oneof" ? named2 : [val]);
       }
     }
   }

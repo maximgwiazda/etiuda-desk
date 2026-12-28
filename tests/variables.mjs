@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 113;
+const EXPECTED = 115;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -196,7 +196,7 @@ try {
   check(V.varRuleAt({ rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: {} }] }, facts) === -1,
     "2d a definition with no rule that holds writes nothing rather than guessing");
 
-  /* "After X and before Y", Y the earlier, runs past midnight or the year's end. */
+  /* "After X and before Y", Y the earlier, runs past midnight or the year's end; a comparison left blank holds for nobody. */
   const span = M => {
     const two = (fact, a, b, ...more) => ({ when: [{ fact, op: "after", value: a }, { fact, op: "before", value: b }, ...more] });
     const at = (r, f) => M.ruleHolds(r, f), h = m => ({ minutes: m, weekday: "5" }), d = x => ({ date: x });
@@ -205,7 +205,11 @@ try {
     return [at(night, h(1380)), at(night, h(120)), at(night, h(720)), at(year, d("12-28")), at(year, d("01-03")), at(year, d("06-01")),
       at(day, h(720)), at(day, h(1200)), at(friday, h(120)), at(friday, { minutes: 120, weekday: "6" })].map(Number).join("");
   };
-  const mends = [["2e", "plant:span-wraps", span, "1101101010", "a pair of times or dates whose end comes first runs past midnight or the year's end, the weekday beside it the calendar day's"]];
+  const blank = M => [["first", "is", ""], ["first", "isnot", ""], ["first", "oneof", []], ["first", "oneof", [""]], ["weekday", "isnot", []],
+    ["intent", "isnot", ""], ["intents", "is", ""]].map(([fact, op, value]) => Number(M.ruleHolds({ when: [{ fact, op, value }] },
+    { first: "", weekday: "2", intentIds: ["t-a"], intents: 0 }))).join("");
+  const mends = [["2e", "plant:span-wraps", span, "1101101010", "a pair of times or dates whose end comes first runs past midnight or the year's end, the weekday beside it the calendar day's"],
+    ["2f", "plant:blank-never", blank, "0000000", "a comparison left blank holds for nobody, is not included"]];
   for (const [n, mark, ask, want, words] of mends) {
     check(ask(V) === want, n + " " + words + ": " + ask(V));
     if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN " + mark + " turns " + n + " red (ETIUDA_PLANTS=off)"); continue; }
