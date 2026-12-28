@@ -1625,13 +1625,13 @@ try {
     if (typeof mainTest.readSavedTabs === "function" && typeof mainTest.tabsFile === "function") {
       const tf = mainTest.tabsFile();
       const readBack = mainTest.readSavedTabs();
-      const stays = fs.existsSync(tf);
+      const unlinked = !fs.existsSync(tf);
       const parsed = readBack && JSON.parse(readBack);
-      restoredOk = !!(parsed && parsed.tabs && parsed.tabs[0].pax === "Customer A" && parsed.tabs[0].intentBox === "Known secret draft string for A7" && stays);
+      restoredOk = !!(parsed && parsed.tabs && parsed.tabs[0].pax === "Customer A" && parsed.tabs[0].intentBox === "Known secret draft string for A7" && unlinked);
     }
   } catch (e) { restoredOk = false; }
   check(restoredOk,
-    "1152h the next start reads the saved tabs from disk and restores the draft, the file kept until the page says it back");
+    "1152h the next start reads the saved tabs from disk, unlinks the file, and restores the draft");
 
   let twoWindowsKept = false;
   try {
@@ -1658,7 +1658,7 @@ try {
     const wNoSeal = winFor();
     const fakeEv = closeEv();
     const sm = new Map();
-    sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-ns", pax: "Customer NoSeal", intentBox: "Draft NS" }], activeTabId: "t-ns" }));
+    sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-ns", pax: "Customer NoSeal", intentBox: "Draft NS" }], activeTabId: "t-ns", typing: { editors: [], facts: { note: "typed" } } }));
     mainTest.sessionHeld.set(wNoSeal.webContents.id, sm);
     const handled = mainTest.handleUpdateClose();
     const tf = mainTest.tabsFile();
@@ -1668,7 +1668,7 @@ try {
   } catch (e) { noSealingAsks = false; }
   finally { sealOk = true; }
   check(noSealingAsks,
-    "1152j when sealing is unavailable the desk writes nothing and falls back to the ask");
+    "1152j when sealing is unavailable the desk writes nothing, and typed work falls back to the ask");
 
   let plantDraft = false;
   try {
@@ -1683,7 +1683,7 @@ try {
     const wFail = winFor();
     const fakeEv = closeEv();
     const sm = new Map();
-    sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-wf", pax: "Customer WriteFail", intentBox: "Draft WriteFail" }], activeTabId: "t-wf" }));
+    sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-wf", pax: "Customer WriteFail", intentBox: "Draft WriteFail" }], activeTabId: "t-wf", typing: { editors: [], facts: { note: "typed" } } }));
     mainTest.sessionHeld.set(wFail.webContents.id, sm);
     const origWriteFileSync = fs.writeFileSync;
     fs.writeFileSync = () => { throw new Error("Planted disk failure"); };
@@ -1696,11 +1696,11 @@ try {
       fs.writeFileSync = origWriteFileSync;
     }
     const held = mainTest.closeHeld(wFail, fakeEv);
-    writeFailAsks = !!handled && handled.closed === false && handled.cause === "tabs" && wFail.closes === 0 && !wFail.etiudaInstallerClose && held && fakeEv.prevented && wFail.sent.includes("etiuda:ask-close");
+    writeFailAsks = !!handled && handled.closed === false && handled.cause === "typing" && wFail.closes === 0 && !wFail.etiudaInstallerClose && held && fakeEv.prevented && wFail.sent.includes("etiuda:ask-close");
     mainTest.sessionHeld.delete(wFail.webContents.id);
   } catch (e) { writeFailAsks = false; }
   check(writeFailAsks,
-    "1152o a planted write failure closes nothing and asks");
+    "1152o a planted write failure with typed work closes nothing and asks");
 
   let decryptLeavesFile = false;
   try {

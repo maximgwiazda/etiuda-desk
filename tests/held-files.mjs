@@ -549,9 +549,8 @@ async function tabsLeg() {
     S.ask("etiuda:session", "set", "eSessionTabs", talk("t2", "since"));
     release();
     S.T.back(7);
-    const got = said(S.ask("etiuda:session", "get", "eSessionTabs")), stays = fs.existsSync(at);
-    S.ask("etiuda:session", "set", "eSessionTabs", S.ask("etiuda:session", "get", "eSessionTabs"));
-    check(got === "earlier,since" && stays && !fs.existsSync(at) && S.T.pend() === "", "the next load of the page is handed them beside what is open: " + brief({ got, stays })); }
+    const got = said(S.ask("etiuda:session", "get", "eSessionTabs"));
+    check(got === "earlier,since" && !fs.existsSync(at) && S.T.pend() === "", "the next load of the page is handed them beside what is open: " + brief({ got })); }
   /* Another account signs in while they are held: the set-aside waits, so they reach nobody else and are not lost. */
   { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), dir = path.join(ud, "Previous account", "2026-01-02 03.04");
     saved(ud, "t1", "earlier");
@@ -588,7 +587,7 @@ async function tabsLeg() {
     const S = boot(ud, { main: MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;"), tail: more });
     S.ask("etiuda:desk");
     hold(at, "EPERM", Infinity, ["unlinkSync"]);
-    S.ask("etiuda:session", "set", "eSessionTabs", S.ask("etiuda:session", "get", "eSessionTabs"));
+    S.ask("etiuda:session", "get", "eSessionTabs");
     release();
     const gone = await until(() => !fs.existsSync(at) && !fs.existsSync(path.join(ud, "tabs-spent")), 1500);
     check(gone, "conversations read and not removed go by themselves once they can, and their mark with them: " + brief({ gone })); }
@@ -652,24 +651,6 @@ async function tabsLeg() {
     S.ask("etiuda:session", "set", "eSessionTabs", typed({ two: "later" })); S.T.typingWrite();
     const kept = S.T.typing(), page = JSON.parse(S.ask("etiuda:session", "get", "eSessionTabs")).typing.facts;
     check(whole && joined && kept.one === "earlier" && kept.two === "later" && page.one === "earlier" && page.two === "later", "typing held as the page loads is kept with what is typed since, once it reads: " + brief({ whole, joined, kept, page })); }
-  /* Read for a page, they stay on disk until it has said them back. */
-  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
-    saved(ud, "t1", "earlier");
-    const first = said(open(ud).ask("etiuda:session", "get", "eSessionTabs")), stays = fs.existsSync(at), S = open(ud);
-    const text = S.ask("etiuda:session", "get", "eSessionTabs");
-    S.ask("etiuda:session", "set", "eSessionTabs", text);
-    const gone = !fs.existsSync(at);
-    S.T.back(7);
-    const once = said(S.ask("etiuda:session", "get", "eSessionTabs"));
-    check(first === "earlier" && stays && said(text) === "earlier" && gone && once === "earlier",
-      "conversations handed to a page stay on disk until it says them back, so a start that stops gives them again: " + brief({ first, stays, gone, once })); }
-  { const ud = scratch("tabs");
-    saved(ud, "t1", "earlier");
-    const S = open(ud);
-    S.ask("etiuda:session", "get", "eSessionTabs");
-    const wrote = S.T.write();
-    S.ask("etiuda:session", "set", "eSessionTabs", talk("t1", "earlier"));
-    check(wrote === true && inFile(ud) === "earlier", "a seal written before the page has spoken is not removed by its first word: " + brief({ wrote })); }
   /* The close for an update goes on only where what is typed is on disk. */
   const closing = more + "\n__test.T.seated = works => { signinWorksNow = () => works; storeWho = () => \"" + WHO_A + "\"; }; __test.T.typingBack = () => typingBack(7); __test.T.typingWrite = () => typingWrite();"
     + " __test.T.unseal = () => { branchSealable = () => false; }; const fake = { closes: 0, isDestroyed: () => false, close() { this.closes++; } };"
@@ -825,18 +806,31 @@ async function tabsLeg() {
     S2.T.typingBack();
     sayBack(S2);
     check(atOnce && stays && inTyping(ud2) === "one" && !fs.existsSync(at2), "the tabs' file goes once typing.json holds the typing it gave, and not before: " + brief({ atOnce, stays, kept: inTyping(ud2) })); }
-  /* Nothing to lose where nothing can be sealed. */
-  { const tabs = (S, pax) => S.ask("etiuda:session", "set", "eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t1", pax }], activeTabId: "t1" }));
-    const S = desk(scratch("tabs"));
-    tabs(S, "");
-    S.T.unseal();
-    const asks = S.T.wouldLose(), yes = S.T.shut(), S2 = desk(scratch("tabs"));
-    tabs(S2, "x");
-    const sealable = S2.T.wouldLose();
+  /* Conversations hold no update close; typed work alone is asked about. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), S = desk(ud);
+    says(S, {}, "t1");
+    S.T.write();
+    hold(at, "EPERM", Infinity, ["renameSync"]);
+    const held = S.T.shut();
+    release();
+    const S2 = desk(scratch("tabs"));
+    says(S2, {}, "t1");
     S2.T.unseal();
-    const asks2 = S2.T.wouldLose(), no = S2.T.shut();
-    check(asks === false && shut1(yes) && sealable === false && asks2 === true && open1(no) && no.cause === "unsealable",
-      "where nothing can be sealed, a desk with no work open closes, and the question says so: " + brief({ asks, yes, sealable, asks2, no })); }
+    const none = S2.T.wouldLose(), unsealed2 = S2.T.shut(), S3 = desk(scratch("tabs"));
+    says(S3, { one: "typed" });
+    S3.T.unseal();
+    const some = S3.T.wouldLose();
+    check(shut1(held) && none === false && shut1(unsealed2) && some === true,
+      "conversations that cannot be written or sealed hold no update close, and typed work alone is asked about: " + brief({ held, none, unsealed2, some })); }
+  /* Signed out, the seal is where the typing is kept. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), S = desk(ud, false);
+    says(S, { one: "typed" }, "t1");
+    S.T.write();
+    hold(at, "EPERM", Infinity, ["renameSync"]); /* a hold refuses only a file that is there */
+    const no = S.T.shut();
+    release();
+    const yes = S.T.shut();
+    check(open1(no) && no.cause === "typing" && shut1(yes), "a desk that does not work stays open where the seal holding its typing fails: " + brief({ no, yes })); }
   /* A request that arrives while the program is leaving. */
   { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
     saved(ud, "t1", "earlier");
@@ -865,13 +859,20 @@ async function tabsLeg() {
     const none = S2.T.shut(), lost = S2.T.shut(true);
     check(open1(no) && no.cause === "unsealable" && shut1(yes) && open1(none) && none.cause === "unsealable" && shut1(lost),
       "where this computer cannot seal, an update close goes on only on the person's word: " + brief({ no, yes, none, lost })); }
-  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), S = desk(ud);
-    says(S, {}, "t1");
-    S.T.write();
+  { const ud = scratch("tabs"), at = path.join(ud, "typing.json"), S = desk(ud);
+    says(S, { one: "typed" });
+    S.T.typingWrite();
+    says(S, { one: "typed", two: "typed" });
     hold(at, "EPERM", Infinity, ["renameSync"]);
     const no = S.T.shut(true);
     release();
-    check(open1(no) && no.cause === "tabs", "that word does not pass over conversations that could not be written: " + brief({ no })); }
+    check(open1(no) && no.cause === "typing", "that word does not pass over typing that could not be written: " + brief({ no })); }
+  /* A seal written over the file a page was read from is not that file. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    fs.writeFileSync(at, Buffer.from(Buffer.from(JSON.stringify({ v: 1, windows: [{ id: 1, tabs: [{ id: "t1", pax: "x" }], activeTabId: "t1", typing: { editors: [], facts: { one: "typed" } } }] })).map(b => b ^ 0x5a)));
+    const S = desk(ud), wrote = S.T.write();
+    says(S, {}, "t1");
+    check(wrote === true && fs.existsSync(at), "a seal written since the read is not removed by the page's word: " + brief({ wrote })); }
   /* The note saying whose they are and since when. */
   { const ud = scratch("tabs"), dir = path.join(ud, "Previous account", "2026-01-02 03.04"), note = path.join(dir, "tabs-at.json"), at = Date.now() - 5 * 24 * 60 * 60 * 1000;
     fs.mkdirSync(dir, { recursive: true });
@@ -1146,11 +1147,12 @@ async function plantLegs() {
     ["tabs-spent", "tabs", "tabsSpentHere || fs.existsSync(tabsSpentAt())", "false", "conversations read and not removed reach nobody else's page"],
     ["tabs-spent-kept", "tabs", "fs.writeFileSync(tabsSpentAt(), \"\")", "void 0", "conversations read and not removed reach nobody else's page"],
     ["tabs-spent-again", "tabs", "if (tabsSpent()) tabsSpend();", "", "conversations read and not removed reach nobody else's page"],
-    ["tabs-spend-said", "tabs", "tabsSpend();", "try { fs.unlinkSync(tabsFile()); } catch (e) {}", "conversations read and not removed go by themselves"],
-    ["tabs-owed", "tabs", "tabsOwed = 0;", "tabsSpend();", "conversations handed to a page stay on disk"],
-    ["tabs-owed-seal", "tabs", "tabsOwed = null;", "", "a seal written before the page has spoken"],
+    ["tabs-spend-read", "tabs", "tabsSpend();", "try { fs.unlinkSync(file); } catch (e) {}", "conversations read and not removed go by themselves"],
+    ["tabs-owed", "tabs", "tabsTyped(result)", "false", "the tabs' file goes once typing.json holds"],
+    ["tabs-owed-seal", "tabs", "tabsOwed = false;", "", "a seal written since the read"],
     ["close-typing-kept", "tabs", "!typingOnDisk(typed)", "false", "an update close leaves the desk open where the typing is not written"],
-    ["close-may-lose", "tabs", "!sealable && (", "(", "that word does not pass over conversations"],
+    ["close-may-lose", "tabs", "sealable || mayLose !== true", "mayLose !== true", "that word does not pass over typing"],
+    ["close-seal-typing", "tabs", "typingKept !== typed", "false", "a desk that does not work stays open where the seal"],
     ["update-holds", "tabs", "updateHolds(win)", "false", "after a refusal the setup's close of the window"],
     ["update-says", "tabs", "!wc ||", "true ||", "an update close asks the page for its session first"],
     ["update-loss", "tabs", "Date.now() < updateLossUntil", "false", "the word given for one update is read"],
