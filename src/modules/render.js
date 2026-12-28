@@ -40,7 +40,7 @@ import { markSearchHits } from "./search-marks.js";
 import { closeNotePane } from "./note-pane.js";
 import { cards, intentIdxs, setShown, shown, cats, setPendingScrollHit, putEntrySel, lang, entrySel, pendingScrollHit, semiKind, cardCounts, wholeThingEmpty } from "./app-state.js";
 import { hooks } from "./hooks.js";
-import { teamJoinShown, teamJoinEmptyHtml, wireTeamJoinEmpty, teamCanJoin } from "./team-join.js";
+import { teamJoinShown, teamJoinEmptyHtml, wireTeamJoinEmpty, teamCanJoin, teamFirstLine } from "./team-join.js";
 import { mixCards, scheduleSearchRank } from "./search-meaning.js";
 // The render pass: filter, order, group, and hand the list the items it should hold. Every
 // surface that changes what is shown ends here, and this is the only writer of `shown`.
@@ -185,7 +185,8 @@ function render(){
               + '</div>'
               + '<div class="mid-or">' + esc(t("Working on your own?")) + ' ' /* plant:empty-quiet */
               + '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + '</button></div>'
-            : '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + '</button>')
+            : (teamFirstLine() ? '<p class="e-lede">' + esc(teamFirstLine()) + '</p>' : '')
+              + '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + '</button>')
           + '</div>'
         /* A chosen category with nothing in it: the same quiet drawing as the other empty
            states, but the category's own icon, so it says WHICH shelf is bare. Only when the

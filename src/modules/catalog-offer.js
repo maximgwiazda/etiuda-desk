@@ -29,7 +29,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onTeamComes, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onTeamComes, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamMember, noteTeamCatalogs, teamCatalogIds, keepsOwnCatalog } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./edition-panel.js";
@@ -1119,6 +1119,22 @@ function waitingNow(){
   return gapNext ? gapNext.c : null;
 }
 const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
+/* A TEAM OF SEVERAL CATALOGS opens none by itself: an empty desk lands on the Library, once a run. */
+const libraryOpenedFor=new Set();
+let manyTimer=0;
+function manyLater(){
+  manyTimer=setTimeout(teamManySync,GAP_EVERY_MS);
+  if(manyTimer && manyTimer.unref) manyTimer.unref();
+}
+function teamManySync(){
+  if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
+  clearTimeout(manyTimer); manyTimer=0;
+  const l=teamMember(), ids=teamCatalogIds(), held=storedCatalog();
+  if(!l || ids.length<2 || (held && ids.indexOf(String(held.id||""))>=0) || keepsOwnCatalog() || libraryOpenedFor.has(l.team)) return;
+  if(!atGap() || document.querySelector(".e-launch-veil")){ manyLater(); return; }
+  libraryOpenedFor.add(l.team);
+  hooks.openManage(); /* plant:several-open-library */
+}
 /* THE CATALOG OF A TEAM AN ADMINISTRATOR'S ORDER BROUGHT, loaded with no press at the first gap between conversations, whatever is in use:
    that one is kept on the desk's list first, and where it cannot be nothing changes and a later try is made. Read as an unasked find is, so
    only bytes the team's own lead signed load. Once in, the shell is told and its bubble says so. */
@@ -1217,7 +1233,7 @@ function askTeamCatalog(){
 }
 onTeamComes(teamCatalogComes);
 onHeldOff(heldOff,heldPrintKnown);
-onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); tellNewCatalogs(); });
+onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); tellNewCatalogs(); teamManySync(); });
 /* The picker standing, as the shell says: a copy from it names a reply by its id alone, so a revision loaded under it would paste words
    it never showed. Its going down looks for the gap at once. */
 let pickStanding=false;
@@ -1659,7 +1675,9 @@ function onCatalogListing(all){
   libraryTell(all);
   const adoptedIds=checkAdopted(all);
   heardRows=all;
+  if(noteTeamCatalogs(listingNoticeFiles(all,null).map(f=>String(f.id))) && wholeThingEmpty() && document.querySelector(".empty-desk")) hooks.render();
   tellNewCatalogs();
+  teamManySync();
   dropOffersLeft(all);
   const held=storedCatalog();
   if(!held && !catalogLoaded()){ offerToLooseAuthor(all,adoptedIds); return; }

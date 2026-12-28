@@ -296,10 +296,30 @@ function syncOrderKnown(){
   syncOrder();
   if(heldOffKnown && teamLeads().some(l=>l.removed || l.off)) heldOffKnown().then(()=>{ syncOrder(); if(joinNow && joinNow.sealed && !joinNow.join) paintJoin(); });
 }
+/* The team this desk has been let into and is still on, or null. */
+function teamMember(){
+  return teamLeads().filter(l=>l.admitted && !l.removed && !l.off && !l.otherLead)[0]||null;
+}
 function teamCanJoin(){
   const unkept=!!(joinNow && joinNow.join && joinNow.join.unkept===true);
   const left=!!(joinNow && joinNow.join && (joinNow.join.left===true || joinNow.join.keeps===false || joinNow.join.withdrawn===true));
-  return eHasJoin() && (unkept || left || !(joinNow && joinNow.join));
+  return eHasJoin() && (unkept || left || !(joinNow && joinNow.join)) && !teamMember(); /* plant:member-no-join */
+}
+/* The ids of the team's catalogs in the folder, as the last listing had them (catalog-offer.js). */
+let teamListed=[];
+function noteTeamCatalogs(ids){
+  const next=Array.from(new Set(ids)).sort();
+  if(next.join("\n")===teamListed.join("\n")) return false;
+  teamListed=next;
+  return true;
+}
+function teamCatalogIds(){ return teamListed.slice(); }
+/* What the empty desk of a member says while the team has published no catalog, or "". */
+function teamFirstLine(){
+  const l=teamMember();
+  if(!l || !l.awaitsEdition || teamListed.length) return "";
+  return teamFill(t("This desk is on {TEAM}. Its first catalog opens here automatically."),teamNameOf(l),l.lead)
+    || t("This desk is on a team. Its first catalog opens here automatically.");
 }
 /* The leads this desk trusts, as the shell last said them. */
 function teamLeads(){ return ((joinNow&&joinNow.leads)||[]).slice(); }
@@ -1006,4 +1026,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, keepsOwnCatalog, onTeamComes, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamsUnheard, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, keepsOwnCatalog, onTeamComes, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamsUnheard, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, teamMember, noteTeamCatalogs, teamCatalogIds, teamFirstLine, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

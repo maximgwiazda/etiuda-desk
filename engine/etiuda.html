@@ -11358,6 +11358,8 @@ What is typed here stays in this browser.`;
     "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.": "Katalog zespołu jest gotowy do użycia. To, co ten komputer wysyła do lidera zespołu, poczeka tutaj do najbliższego otwarcia Studia lidera.",
     "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
     "Waiting for the team leader to accept this desk. Etiuda Desk will then ask whether to load the team's catalog.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Etiuda Desk zapyta wtedy, czy wczytać katalog zespołu.",
+    "This desk is on {TEAM}. Its first catalog opens here automatically.": "To stanowisko należy do zespołu {TEAM}. Pierwszy katalog otworzy się tu automatycznie.",
+    "This desk is on a team. Its first catalog opens here automatically.": "To stanowisko należy do zespołu. Pierwszy katalog otworzy się tu automatycznie.",
     "Team": "Zespół",
     "the team leader": "lidera zespołu",
     "{NAME}, asked {WHEN}": "{NAME}, prośba {WHEN}",
@@ -21455,6 +21457,7 @@ What is typed here stays in this browser.`;
     markCatalogPrivate: () => markCatalogPrivate,
     moveHeldNote: () => moveHeldNote,
     noteCatalogCopy: () => noteCatalogCopy,
+    noteTeamCatalogs: () => noteTeamCatalogs,
     onContentChanged: () => onContentChanged,
     onHeldOff: () => onHeldOff,
     onJoinPainted: () => onJoinPainted,
@@ -21478,13 +21481,16 @@ What is typed here stays in this browser.`;
     syncOrderKnown: () => syncOrderKnown,
     teamArrivedTold: () => teamArrivedTold,
     teamCanJoin: () => teamCanJoin,
+    teamCatalogIds: () => teamCatalogIds,
     teamContent: () => teamContent,
     teamContentNow: () => teamContentNow,
     teamDefaultName: () => teamDefaultName,
     teamFill: () => teamFill,
+    teamFirstLine: () => teamFirstLine,
     teamJoinEmptyHtml: () => teamJoinEmptyHtml,
     teamJoinShown: () => teamJoinShown,
     teamLeads: () => teamLeads,
+    teamMember: () => teamMember,
     teamNameOf: () => teamNameOf,
     teamOrder: () => teamOrder,
     teamPolicySaid: () => teamPolicySaid,
@@ -24859,10 +24865,28 @@ What is typed here stays in this browser.`;
       if (joinNow && joinNow.sealed && !joinNow.join) paintJoin();
     });
   }
+  function teamMember() {
+    return teamLeads().filter((l) => l.admitted && !l.removed && !l.off && !l.otherLead)[0] || null;
+  }
   function teamCanJoin() {
     const unkept = !!(joinNow && joinNow.join && joinNow.join.unkept === true);
     const left = !!(joinNow && joinNow.join && (joinNow.join.left === true || joinNow.join.keeps === false || joinNow.join.withdrawn === true));
-    return eHasJoin() && (unkept || left || !(joinNow && joinNow.join));
+    return eHasJoin() && (unkept || left || !(joinNow && joinNow.join)) && !teamMember();
+  }
+  var teamListed = [];
+  function noteTeamCatalogs(ids) {
+    const next = Array.from(new Set(ids)).sort();
+    if (next.join("\n") === teamListed.join("\n")) return false;
+    teamListed = next;
+    return true;
+  }
+  function teamCatalogIds() {
+    return teamListed.slice();
+  }
+  function teamFirstLine() {
+    const l = teamMember();
+    if (!l || !l.awaitsEdition || teamListed.length) return "";
+    return teamFill(t("This desk is on {TEAM}. Its first catalog opens here automatically."), teamNameOf(l), l.lead) || t("This desk is on a team. Its first catalog opens here automatically.");
   }
   function teamLeads() {
     return (joinNow && joinNow.leads || []).slice();
@@ -36946,7 +36970,7 @@ What is typed here stays in this browser.`;
     sayFound(terms, mixed ? wordN : shown.length);
     if (!shown.length) {
       const oneCat = cats.length === 1 ? cats[0] : null;
-      list.innerHTML = terms.length ? searchMissHtml() : wholeThingEmpty() && teamJoinShown() ? teamJoinEmptyHtml() : wholeThingEmpty() ? '<div class="empty empty-desk"><h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + "</h2>" + (teamCanJoin() ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p><div class="e-joinp" id="emptyJoinPanel"><div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + "</div><p>" + esc(t("The team leader invites this account by its email address. The invitation appears here.")) + '</p><div class="e-joinp-slot" id="emptyInvite"></div><div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div></div><div class="mid-or">' + esc(t("Working on your own?")) + ' <button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button></div>" : '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button>") + "</div>" : oneCat ? cardCounts[oneCat] ? "" : '<div class="empty empty-cat">' + catIconSvg(oneCat, "cat-ic empty-ic") + esc(t("This category is empty.")) + (hooks.catalogHeld() ? "<br><br>" + esc(t("Press")) + " " + chordChips("newCard") + " " + esc(t("to create a reply here.")) : "") + "</div>" : '<div class="empty">' + esc(t("Nothing here yet.")) + "</div>";
+      list.innerHTML = terms.length ? searchMissHtml() : wholeThingEmpty() && teamJoinShown() ? teamJoinEmptyHtml() : wholeThingEmpty() ? '<div class="empty empty-desk"><h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + "</h2>" + (teamCanJoin() ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p><div class="e-joinp" id="emptyJoinPanel"><div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + "</div><p>" + esc(t("The team leader invites this account by its email address. The invitation appears here.")) + '</p><div class="e-joinp-slot" id="emptyInvite"></div><div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div></div><div class="mid-or">' + esc(t("Working on your own?")) + ' <button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button></div>" : (teamFirstLine() ? '<p class="e-lede">' + esc(teamFirstLine()) + "</p>" : "") + '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button>") + "</div>" : oneCat ? cardCounts[oneCat] ? "" : '<div class="empty empty-cat">' + catIconSvg(oneCat, "cat-ic empty-ic") + esc(t("This category is empty.")) + (hooks.catalogHeld() ? "<br><br>" + esc(t("Press")) + " " + chordChips("newCard") + " " + esc(t("to create a reply here.")) : "") + "</div>" : '<div class="empty">' + esc(t("Nothing here yet.")) + "</div>";
       wireTeamJoinEmpty(list.querySelector(".e-join"));
       const ei = $("#emptyLoad");
       if (ei) ei.onclick = hooks.importCatalogHere;
@@ -47251,6 +47275,25 @@ What is typed here stays in this browser.`;
     return gapNext ? gapNext.c : null;
   }
   var up2 = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
+  var libraryOpenedFor = /* @__PURE__ */ new Set();
+  var manyTimer = 0;
+  function manyLater() {
+    manyTimer = setTimeout(teamManySync, GAP_EVERY_MS);
+    if (manyTimer && manyTimer.unref) manyTimer.unref();
+  }
+  function teamManySync() {
+    if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+    clearTimeout(manyTimer);
+    manyTimer = 0;
+    const l = teamMember(), ids = teamCatalogIds(), held3 = storedCatalog();
+    if (!l || ids.length < 2 || held3 && ids.indexOf(String(held3.id || "")) >= 0 || keepsOwnCatalog() || libraryOpenedFor.has(l.team)) return;
+    if (!atGap() || document.querySelector(".e-launch-veil")) {
+      manyLater();
+      return;
+    }
+    libraryOpenedFor.add(l.team);
+    hooks.openManage();
+  }
   var arriving = null;
   var arriveTimer = 0;
   var arriveBusy = false;
@@ -47409,6 +47452,7 @@ What is typed here stays in this browser.`;
     paintCatNow();
     paintCatalogList();
     tellNewCatalogs();
+    teamManySync();
   });
   var pickStanding = false;
   function setPickStanding(on) {
@@ -47862,7 +47906,9 @@ What is typed here stays in this browser.`;
     libraryTell(all);
     const adoptedIds = checkAdopted(all);
     heardRows = all;
+    if (noteTeamCatalogs(listingNoticeFiles(all, null).map((f) => String(f.id))) && wholeThingEmpty() && document.querySelector(".empty-desk")) hooks.render();
     tellNewCatalogs();
+    teamManySync();
     dropOffersLeft(all);
     const held3 = storedCatalog();
     if (!held3 && !catalogLoaded()) {

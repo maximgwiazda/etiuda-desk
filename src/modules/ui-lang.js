@@ -1760,6 +1760,8 @@ UI_STRINGS.pl={
   "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.":"Katalog zespołu jest gotowy do użycia. To, co ten komputer wysyła do lidera zespołu, poczeka tutaj do najbliższego otwarcia Studia lidera.",
   "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.":"Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
   "Waiting for the team leader to accept this desk. Etiuda Desk will then ask whether to load the team's catalog.":"Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Etiuda Desk zapyta wtedy, czy wczytać katalog zespołu.",
+  "This desk is on {TEAM}. Its first catalog opens here automatically.":"To stanowisko należy do zespołu {TEAM}. Pierwszy katalog otworzy się tu automatycznie.",
+  "This desk is on a team. Its first catalog opens here automatically.":"To stanowisko należy do zespołu. Pierwszy katalog otworzy się tu automatycznie.",
   "Team":"Zespół",
   "the team leader":"lidera zespołu",
   "{NAME}, asked {WHEN}":"{NAME}, prośba {WHEN}",
