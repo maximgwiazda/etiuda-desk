@@ -2913,9 +2913,9 @@ CASES.noKeyring = async (s, swapOrPage) => {
 const LINUX_PLAIN = { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "basic_text" };
 const KEYRING_FIX_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available.";
 const KEYRING_FIX_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
-const UNKEPT_A_EN = "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.";
+const UNKEPT_A_EN = "No keyring is open on this computer, so the sign-in is not kept and every start asks for it again.";
 const UNKEPT_K_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.";
-const UNKEPT_A_PL = "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania.";
+const UNKEPT_A_PL = "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i przy każdym uruchomieniu trzeba zalogować się ponownie.";
 const UNKEPT_K_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.";
 const UNKEPT_EN = UNKEPT_A_EN + " " + UNKEPT_K_EN, UNKEPT_PL = UNKEPT_A_PL + " " + UNKEPT_K_PL;
 const TEAMKEY_EN = "A team key needs a keyring to be kept, and none is open on this computer.";
@@ -7318,8 +7318,9 @@ const outside = outsideNames(MAIN);
    And the start reads the sign-in's file before anything acts on it, waiting while another program holds it (startReads); and a relay
    channel not made, its record held, lets go of the seat's mark as any channel that ends does (relayRun).
    And a quit finishes a sign-out already pressed, which decides nothing (before-quit; tests/desk-store-shell.mjs so2).
-   And while machine policy is not read a team kept goes on only where the desk works (pinGoesOn, pinnedLeadKeys): policy's gate, lifted by it. */
-const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow",
+   And while machine policy is not read a team kept goes on only where the desk works (pinGoesOn, pinnedLeadKeys): policy's gate, lifted by it.
+   And a desk that does not work counts what is typed as kept by the sealed tabs alone (typingOnDisk), since it writes no typing.json. */
+const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow",
   "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState", "signinState",
   "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo",

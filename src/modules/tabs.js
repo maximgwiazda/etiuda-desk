@@ -1,6 +1,6 @@
 import { CATS, CONTENT_LANGS, intentCount } from "./content-model.js";
 import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
-import { findCard, rewordAwaited, rewordHand, rewordHeld } from "./card-model.js";
+import { findCard, rewordAwaited, rewordAwaitedCount, rewordHand, rewordHeld } from "./card-model.js";
 import { applyCut, cutSides } from "./cut-text.js";
 import { ICON_TAB_X, ICON_TAB_ADD } from "./icons.js";
 import { mgReduceMotion, E_EASE, dismissNode } from "./motion.js";
@@ -921,6 +921,8 @@ function betweenConversations(){
   snapshotActiveTab();
   return !tabs.some(tb=>tabHasWork(tb) || rewordAwaited(tb.conv)); /* plant:gap-no-work */
 }
+/* The paraphrases still to be used, over every conversation. */
+function paraphrasesAwaited(){ return tabs.reduce((n,tb)=>n+rewordAwaitedCount(tb.conv),0); }
 /* One blank tab is what "all closed" means - the same end state closing the last tab
    already produces, and it keeps that tab's id so the strip does not blink. */
 function closeAllTabs(){
@@ -2063,9 +2065,12 @@ function initTabs(){
   wireTypingSave();
 }
 let tabSaveWired=false;
+/* Asked by the shell before an update closes the window. Nothing before the conversations are in the page, or it would say none. */
+function sayTabSession(){ if(tabSaveWired) saveTabSession(); }
 
 export {
   saveTabSession,
+  sayTabSession,
   giveTypingDue,
   dropTyping,
   tabSessionPayload,
@@ -2095,6 +2100,7 @@ export {
   watchTabPath,
   TAB_KEY,
   tabs,
+  paraphrasesAwaited,
   snapshotActiveTab,
   tabHasWork,
   getActiveTabId,

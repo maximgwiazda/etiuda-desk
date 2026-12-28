@@ -509,9 +509,12 @@ async function p7() {
   const fetches = (src.split(slice(src, "deskFetch")).join("").match(/\bnet\.fetch\(/g) || []).length;
   const kept = (src.match(/net\.fetch\(request\.url, \{ bypassCustomProtocolHandlers: true \}\)/g) || []).length;
   check(fetches === 1 && kept === 1, "p7a no call goes out by net.fetch outside deskFetch but the page's own protocol handler: " + fetches + " net.fetch call(s)");
-  const uses = ["signinRequest((u, init) => deskFetch(u, init),", "signinServiceAsk((u, init) => deskFetch(u, init),", "lookForNote((u, init) => deskFetch(u, init))", "deskFetch(url, init)", "return deskFetch(u, init);"];
+  const uses = ["signinRequest((u, init) => deskFetch(u, init),", "signinServiceAsk((u, init) => deskFetch(u, init),", "fetch: deskFetch, ask: updateAsk", "deskFetch(url, init)", "return deskFetch(u, init);"];
   const missing = uses.filter(u => src.indexOf(u) < 0);
-  check(missing.length === 0, "p7b the sign-in, the licence service, the version note, the relay and the organisation's model go through deskFetch: " + (missing.join(", ") || "all"));
+  /* The update's own file asks for its note and its download by the fetch handed to it, and by no other. */
+  const upd = fs.readFileSync(path.join(path.dirname(MAIN_FILE), "updates", "updates.cjs"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  if ((upd.match(/\bo\.fetch\((?:u\.href|f\.url), /g) || []).length !== 2 || (upd.match(/\bfetch\(/g) || []).length !== 2 || /\brequire\("(?:node:)?(?:https?|net|tls)"\)/.test(upd)) missing.push("shell/updates/updates.cjs asks by another way");
+  check(missing.length === 0, "p7b the sign-in, the licence service, the version note and its download, the relay and the organisation's model go through deskFetch: " + (missing.join(", ") || "all"));
   const deskFetchText = slice(src, "deskFetch"), relayConnectText = slice(src, "relayConnect"), relayRequestText = slice(src, "relayRequest");
   let listener = null;
   const netStand = { request: () => ({}) };

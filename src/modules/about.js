@@ -55,18 +55,17 @@ function aboutLegalHtml(){
     return '<p>'+(m && m[1].split(" ").length<=4 ? '<b>'+esc(m[1])+'</b> '+esc(m[2]) : esc(p))+'</p>';
   }).join("")+'</div>';
 }
-/* ABOUT IS A PAGE OF SETTINGS' ABOUT CATEGORY, not a window: the mark and name, the version with its build day (and, where an update is
-   offered, See what's new at the end of that row), what is new and the licence folded open in place, and the credit.
+/* ABOUT IS A PAGE OF SETTINGS' ABOUT CATEGORY, not a window: the mark and name, the version with its build day (and, under a host, what the
+   update says of itself, with its act at the end of that row), what is new and the licence folded open in place, and the credit.
    `up` is update-offer.js updateAbout's answer, null in a browser. */
 function aboutPageHtml(up){
   const lang=uiLang(), day=aboutDay(E_BUILT);
-  const cap=esc(t("the version on this computer"))+(day ? '<br>'+esc(t("Built on {DATE}").split("{DATE}").join(day)) : "")
-    +(up && up.lines && up.lines[1] ? '<br>'+esc(up.lines[1]) : "");
-  const see=up && up.offer ? '<button type="button" class="btn about-see" id="setUpdateSee" data-e-open="update" title="'+esc(t("Opens the page of this release"))+'">'
-    +esc(t("See what's new"))+'</button>' : "";
+  const cap=esc(day ? t("the version on this computer, built on {DATE}").split("{DATE}").join(day) : t("the version on this computer"))
+    +(up ? '<br><span class="about-up">'+esc(up.line)+'</span>' : "");
+  const acts=up ? '<span class="up-ab" data-k="'+esc(up.key)+'">'+up.buttons+'</span>' : "";
   return '<div class="about-in" data-i18n-skip>'
     +'<div class="about-top">'+logo.stillMarkHtml("about-mark")+'<span class="about-name">Etiuda <span class="name-quiet">Desk</span></span></div>'
-    +'<div class="about-ver"><span class="about-num">'+esc(E_VERSION)+'</span><span class="about-cap">'+cap+'</span>'+see+'</div>'
+    +'<div class="about-ver"><span class="about-num">'+esc(E_VERSION)+'</span><span class="about-cap">'+cap+'</span>'+acts+'</div>'
     +'<p class="about-h" role="heading" aria-level="3">'+esc(t("New in this version"))+'</p>'
     +'<ul class="about-new">'+ABOUT_NEW.map(aboutItemHtml).join("")+'</ul>'
     +accHtml("about-licence", t("Etiuda End-User Licence Agreement"), aboutLegalHtml(), TERMS[lang]||TERMS.en)

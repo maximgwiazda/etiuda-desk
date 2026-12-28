@@ -1614,7 +1614,7 @@ try {
     const rawBytes = fileExists ? fs.readFileSync(tf) : Buffer.alloc(0);
     const draftAbsent = !rawBytes.includes(draftText) && !rawBytes.includes("Customer A");
     const heldUnderSignal = mainTest.closeHeld(wSig, fakeEv);
-    signalSealed = !!(handled && fileExists && draftAbsent && !heldUnderSignal && !fakeEv.prevented && wSig.closes >= 1);
+    signalSealed = !!(handled && handled.closed === true && fileExists && draftAbsent && !heldUnderSignal && !fakeEv.prevented && wSig.closes >= 1);
     mainTest.sessionHeld.delete(wSig.webContents.id);
   } catch (e) { signalSealed = false; }
   check(signalSealed,
@@ -1651,7 +1651,7 @@ try {
   check(twoWindowsKept,
     "1152i two windows keep both sets of tabs across an installer close and restore");
 
-  let noSealingAsks = false;
+  let noSealingCloses = false;
   try {
     sealOk = false;
     const wNoSeal = winFor();
@@ -1663,11 +1663,11 @@ try {
     const tf = mainTest.tabsFile();
     const noFile = !fs.existsSync(tf);
     const held = mainTest.closeHeld(wNoSeal, fakeEv);
-    noSealingAsks = !handled && noFile && held && fakeEv.prevented;
-  } catch (e) { noSealingAsks = false; }
+    noSealingCloses = handled.closed === true && noFile && !held && !fakeEv.prevented && wNoSeal.closes >= 1;
+  } catch (e) { noSealingCloses = false; }
   finally { sealOk = true; }
-  check(noSealingAsks,
-    "1152j when sealing is unavailable the desk writes nothing and falls back to the ask");
+  check(noSealingCloses,
+    "1152j when sealing is unavailable the desk writes nothing, and conversations alone do not hold the close");
 
   let plantDraft = false;
   try {
@@ -1677,7 +1677,7 @@ try {
   check(plantDraft,
     "1152k plant:installer-keeps-draft guards the tab session persistence at external close");
 
-  let writeFailAsks = false;
+  let writeFailCloses = false;
   try {
     const wFail = winFor();
     const fakeEv = closeEv();
@@ -1686,20 +1686,20 @@ try {
     mainTest.sessionHeld.set(wFail.webContents.id, sm);
     const origWriteFileSync = fs.writeFileSync;
     fs.writeFileSync = () => { throw new Error("Planted disk failure"); };
-    let handled = true;
+    let handled = null;
     try {
       handled = mainTest.handleUpdateClose();
     } catch (_) {
-      handled = false;
+      handled = null;
     } finally {
       fs.writeFileSync = origWriteFileSync;
     }
     const held = mainTest.closeHeld(wFail, fakeEv);
-    writeFailAsks = !handled && wFail.closes === 0 && !wFail.etiudaInstallerClose && held && fakeEv.prevented && wFail.sent.includes("etiuda:ask-close");
+    writeFailCloses = !!handled && handled.closed === true && wFail.closes >= 1 && !held && !fakeEv.prevented && !wFail.sent.includes("etiuda:ask-close");
     mainTest.sessionHeld.delete(wFail.webContents.id);
-  } catch (e) { writeFailAsks = false; }
-  check(writeFailAsks,
-    "1152o a planted write failure closes nothing and asks");
+  } catch (e) { writeFailCloses = false; }
+  check(writeFailCloses,
+    "1152o a planted write failure of conversations alone does not hold the close");
 
   let decryptLeavesFile = false;
   try {

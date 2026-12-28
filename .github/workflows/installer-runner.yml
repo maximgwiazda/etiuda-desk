@@ -11,7 +11,7 @@
 #           entry names (tools/runner/hkcu-uninstaller-marker.mjs). Red on engine main at 82758c14.
 #   per-user  the tree's own tests/update-install.js --update: an older install for one account, the newer over it, the
 #           uninstall. old_sha builds the older installer; windows_date opens the window wall for its launches.
-#   legs    the four installer legs (tools/runner/installer-legs.mjs): an all-users upgrade, 1618 at a copy running in another
+#   legs    the four installer legs (tools/runner/installer-legs.mjs): an all-users upgrade, 30 at a copy running in another
 #           session, a bare /S as SYSTEM, 1618 at a locked file, and an all-users move to another folder with a junction
 #           planted in the old one. old_sha builds the older installer for the upgrade and the move.
 #

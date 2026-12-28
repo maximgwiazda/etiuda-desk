@@ -125,6 +125,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const tsb = require('./test-service.cjs'), serviceSaid = tsb.testServiceSummary(join(DIST, 'linux-unpacked', 'resources'));
   if (!!tsb.given(process.env) !== /present/.test(serviceSaid))
     bad.push(tsb.TEST_SERVICE_VAR + ' was ' + (tsb.given(process.env) ? 'set' : 'unset') + ' and the package says ' + serviceSaid);
+  /* THE VERSION AND THE UPDATE KEY, read back out of the asar (tools/pack-update.cjs). */
+  const packUpdate = require('./pack-update.cjs');
+  let back = { bad: [], line: '' };
+  try { back = packUpdate.packUpdateBack(process.env, packUpdate.asarReader(join(DIST, 'linux-unpacked', 'resources'))); } catch (e) { bad.push('the asar gives no version to read: ' + e.message); }
+  bad.push(...back.bad);
   const deb = fresh.find(n => n.endsWith('.deb'));
   if (deb) {
     const tree = mkdtempSync(join(tmpdir(), 'etiuda-deb-'));
@@ -144,4 +149,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     + ' and the ' + ask.dictionaries.length + ' pinned dictionary file(s) with their notice');
   console.log('npm run package:linux: ' + secretSaid);
   console.log('npm run package:linux: ' + serviceSaid);
+  console.log('npm run package:linux: ' + back.line);
 }

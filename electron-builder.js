@@ -43,22 +43,25 @@ function linuxIcons() {
   }
 }
 
-// THE CARET HELPER (shell/caret.cs) is compiled for every Windows pack by the C# compiler Windows
-// carries, into the output folder like the Linux icons, and goes beside the asar where the shell finds
-// it. Without the compiler nothing is written and the pack carries no helper, which tools/package.mjs
-// refuses for an installer. -noconfig keeps csc's default libraries out, Windows Forms among them; UI Automation's two client
-// libraries, which the selection is read through, come from the WPF folder beside the compiler.
-const CARET = path.resolve(output, ".caret", "caret.exe");
+// THE TWO HELPERS, the caret's (shell/caret.cs) and the update's (shell/updates/update-helper.cs), are compiled for every Windows pack by
+// the C# compiler Windows carries, into the output folder like the Linux icons, and go beside the asar where the shell finds
+// them. Without the compiler nothing is written and the pack carries neither, which tools/package.mjs
+// refuses for an installer. -noconfig keeps csc's default libraries out, Windows Forms among them, which the update's asks for; UI
+// Automation's two client libraries, which the selection is read through, come from the WPF folder beside the compiler.
+const CARET = path.resolve(output, ".caret", "caret.exe"), UPDATE_HELPER = path.resolve(output, ".caret", "update-helper.exe");
 function caretHelper() {
   const csc = path.join(process.env.WINDIR || "C:/Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
   if (process.platform !== "win32" || !fs.existsSync(csc)) {
-    console.log("caret helper: no C# compiler at " + csc + ", so none is built and the picker only copies");
+    console.log("caret helper: no C# compiler at " + csc + ", so none is built, the picker only copies and an update is run by hand");
     return;
   }
   fs.mkdirSync(path.dirname(CARET), { recursive: true });
   require("node:child_process").execFileSync(csc, ["-noconfig", "-nologo", "-optimize", "-target:winexe", "-platform:anycpu",
     "-r:System.dll", "-lib:" + path.join(path.dirname(csc), "WPF"), "-r:UIAutomationClient.dll", "-r:UIAutomationTypes.dll",
     "-out:" + CARET, path.resolve(__dirname, "shell", "caret.cs")], { stdio: "inherit" });
+  require("node:child_process").execFileSync(csc, ["-noconfig", "-nologo", "-optimize", "-target:winexe", "-platform:anycpu",
+    "-r:System.dll", "-r:System.Drawing.dll", "-r:System.Windows.Forms.dll", "-r:System.Web.Extensions.dll",
+    "-out:" + UPDATE_HELPER, path.resolve(__dirname, "shell", "updates", "update-helper.cs")], { stdio: "inherit" });
 }
 
 // GOOGLE'S CLIENT SECRET (tools/signin-secret.cjs): copied into resources only when ETIUDA_GOOGLE_CLIENT_SECRET is set for the
@@ -71,6 +74,8 @@ const testService = require("./tools/test-service.cjs");
 const sellerAddress = require("./tools/seller-address.cjs");
 // THE LINUX TEST BUILD (tools/linux-test.cjs): only where ETIUDA_PACK_LINUX_TEST is set for the packaging command, which tools/release.mjs does on Linux.
 const linuxTest = require("./tools/linux-test.cjs");
+// THE VERSION AND THE TEST NOTE KEY A PACKING IS GIVEN (tools/pack-update.cjs): only where ETIUDA_PACK_VERSION or ETIUDA_PACK_UPDATE_ROOT is set.
+const packUpdate = require("./tools/pack-update.cjs");
 
 // THE SIGNING HOOK: one route or none, chosen by which variables are set. With none the block is
 // absent and electron-builder packages unsigned, which SmartScreen warns about (spec 11.5). No route
@@ -107,7 +112,7 @@ function installFiles(context) {
 const LINUX_BUILD = process.argv.indexOf("--linux") > -1;
 const LINUX_METADATA = { homepage: "https://etiuda.dev" };
 
-module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testService.testServiceConfig({
+module.exports = packUpdate.packUpdateConfig(linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testService.testServiceConfig({
   appId: "app.etiuda.desktop",
   // The display name: the Start menu entry, Add or remove programs, and the install folder.
   // Lowercase everywhere else in 2.x, capital here because it is the product's name on screen.
@@ -115,7 +120,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   copyright: "Copyright (c) 2026 Maxim Gwiazda",
   extraMetadata: { version, ...(LINUX_BUILD ? LINUX_METADATA : {}) },
   directories: { output, buildResources: "shell" },
-  // An allowlist, the same discipline as .gitignore's blocklist in reverse: twenty-four files go in
+  // An allowlist, the same discipline as .gitignore's blocklist in reverse: twenty-six files go in
   // and the src tree, the harness and the tools stay out of a customer's machine. The pin
   // travels with the artefact it describes, or the shell serves script-src 'none' and the
   // packaged app opens on a blank window. The last is the sample catalog the shell puts in the
@@ -124,8 +129,9 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   // for a team on the relay (board 900).
   // The three under shell/embed/ run the embedded model, whose files sit beside the asar, not in it.
   // The two under shell/sync/ are a person's store's key life and its sync, which the shell requires only after a seated sign-in.
+  // Those under shell/updates/ are the update note and what is done about one, the same files in both programs.
   files: ["package.json", "shell/main.js", "shell/preload.js", "shell/win-proxy.cjs", "shell/policy-read.cjs", "shell/page-watch.cjs", "shell/proxy-net.cjs", "shell/clip-suggest.cjs", "shell/desk-ai.cjs", "shell/desk-reset.cjs", "shell/picker-host.cjs", "shell/tray.cjs",
-          "shell/relay/channel.cjs", "shell/relay/blob.cjs", "shell/sync/store.cjs", "shell/sync/sync.cjs",
+          "shell/relay/channel.cjs", "shell/relay/blob.cjs", "shell/sync/store.cjs", "shell/sync/sync.cjs", "shell/updates/note.cjs", "shell/updates/updates.cjs",
           "shell/embed/suggest.cjs", "shell/embed/core.cjs", "shell/embed/worker.cjs",
           "engine/etiuda.html", "engine/etiuda.csp.json", "shell/sample-catalog.ec",
           // The tray's PNG, which Linux reads where it reads an .ico as empty (board 973). In the root list, not a
@@ -167,10 +173,10 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     // THE GROUP POLICY TEMPLATE goes beside the program as it stands, resources/policy holding etiuda.admx and its
     // en-US and pl-PL etiuda.adml, so an administrator who installs a desk has the template that pins its lead's key
     // (sense pass finding 17; tests/join-policy.mjs 19i). Windows only: no other system reads it.
-    // The caret helper as a folder of one, not as the file: electron-builder signs what it copies out of a folder and
+    // The two helpers as a folder, not as files: electron-builder signs what it copies out of a folder and
     // copies a lone file unsigned (tests/sign-all.mjs 1c).
     extraResources: [
-      { from: path.dirname(CARET), to: ".", filter: [path.basename(CARET)] }, /* plant:sign-caret */
+      { from: path.dirname(CARET), to: ".", filter: [path.basename(CARET), path.basename(UPDATE_HELPER)] }, /* plant:sign-caret */
       { from: "shell/policy", to: "policy" }, { from: EMBED, to: "embed" }, ...SIGNIN_SECRET],
     // EVERY LIBRARY SIGNED AS THE PROGRAMS ARE: Electron's DLLs beside the exe and the model's runtime, a DLL and a Node
     // addon, each of which a publisher rule judges on its own (tests/sign-all.mjs); afterExtract below spares one its maker signed.
@@ -227,6 +233,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
       console.log(signinSecret.signinSecretStep(process.env, output));
       console.log(testService.testServiceStep(process.env, __dirname, plat));
       console.log(sellerAddress.sellerStep(process.env, module.exports.directories.buildResources));
+      console.log(await packUpdate.packUpdateStep(process.env, context.packager && context.packager.config, __dirname, output));
       const { prepareEmbed, packsInstaller } = await import("./tools/model.mjs");
       await prepareEmbed({ dest: EMBED, platform: plat === "linux" ? "linux" : "win32", installer: packsInstaller(context.targets) }); /* plant:model-guard-hook */
     }
@@ -247,9 +254,8 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
-    // Two things electron-builder's own script does not do: write InstallLocation on the uninstall
-    // key, and take back the copy of the installer it caches for an updater this product does not
-    // have. Named rather than left to the buildResources convention, so a move fails the build.
+    // electron-builder's own script writes no InstallLocation on the uninstall key; this one does. Named rather than left to
+    // the buildResources convention, so a move fails the build.
     include: "installer.nsh",
     // The installer's two still pictures, which NSIS shows itself. The uninstaller's sidebar and header are the same.
     // No icon key is set in this block.
@@ -264,4 +270,4 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     // copy's uninstaller runs through UAC_AsUser_Call (shell/installer.nsh). perMachine true would override this.
     packElevateHelper: false,
   },
-}, process.env, __dirname), process.env, __dirname, output), process.env);
+}, process.env, __dirname), process.env, __dirname, output), process.env), process.env, __dirname, output);

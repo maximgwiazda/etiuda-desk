@@ -41,7 +41,7 @@ import { customerVersion, versionProblems, placeholders, licencePages, licencePr
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 63;
+const EXPECTED = 66;
 
 let asserted = 0, failed = 0;
 const notRun = [];
@@ -401,7 +401,7 @@ try {
     const runs = path.join(root, 'runs');
     fs.mkdirSync(runs, { recursive: true });
     for (const d of ['tools', 'tests', 'shell', path.join('src', 'modules')]) fs.mkdirSync(path.join(dir, d), { recursive: true });
-    for (const f of ['tools/release.mjs', 'tools/release-linux.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs', 'tests/engine.js', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/linux-test.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs', 'package.json', 'shell/main.js']
+    for (const f of ['tools/release.mjs', 'tools/release-linux.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs', 'tests/engine.js', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/pack-update.cjs', 'tools/linux-test.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs', 'package.json', 'shell/main.js']
       .concat(shellParts(ROOT).map(n => 'shell/' + n))) /* the parts main.js requires, as the build reads the shell (tests/shell-code.cjs) */
       fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
     fs.writeFileSync(path.join(dir, 'src', 'modules', 'env.js'), 'const E_VERSION="' + version + '";\n');
@@ -614,7 +614,7 @@ try {
   const sellLift = sell9.split('\n').map(l => /plant:sell-ts-file/.test(l) ? '    if (false) out.push(""); /* plant:sell-ts-file */' : l).join('\n');
   const sellAt = path.join(TMP, 'sellable-planted.mjs');
   fs.writeFileSync(sellAt, sellLift);
-  for (const f of ['test-service.cjs', 'esigner.cjs']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, f));
+  for (const f of ['test-service.cjs', 'pack-update.cjs', 'esigner.cjs']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, f));
   const planted9 = await import(pathToFileURL(sellAt).href);
   const varLift = sell9.split('\n').map(l => /plant:sell-ts-var/.test(l) ? '    void 0; /* plant:sell-ts-var */' : l).join('\n');
   const varAt = path.join(TMP, 'sellable-planted-var.mjs');
@@ -628,6 +628,23 @@ try {
     && varLift !== sell9 && plantedVar.testServiceProblems({ env: { [TEST_SERVICE_VAR]: 'x' } }).length === 0
     && asarLift !== sell9 && plantedAsar.testServiceProblems({ resources: inAsar9 }).length === 0,
     '9d with plant:sell-ts-file, plant:sell-ts-var and plant:sell-ts-asar each put in another form, the loose file, the variable and the asar\'s fields each go unrefused, so 9c, 9a and 9g have teeth');
+  /* 9i to 9k, the update's two variables (tools/pack-update.cjs): a stand-in key for update notes and a test number are never released, and
+     a version the packing is given is the one gate 2 judges. */
+  const KEY9 = 'ab'.repeat(32), keyed9 = await asar9('up-key', { name: 'etiuda', version: '2.0.0', etiudaUpdateRoot: KEY9 });
+  const numbered9 = await asar9('up-test-number', { name: 'etiuda', version: '2.0.0-test.1' }), given9 = await asar9('up-plain', { name: 'etiuda', version: '2.0.1' });
+  const ask9 = lib => [{ env: { ETIUDA_PACK_UPDATE_ROOT: KEY9 } }, { env: { ETIUDA_PACK_VERSION: '2.0.0-test.1' } }, { resources: keyed9 }, { resources: numbered9 }].map(o => lib.testServiceProblems(o).length).join();
+  check(ask9({ testServiceProblems }) === '1,1,1,1' && testServiceProblems({ env: { ETIUDA_PACK_UPDATE_ROOT: '', ETIUDA_PACK_VERSION: '2.0.1' }, resources: given9 }).length === 0,
+    '9i a stand-in update key and a test number are refused where the variable is set and where the asar carries them, an ordinary version is not');
+  const up9 = ['sell-root-var', 'sell-version-var', 'sell-root-asar', 'sell-version-asar'], went9 = [];
+  for (const [i, tag] of up9.entries()) {
+    const at = path.join(TMP, 'sellable-' + tag + '.mjs'), text = sell9.split('\n').filter(l => l.indexOf('plant:' + tag) < 0).join('\n');
+    fs.writeFileSync(at, text);
+    went9.push(ask9(await import(pathToFileURL(at).href)) === [1, 1, 1, 1].map((n, j) => (i === j ? 0 : n)).join());
+  }
+  check(went9.every(Boolean), '9j with each of the four lines lifted its own refusal alone is gone: ' + went9.join());
+  const l9v = lab('version-given', '2.0.0-dev', FILLED), r9v = release(l9v, [], null, { ETIUDA_PACK_VERSION: '2.0.0' });
+  check(stopped2(r9v) && /packed as 2\.0\.0/.test(r9v.out) && /CUSTOMER/.test(r9v.out),
+    '9k a tree at 2.0.0-dev packed as 2.0.0 is judged as the customer build it is, exit ' + r9v.status);
   /* 9e, structure: the installer's gate in tools/release.mjs asks the same question of the package it built (it cannot be
      driven here without packaging). */
   const relReal = fs.readFileSync(path.join(ROOT, 'tools', 'release.mjs'), 'utf8');

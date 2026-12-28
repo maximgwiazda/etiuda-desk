@@ -24,7 +24,7 @@ if (!TEST_DOOR) {
   for (const v of ["ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU", "ETIUDA_SIGNIN_PREVIEW"])
     if (process.env[v]) console.error("etiuda: " + v + " is not taken by an installed desk");
 }
-const { execFile, execFileSync } = require("node:child_process");
+const { execFile, execFileSync, spawn } = require("node:child_process");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
@@ -8350,8 +8350,9 @@ ipcMain.handle("etiuda:desk-patch", (e, text, took) =>
    profile, where a customer's name and a search would outlast the window; this is never written in plain text.
    At an installer's close alone, and only upon an explicit installer signal (--update-close) when safeStorage
    sealing is available, the desk seals open tabs and drafts with safeStorage to disk (tabs.json) and exits
-   without a modal (updates-8 condition of 2026-11-01, Board 958 row A7). If sealing is unavailable, nothing
-   is written and closing asks as ruled. The next start unlinks and restores every window's saved tabs. */
+   without a modal (updates-8 condition of 2026-11-01, Board 958 row A7). If sealing is unavailable nothing
+   is written, and the desk stays open only where typing would be lost. The next start unlinks and restores
+   every window's saved tabs; a file holding typing stays until typing.json has it. */
 const sessionHeld = new Map();
 let pendingSavedTabs = null;
 /* Saved conversations another program held when they were asked for: read again at each page's load and before each write, which adds them to
@@ -8372,6 +8373,8 @@ function tabsFile() {
    removed: it is then marked, by a file whose being there is the whole of it, handed to no page, asked to go until it has, and written over
    by the next seal, which takes the mark away. */
 let tabsSpentHere = false, tabsSpentTimer = null;
+/* Read for a page, tabs.json goes at once, save where it holds typing: it then stays until a page's word finds that in typing.json. */
+let tabsOwed = false;
 const tabsSpentAt = () => path.join(app.getPath("userData"), "tabs-spent");
 const tabsSpent = () => tabsSpentHere || fs.existsSync(tabsSpentAt()); /* plant:tabs-spent */
 function tabsUnmark() {
@@ -8390,6 +8393,7 @@ function tabsUnnote() {
 /* Answers whether it has gone. The mark stands until its note has gone too. */
 function tabsSpend() {
   clearTimeout(tabsSpentTimer);
+  tabsOwed = false;
   let gone = true;
   try { fs.unlinkSync(tabsFile()); } catch (e) { gone = e.code === "ENOENT"; }
   if (gone && tabsUnnote() && tabsUnmark()) return true;
@@ -8439,7 +8443,10 @@ function writeSavedTabs(win, file = tabsFile()) {
     }
     if (pendingSavedTabs) {
       const late = JSON.parse(pendingSavedTabs);
-      windowSessions.push(Object.assign({ id: "late", tabs: late.tabs, activeTabId: late.activeTabId }, typingOf(late))); /* plant:tabs-late */
+      /* Typing read late from the tabs' file stays in it, this seal being written over the copy it came from, behind what is typed now:
+         of two drafts under one name the first joined is the one read back. */
+      const now = typingHeld(), typing = tabsTyped(late) ? typingJoin(now ? JSON.parse(now) : null, late.typing) : null; /* plant:typed-now-first */
+      windowSessions.push(Object.assign({ id: "late", tabs: late.tabs, activeTabId: late.activeTabId }, typing ? { typing } : {})); /* plant:tabs-late */ /* plant:tabs-late-typed */
     }
     if (windowSessions.length === 0) return "empty";
     if (!branchSealable()) return false;
@@ -8449,6 +8456,7 @@ function writeSavedTabs(win, file = tabsFile()) {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     if (file === tabsFile()) storeTabsCountAnew();
     writeReplacing(file, sealed);
+    if (file === tabsFile()) tabsOwed = false; /* a new seal may hold typing that the page's next word no longer has */ /* plant:tabs-owed-seal */
     if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false; /* still marked, it would be read by nobody */ /* plant:tabs-unmark */
     return true;
   } catch (e) {
@@ -8506,7 +8514,7 @@ function readSavedTabs(file = tabsFile(), keep = false) {
       result = plain;
     }
     if (result) {
-      if (!keep && file === tabsFile()) tabsSpend(); /* plant:tabs-spend-read */
+      if (!keep && file === tabsFile()) { if (tabsTyped(result)) tabsOwed = true; else tabsSpend(); } /* plant:tabs-owed */ /* plant:tabs-spend-read */
       else if (!keep) try { fs.unlinkSync(file); } catch (e) {}
       return result;
     }
@@ -8518,10 +8526,34 @@ function readSavedTabs(file = tabsFile(), keep = false) {
   }
 }
 
-function handleUpdateClose(wins) {
-  if (typeof typingWrite === "function") typingWrite(); /* no question is asked here, so what is typed is kept */
-  const saved = writeSavedTabs();
-  if (saved === false) return false;
+/* Whether `typed` is in typing.json, or, where the desk does not work, goes into the tabs' file beside its conversations, which is the one
+   place a typing session with no conversation does not go. */
+function typingOnDisk(typed) {
+  if (typingKept === typed) return true;
+  return !signinWorksNow() && [...sessionHeld.values()].every(m => {
+    const text = m.get("eSessionTabs");
+    return !tabsTyped(text) || (JSON.parse(text).tabs || []).length > 0;
+  });
+}
+/* The pages (webContents ids) being closed for the installer: what one says from then on is written and sealed again. */
+const setupClosing = new Set();
+/* Whether a close would lose typing that cannot be sealed: only where nothing can be, and something is typed, here or still to be handed to
+   the page. The Restart asks this before it asks the person. */
+function updateWouldLose() {
+  return !branchSealable() && [pendingSavedTabs, ...[...sessionHeld.values()].map(m => m.get("eSessionTabs"))].some(text => !!text && tabsTyped(text));
+}
+/* The close for an update asks nothing, so it goes on only where what is typed is on disk; conversations are sealed where they can be and
+   never hold it. Answers {closed: true}, or {closed: false, cause} with every window left open: "unsealable" where this computer cannot
+   seal, else "typing", not written. `mayLose` is the person's word, taken beforehand, that typing that cannot be sealed may be lost. */
+function handleUpdateClose(wins, mayLose) {
+  const typed = typingHeld();
+  if (sessionHeld.size) typingNow = typed;
+  typingWrite();
+  const sealable = branchSealable(), owed = !!typed && !typingOver && (sealable || mayLose !== true); /* plant:close-may-lose */
+  const open = { closed: false, cause: sealable ? "typing" : "unsealable" };
+  /* Before the seal: a working desk's seal leaves typing out, so none is made over a copy holding it until typing.json does. */
+  if (owed && !typingOnDisk(typed)) return open; /* plant:close-typing-kept */
+  if (writeSavedTabs() === false && owed && typingKept !== typed) return open; /* plant:close-seal-typing */
   const list = (wins && Array.isArray(wins) ? wins : (typeof BrowserWindow.getAllWindows === "function" ? BrowserWindow.getAllWindows() : []))
     .concat(theWindow ? [theWindow] : []);
   const seen = new Set();
@@ -8529,10 +8561,31 @@ function handleUpdateClose(wins) {
     if (!win || (typeof win.isDestroyed === "function" && win.isDestroyed()) || seen.has(win)) continue;
     seen.add(win);
     win.etiudaInstallerClose = true;
+    if (win.webContents) setupClosing.add(win.webContents.id);
     try { win.close(); } catch (_) {}
   }
-  return saved === true;
+  return { closed: true };
 }
+/* The setup's request, one at a time. The page says its session first, since a key reaches it up to 250 ms late, and a page silent for
+   UPDATE_SAY_MS is taken at what it last said. The window is held from the request, and after it only where a write did not happen. */
+function updateAsked() {
+  if (updateAsking || quitting) return; /* plant:update-quitting */
+  if (typeof updateRefuses === "function" && updateRefuses(true)) return; /* plant:update-refuses-ask */
+  const until = Date.now() + UPDATE_HELD_MS, win = deskWindow(), wc = win && win.webContents;
+  if (updateLossStands() || branchSealable()) updateHeldUntil = until;
+  let timer = null;
+  const answer = () => {
+    clearTimeout(timer);
+    updateAsking = null;
+    const r = handleUpdateClose(null, updateLossStands());
+    updateHeldUntil = r.cause === "typing" ? until : 0;
+  };
+  if (!wc || !sessionHeld.has(wc.id) || (wc.etiudaLost && !wc.etiudaLost.back)) return answer(); /* plant:update-says */
+  updateAsking = { id: wc.id, answer };
+  timer = setTimeout(answer, UPDATE_SAY_MS);
+  wc.send("etiuda:say-session");
+}
+ipcMain.on("etiuda:session-said", (e) => { if (fromEngine(e) && updateAsking && e.sender.id === updateAsking.id) updateAsking.answer(); });
 
 ipcMain.on("etiuda:session", (e, op, key, value) => {
   let out = null;
@@ -8554,6 +8607,10 @@ ipcMain.on("etiuda:session", (e, op, key, value) => {
     else if (op === "del") { m.delete(key); out = true; }
     else if (op === "clear") { m.clear(); out = true; }
     if (op !== "get" && (key === "eSessionTabs" || op === "clear") && typeof typingSoon === "function") typingSoon();
+    if (op === "set" && key === "eSessionTabs") {
+      if (tabsOwed) { typingWrite(); if (typingOver || typingKept === typingHeld()) tabsSpend(); } /* plant:tabs-typing-first */
+      if (setupClosing.has(id)) { typingWrite(); writeSavedTabs(); } /* plant:update-last */
+    }
   }
   e.returnValue = out;
 });
@@ -8660,6 +8717,16 @@ ipcMain.on("etiuda:window", (e, act) => {
    the Windows session, the refusal page's own Close, and the harness's placed windows. */
 const CLOSE_WAIT_MS = 1500;
 let quitting = false;
+/* The setup asks (--update-close) and straight after closes the window as Windows does, once a second for a while (updateAsked). While
+   such a request holds it, that close neither hides the window nor asks; a quit, the tray's or the Menu's, and the session's end go on. */
+const UPDATE_HELD_MS = 5000, UPDATE_SAY_MS = 500, UPDATE_LOSS_MS = 30 * 60 * 1000;
+let updateHeldUntil = 0, updateLossUntil = 0, updateAsking = null;
+const updateHolds = win => Date.now() < updateHeldUntil && !quitting
+  && !(win && (win.etiudaSessionEnd || win.etiudaQuitAsked || win.etiudaCloseOk || win.etiudaInstallerClose));
+/* The Restart's word, for one update, that what cannot be sealed may be lost: it takes it back where the update ends with the desk open. */
+function confirmUpdateLoss() { updateLossUntil = Date.now() + UPDATE_LOSS_MS; }
+function forgetUpdateLoss() { updateLossUntil = 0; }
+const updateLossStands = () => Date.now() < updateLossUntil; /* plant:update-loss */
 let quitDrained = false;
 /* A quit drains the writes still running (the close-time statistics just flushed among them), then quits. */
 app.on("before-quit", (e) => {
@@ -8712,6 +8779,16 @@ function storeQuitOnClose(on) {
   else deskDropOwn(QUIT_ON_CLOSE_KEY);
 }
 function closeHeld(win, e) {
+  if (updateHolds(win)) { e.preventDefault(); return true; } /* plant:update-holds */
+  const lost = win.webContents && win.webContents.etiudaLost;
+  /* While an update is made ready no close hides the window in the tray or asks: the setup would find the program open. */
+  if (typeof updatePreparing === "function" && updatePreparing() /* plant:update-quits */
+    && !(win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose || win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back))) {
+    e.preventDefault();
+    if (win.etiudaQuitAsked || !updateRefuses()) setImmediate(updateQuits, win); /* plant:update-refuses-close */
+    return true;
+  }
+  if (!win.etiudaQuitAsked && updateLossStands() && !branchSealable()) return false;
   let decision = "quit";
   try {
     decision = decideClose({
@@ -8729,7 +8806,6 @@ function closeHeld(win, e) {
   /* Hide does not run the window's own place-keeping: a stay is not a close, and the place file stays as it was
      unless the first-close toast has something to remember. No tray is not a stay: hiding would leave the desk
      running with nothing to open it, so that close falls through. */
-  const lost = win && win.webContents && win.webContents.etiudaLost;
   /* A stopped page that has not come back is not hidden: the tray would show an empty pane. */
   if (decision === "hide" && ensureTray() && !(lost && !lost.back)) {
     try { if (e && typeof e.preventDefault === "function") e.preventDefault(); } catch { /* already held */ }
@@ -13264,6 +13340,7 @@ function tellSignin() {
   if (!signinWorksNow()) hidePicker(false); /* plant:stop-hide-picker */
   else if (signinApart()) hidePicker(false);
   if (typeof storeTabsTurn === "function") storeTabsTurn();
+  if (typeof typingSeated === "function") typingSeated();
   const win = theWindow;
   if (win && !win.isDestroyed()) win.webContents.send("etiuda:signin", signinView());
 }
@@ -13538,6 +13615,7 @@ function signinLeave(s, me, sent) {
     try { unlinkOwn(path.join(desksOf(catalogFolder()), me.id, SEAT_NAME)); } catch { /* not written, or the folder is away */ } /* plant:signout-unlink-own */
   }
   s.held = null;
+  if (typeof forgetUpdateLoss === "function") forgetUpdateLoss(); /* the word was this account's */
   if (typeof storeTabsTurn === "function") storeTabsTurn(); /* before another account's sign-in goes on */
   if (typeof pickForget === "function") pickForget();
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
@@ -15442,16 +15520,20 @@ function typingWait(ms) {
   typingTimer = setTimeout(typingWrite, ms);
   if (typingTimer && typeof typingTimer.unref === "function") typingTimer.unref();
 }
-/* The page has said its session again: what it holds typed is written after a pause, or after TYPING_MOST_MS of typing with none. */
-function typingSoon() {
-  if (!typingOpened || typingOver || !sessionHeld.size || !typingMine()) return;
+/* What the pages hold typed and not saved, as text, "" for none. */
+function typingHeld() {
   let all = null;
   for (const m of sessionHeld.values()) {
     let s = null;
     try { s = JSON.parse(m.get("eSessionTabs") || "null"); } catch { s = null; }
     if (tabsTyped(s)) all = typingJoin(all, s.typing);
   }
-  typingNow = all ? JSON.stringify(all) : "";
+  return all ? JSON.stringify(all) : "";
+}
+/* The page has said its session again: what it holds typed is written after a pause, or after TYPING_MOST_MS of typing with none. */
+function typingSoon() {
+  if (!typingOpened || typingOver || !sessionHeld.size || !typingMine()) return;
+  typingNow = typingHeld();
   if (!typingNow || typingNow === typingKept) { typingWrite(); return; }
   if (!typingTimer) typingSince = Date.now();
   typingWait(Math.max(0, Math.min(TYPING_PAUSE_MS, typingSince + TYPING_MOST_MS - Date.now())));
@@ -15535,6 +15617,10 @@ function typingBack(id, late) {
   m.set("eSessionTabs", typingWith(m.get("eSessionTabs")));
   if (late) typingSoon(); else typingLate = null;
   if (!signinWorksNow()) storeTabsTurn(); /* a sign-in that ended meanwhile seals it with the conversations */
+}
+/* Signed in with no page load: typing that waited is given back to its owner or put by, as at a start, and written from then on. */
+function typingSeated() {
+  if (!typingOpened && tabsWho && typingMine() && !storeHeld()) typingBack([...sessionHeld.keys()].pop(), true); /* plant:typing-seated */
 }
 /* The places a removal of the seated person's conversations is still to be said from; and when the last of them was, or 0. */
 function storeTabsUnsaid() {
@@ -16044,181 +16130,83 @@ function openExternally(url) {
 }
 
 /* ---- the version note (board 991) ----------------------------------------------------------------------------------------
-   One small document etiuda.dev serves for the desk, signed offline by the vendor's root key: the newest release and the
-   page about it. Read whole or refused whole, every check before the signature; the desk opens the note's address in the
-   browser and fetches nothing at it. The signed bytes are the note's own domain line, then its fields one per line, so no
-   other signed document reads as a note, and a note reads as nothing else. */
-const NOTE_KIND = "etiuda-update-note", NOTE_MAX = 1024, NOTE_TIMEOUT_MS = 30 * 1000;
-const NOTE_URL = "https://etiuda.dev/licence/v1/note/desk";
-/* The vendor's root key, public half, as relay/core.cjs's ROOT_PUB. Only a leg passes readNote another. */
+   One small document etiuda.dev serves for the desk, signed offline by the vendor's root key: the newest release, its files and the page
+   about it. What it holds and how it is read, made and compared is shell/updates/note.cjs; the look, the download, the restart and what is
+   kept of them are shell/updates/updates.cjs. Both programs use the two, and this part hands in what is the desk's own. */
+const updateNote = require(path.join(__dirname, "updates", "note.cjs"));
+const updateCore = require(path.join(__dirname, "updates", "updates.cjs"));
+/* The vendor's root key, public half, as relay/core.cjs's ROOT_PUB. */
 const NOTE_ROOT = "f78558260ad75c094052f936326a63bffb1a581ac8b91d898ae1fd01b61127ee";
-const NOTE_FIELDS = ["kind", "format", "app", "serial", "version", "released", "url", "sig"];
-const NOTE_VERSION_RE = /^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$/;
-const NOTE_URL_RE = /^https:\/\/etiuda\.dev(\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}){1,8}\/?$/;
-function noteBytes(n) {
-  return Buffer.from([NOTE_KIND, String(n.format), n.app, String(n.serial), n.version, n.released, n.url].join("\n"), "utf8");
+/* Which notes this build takes, and where they are served. An ordinary build: the live service's, under the vendor's root alone. A Test
+   Service build or the installer legs' own: a test note, and beside that root the one stand-in the package was made with
+   (tools/pack-update.cjs), never the lab file's own `root`. The legs' build has no service, so its address is "". */
+let noteWantRead = null;
+function noteWant() {
+  if (noteWantRead) return noteWantRead;
+  const service = testServiceOn || testIdentityBuild() ? "test" : "live"; /* plant:note-service-follows */
+  let standIn = "";
+  if (service === "test") { try { standIn = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).etiudaUpdateRoot; } catch { standIn = ""; } }
+  noteWantRead = { app: "desk", service, root: updateNote.rootsFor(service, NOTE_ROOT, standIn),
+    url: service === "live" ? updateNote.noteAddress("desk") : testServiceOn ? storeServiceAt("note/desk") : "" };
+  return noteWantRead;
 }
-function noteDay(s) {
-  const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(s);
-  if (!m || +m[1] < 2020 || +m[1] > 2099) return false;
-  const at = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  return at.getUTCFullYear() === +m[1] && at.getUTCMonth() === +m[2] - 1 && at.getUTCDate() === +m[3];
+/* The free bytes a setup needs for a while: itself, unpacked twice, and the package. */
+const UPDATE_ROOM = 2 * 1000 * 1000 * 1000, UPDATE_ASK_MS = 20 * 1000;
+function updateHelper() {
+  return app.isPackaged ? path.join(process.resourcesPath, "update-helper.exe") : path.join(__dirname, "..", "dist", ".caret", "update-helper.exe");
 }
-/* The desk's note in `body`, a Buffer or a string: {note} where every check holds, else {why}, the first that failed. */
-function readNote(body, root) {
-  const key = typeof root === "object" && root ? (root.key || root.public) : (root === undefined ? NOTE_ROOT : root);
-  const buf = Buffer.isBuffer(body) ? body : typeof body === "string" ? Buffer.from(body, "utf8") : null;
-  if (!buf) return { why: "shape" };
-  if (buf.length > NOTE_MAX) return { why: "size" }; /* plant:note-size */
-  for (const b of buf) if (!(b === 0x09 || b === 0x0a || b === 0x0d || (b >= 0x20 && b <= 0x7e))) return { why: "bytes" };
-  let n;
-  try { n = JSON.parse(buf.toString("utf8")); } catch { return { why: "json" }; }
-  const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
-  const exactly = (o, names) => Object.keys(o).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(o, k));
-  if (!plainObj(n)) return { why: "json" };
-  if (!exactly(n, NOTE_FIELDS)) return { why: "fields" };
-  if (n.kind !== NOTE_KIND) return { why: "kind" };
-  if (n.format !== 1) return { why: "format" };
-  if (n.app !== "desk") return { why: "app" }; /* plant:note-app */
-  if (!Number.isSafeInteger(n.serial) || n.serial < 1 || n.serial > 999999999) return { why: "serial" };
-  if (typeof n.version !== "string" || !NOTE_VERSION_RE.test(n.version)) return { why: "version" };
-  if (typeof n.released !== "string" || !noteDay(n.released)) return { why: "released" };
-  if (typeof n.url !== "string" || n.url.length > 200 || !NOTE_URL_RE.test(n.url)) return { why: "url" }; /* plant:note-url */
-  const s = n.sig;
-  if (!plainObj(s) || !exactly(s, ["alg", "keyId", "value"]) || s.alg !== "ed25519" || typeof s.keyId !== "string"
-    || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(s.keyId) || typeof s.value !== "string" || !/^[0-9a-f]{128}$/.test(s.value)) return { why: "sig" };
-  let held = false;
-  try {
-    held = typeof key === "string" && /^[0-9a-f]{64}$/.test(key) && crypto.verify(null, noteBytes(n),
-      crypto.createPublicKey({ key: Buffer.concat([SPKI_ED25519, Buffer.from(key, "hex")]), format: "der", type: "spki" }),
-      Buffer.from(s.value, "hex")) === true;
-  } catch { held = false; }
-  if (!held) return { why: "signature" }; /* plant:note-sig */
-  return { note: n };
-}
-/* A note that held, against the one kept: "taken" over none or a lower serial, "same" for the same serial and signed bytes,
-   else "refused", which changes nothing. */
-function keepNote(note, kept) {
-  if (!kept) return "taken";
-  if (note.serial < kept.serial) return "refused"; /* plant:note-serial */
-  if (note.serial === kept.serial) return noteBytes(note).equals(noteBytes(kept)) ? "same" : "refused";
-  if (versionAbove(kept.version, note.version)) return "refused"; /* plant:note-downgrade */
-  if (note.released < kept.released) return "refused"; /* plant:note-released-older */
-  return "taken";
-}
-const SEMVER_RE = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-/* Whether release `a` is above release `b` under semver precedence; false where either is not a release. */
-function versionAbove(a, b) {
-  const x = SEMVER_RE.exec(String(a)), y = SEMVER_RE.exec(String(b));
-  if (!x || !y) return false;
-  for (let i = 1; i <= 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i];
-  if (!x[4] && y[4]) return true; /* plant:note-prerelease */
-  if (x[4] && !y[4]) return false;
-  if (x[4] && y[4]) {
-    const ax = x[4].split("."), ay = y[4].split(".");
-    for (let i = 0; i < ax.length && i < ay.length; i++) {
-      if (ax[i] === ay[i]) continue;
-      const nx = /^(0|[1-9][0-9]*)$/.test(ax[i]), ny = /^(0|[1-9][0-9]*)$/.test(ay[i]);
-      if (nx && ny) return +ax[i] > +ay[i];
-      if (nx !== ny) return !nx;
-      return ax[i] > ay[i];
-    }
-    return ax.length > ay.length;
-  }
-  return false; /* plant:note-equal */
-}
-/* The note's bytes through `fetchFn`: one GET over https to etiuda.dev, no redirect followed, nothing cached, no cookie,
-   a 200 alone answered, the body read up to NOTE_MAX bytes and refused past them, the whole within `ms`. Throws else. */
-async function fetchNote(fetchFn, url, ms) {
-  let u;
-  try { u = new URL(String(url)); } catch { throw new Error("not an address"); }
-  if (u.protocol !== "https:" || u.hostname !== "etiuda.dev" || u.port || u.username || u.password) throw new Error("the note is read from https://etiuda.dev only"); /* plant:note-origin */
-  const ctl = typeof AbortController === "function" ? new AbortController() : null;
-  let timer = null;
-  const late = new Promise((_, no) => {
-    timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch { /* gone */ } no(new Error("the note did not arrive in time")); },
-      ms === undefined ? NOTE_TIMEOUT_MS : ms);
-    if (timer.unref) timer.unref();
+/* One word of the helper's, "" where it is missing, stopped or late. */
+function updateAsk(args) {
+  return new Promise(done => {
+    try { execFile(updateHelper(), args, { windowsHide: true, timeout: UPDATE_ASK_MS, encoding: "utf8" }, (err, out) => done(err ? "" : String(out).trim())); }
+    catch { done(""); }
   });
-  const read = (async () => {
-    const res = await fetchFn(u.href, { method: "GET", redirect: "error", cache: "no-store", credentials: "omit", signal: ctl ? ctl.signal : undefined }); /* plant:note-redirect */
-    if (!res || res.status !== 200) throw new Error("the note was answered " + (res ? res.status : "with nothing"));
-    const said = Number(res.headers && typeof res.headers.get === "function" ? res.headers.get("content-length") : NaN);
-    if (Number.isFinite(said) && said > NOTE_MAX) throw new Error("the note is longer than it may be");
-    if (res.body && typeof res.body.getReader === "function") {
-      const reader = res.body.getReader(), parts = [];
-      let got = 0;
-      for (;;) {
-        const step = await reader.read();
-        if (step.done) break;
-        got += step.value.length;
-        if (got > NOTE_MAX) { try { reader.cancel(); } catch { /* gone */ } throw new Error("the note is longer than it may be"); } /* plant:note-cap */
-        parts.push(Buffer.from(step.value));
-      }
-      return Buffer.concat(parts);
-    }
-    const all = Buffer.from(await res.arrayBuffer());
-    if (all.length > NOTE_MAX) throw new Error("the note is longer than it may be");
-    return all;
-  })();
-  try { return await Promise.race([read, late]); }
-  finally { clearTimeout(timer); read.catch(() => {}); late.catch(() => {}); }
 }
-/* The last note the desk took, in update-note.json beside desk.json, read back through the same checks; and how the latest
-   look went: "read" for a note that held, "older" for a sound note released before this build (a test build is newer than every
-   published note, so nothing newer has been published), "failed" for anything else, "" before the first look ends. */
-const NOTE_FILE = "update-note.json", NOTE_FIRST_MS = 60 * 1000, NOTE_EVERY_MS = 60 * 60 * 1000;
-let noteKept, noteLook = "", noteTimer = null;
-/* Held by another program the note is asked for again at the next need; `weighs` throws then, since a look must not keep a note it cannot
-   weigh against the one kept. */
-function keptNote(weighs) {
-  if (noteKept !== undefined) return noteKept;
-  let got = null;
-  try { got = readNote(readOwn(path.join(app.getPath("userData"), NOTE_FILE))); }
-  catch (e) { if (e.held && weighs) throw e; if (e.held) return null; got = null; } /* plant:note-held */
-  noteKept = got && got.note ? got.note : null;
-  return noteKept;
+/* Never the roaming profile; a start aimed at a user-data folder of its own keeps its downloads there too. */
+function updateFolder() {
+  const ud = app.getPath("userData"), local = process.platform === "win32" && !process.argv.some(a => /^--user-data-dir(=|$)/.test(String(a))) ? process.env.LOCALAPPDATA : "";
+  return local ? path.join(local, path.basename(ud), "updates") : path.join(ud, "updates");
 }
-/* What the page shows: the version offered where the kept note's is above this engine's and machine policy leaves the look
-   on, and how the latest look went. */
-function noteFreshForBuild(n, built) { return !!n && noteDay(built) && !(n.released < built); } /* plant:note-released-built */
-function updateState() {
-  const kept = keptNote();
-  return { offer: !updateLookOff() && noteFreshForBuild(kept, engineBuilt()) && versionAbove(kept.version, engineVersion()) ? kept.version : "", look: noteLook };
+function updateKind() { return process.platform === "win32" ? "win" : process.platform === "linux" ? (process.env.APPIMAGE ? "appimage" : "deb") : ""; }
+/* What the helper says in a box of its own where the desk cannot: its file is not there after the setup, or the version
+   just installed, or the one it had where nothing was installed, did not start. */
+function updateBoxWords(version) {
+  const w = shellWords(), close = w.trayBubbleOk, put = s => s.split("{VERSION}").join(version).split("{OLD}").join(engineVersion());
+  return { missing: { caption: "Etiuda Desk", title: w.updateMissing, text: w.updateMissingText, run: w.updateRunInstaller, close },
+    silent: { caption: "Etiuda Desk", title: put(w.updateSilent), text: w.updateSilentText, close },
+    back: { caption: "Etiuda Desk", title: put(w.updateBack), text: put(w.updateBackText), close } };
 }
-async function lookForNote(fetchFn) {
-  let look = "failed";
-  try {
-    const body = await fetchNote(fetchFn, NOTE_URL), got = readNote(body);
-    const running = engineVersion(), built = engineBuilt();
-    if (got.note && SEMVER_RE.test(running) && noteDay(built)) { /* plant:note-known-running */
-      const kept = keptNote(true);
-      /* A look reads only when its note stands at or above the running version and was not released before this build:
-         a past or lower note proves nothing of newer releases and must not be kept as a serial floor. */
-      const proves = !versionAbove(running, got.note.version) && noteFreshForBuild(got.note, built);
-      if (proves) { /* plant:note-weigh-before-keep */
-        const take = keepNote(got.note, kept);
-        if (take === "same") {
-          look = "read";
-        } else if (take === "taken") {
-          try {
-            writeReplacing(path.join(app.getPath("userData"), NOTE_FILE), body.toString("utf8"));
-            noteKept = got.note;
-            look = "read";
-          } catch (e) {
-            console.error("etiuda: the version note could not be kept - " + e.message);
-            look = "failed";
-          }
-        }
-      } else if (!noteFreshForBuild(got.note, built)) look = "older"; /* plant:note-older-said */
-    }
-  } catch { look = "failed"; }
-  noteLook = look;
-  const win = theWindow;
-  if (win && !win.isDestroyed()) win.webContents.send("etiuda:update", updateState());
-  return look;
+let updatesMade = null;
+function updates() {
+  if (updatesMade) return updatesMade;
+  const want = noteWant();
+  updatesMade = updateCore.createUpdates({
+    app: want.app, service: want.service, root: want.root, noteUrl: want.url, kind: updateKind(), room: UPDATE_ROOM,
+    userData: app.getPath("userData"), updatesDir: updateFolder(), downloadsDir: () => app.getPath("downloads"),
+    program: process.env.APPIMAGE || process.execPath, programArgs: ["--after-update"], installKey: updateCore.installKey(deskAppId()), helper: updateHelper(),
+    version: engineVersion, built: engineBuilt, lookOff: updateLookOff, nonPersistent: () => managedPolicy().nonPersistent === true,
+    /* Typed work alone counts: a conversation is a scratchpad, and nothing asks on its account. */
+    wouldLose: updateWouldLose,
+    mayLose: yes => { if (yes) confirmUpdateLoss(); else forgetUpdateLoss(); },
+    fetch: deskFetch, ask: updateAsk, spawn, words: updateBoxWords, read: f => readOwn(f, "utf8"), write: writeReplacing,
+    showFolder: f => shell.showItemInFolder(f),
+    tell: state => { const win = theWindow; if (win && !win.isDestroyed()) win.webContents.send("etiuda:update", state); },
+  });
+  return updatesMade;
 }
+/* From a Restart to its end: quick replies stay shut, and a close or a quit asks nothing. */
+function updatePreparing() { return !!updatesMade && updatesMade.state().is === "preparing"; }
+/* The setup's close is refused where nobody is left to open the desk again (updates.cjs). */
+function updateRefuses(asked) { return !!updatesMade && updatesMade.refuses(asked); }
+/* A close or a Quit meanwhile keeps what is typed as the setup's own close does; where that is not written the window stays open. */
+function updateQuits(win) {
+  if (!handleUpdateClose(null, updateLossStands()).closed) win.etiudaQuitAsked = false; /* plant:update-quits-tray */
+}
+/* How the last Restart ended, and what it left cleared. */
+function startUpdates() { updates().start().catch(e => { console.error("etiuda: the last update could not be settled - " + e.message); }); }
 /* A first look a minute after the window opens, then hourly. Never from the harness's own window, so no leg reaches out. */
+const NOTE_FIRST_MS = 60 * 1000, NOTE_EVERY_MS = 60 * 60 * 1000;
+let noteTimer = null;
 function armNoteLook() {
   /* Not from any harness start (harnessLaunch: --user-data-dir or a test variable), so no leg ever asks production etiuda.dev. */
   if (PLACED_ASIDE || harnessLaunch() || noteTimer || !net || typeof net.fetch !== "function") return;
@@ -16228,29 +16216,42 @@ function armNoteLook() {
     return;
   }
   const next = () => {
-    lookForNote((u, init) => deskFetch(u, init)).catch(() => {});
+    updates().look().catch(() => {});
     noteTimer = setTimeout(next, NOTE_EVERY_MS);
     if (noteTimer.unref) noteTimer.unref();
   };
   noteTimer = setTimeout(next, NOTE_FIRST_MS);
   if (noteTimer.unref) noteTimer.unref();
 }
-ipcMain.on("etiuda:update-state", (e) => { e.returnValue = fromEngine(e) ? updateState() : null; });
+/* The page asks once it is up, which is what the helper of an update waits to hear. */
+ipcMain.on("etiuda:update-state", (e) => {
+  if (!fromEngine(e)) { e.returnValue = null; return; } /* plant:update-frame */
+  e.returnValue = updates().state();
+  setImmediate(() => updates().opened());
+});
+/* One act and at most one word with it, judged by updates.cjs; nothing the page sends is an address, a path or a version. */
+ipcMain.handle("etiuda:update-act", (e, name, arg) => {
+  if (!fromEngine(e)) return "no"; /* plant:update-act-frame */
+  const going = updates().act(name, arg);
+  if (name === "restart" && updates().state().is === "preparing") hidePicker(); /* the one window the page's cover does not reach */
+  return going;
+});
 /* The release page leaves as a link does, for a click on it: the preload names a trusted click on the page's button, which
-   stands for the kept note's address while an offer stands, and the open that follows goes through openExternally. The page
-   never names an address. */
+   stands for the page the kept note names, in the desk's language, while an offer stands, and the open that follows goes through
+   openExternally. The page never names an address. */
+function updatePage() { return updates().pageUrl(shellWords().lang === "pl" ? "pl" : "en"); }
 ipcMain.on("etiuda:update-click", (e) => {
   e.returnValue = null;
   if (!fromEngine(e)) return;
-  const kept = keptNote();
-  if (kept && updateState().offer) linkClicked = { href: new URL(kept.url).href, at: Date.now() }; /* plant:update-open-offer */
+  const at = updatePage();
+  if (at) linkClicked = { href: at, at: Date.now() };
 });
 ipcMain.handle("etiuda:update-open", (e) => {
   if (!fromEngine(e)) return false;
-  const kept = keptNote(), c = linkClicked;
-  if (!kept) return false;
-  const ok = !!c && c.href === new URL(kept.url).href && Date.now() - c.at <= LINK_CLICK_MS;
-  openExternally(kept.url);
+  const at = updatePage(), c = linkClicked;
+  if (!at) return false;
+  const ok = !!c && c.href === at && Date.now() - c.at <= LINK_CLICK_MS;
+  openExternally(at);
   return ok;
 });
 
@@ -16449,6 +16450,13 @@ const SHELL_WORDS = {
         trayBubbleBody: "Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda Desk.",
         trayBubbleOff: "Don't show again",
         trayBubbleOk: "Close",
+        updateMissing: "Etiuda Desk could not be opened after the update",
+        updateMissingText: "Its data is untouched. Running the installer again puts it right once no other program is using its files.",
+        updateRunInstaller: "Run installer",
+        updateSilent: "Etiuda Desk {VERSION} did not start",
+        updateSilentText: "Installing it did not change its data. An earlier version can be installed by running that version's installer.",
+        updateBack: "Etiuda Desk {OLD} did not start",
+        updateBackText: "Version {VERSION} was not installed.",
         jumpRecent: "Recent catalogs",
         jumpReplies: "Quick replies",
         jumpNewTab: "New tab",
@@ -16473,6 +16481,13 @@ const SHELL_WORDS = {
         trayBubbleBody: "Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, należy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę Desk.",
         trayBubbleOff: "Nie pokazuj więcej",
         trayBubbleOk: "Zamknij",
+        updateMissing: "Po aktualizacji nie udało się otworzyć Etiudy Desk",
+        updateMissingText: "Dane pozostały nienaruszone. Ponowne uruchomienie instalatora przywróci działanie programu, gdy żaden inny program nie będzie używał jego plików.",
+        updateRunInstaller: "Uruchom instalator",
+        updateSilent: "Etiuda Desk {VERSION} nie uruchomiła się",
+        updateSilentText: "Instalacja nie zmieniła danych programu. Można zainstalować wcześniejszą wersję, uruchamiając jej instalator.",
+        updateBack: "Etiuda Desk {OLD} nie uruchomiła się",
+        updateBackText: "Wersja {VERSION} nie została zainstalowana.",
         jumpRecent: "Ostatnie katalogi",
         jumpReplies: "Szybkie odpowiedzi",
         jumpNewTab: "Nowa rozmowa",
@@ -16955,6 +16970,7 @@ async function orgSearch(q) {
    for what to show, the picker is filled while hidden and shown only once its page says it has
    drawn, so no opening shows the last one's rows. */
 function pickToggle() {
+  if (typeof updatePreparing === "function" && updatePreparing()) return; /* plant:update-no-picker */
   if (pickWin && !pickWin.isDestroyed() && pickWin.isVisible()) { hidePicker(true); return; }
   if (pickOpening || !theWindow || theWindow.isDestroyed()) return;
   /* A desk that does not work opens no quick replies: its own window comes forward instead. */
@@ -17916,7 +17932,7 @@ function onSecondInstance(argv) {
     return;
   }
   if (args.indexOf("--update-close") > -1) {
-    handleUpdateClose();
+    updateAsked();
     return;
   }
   if (pickFromArgv(args)) {
@@ -18078,6 +18094,7 @@ function openStart() {
     trayHostShown(true);
     createWindow();
     startWaiting = false;
+    startUpdates();
     armNoteLook();
     armSigninRenew();
     const asideAt = setTimeout(dropSetAside, 10000);

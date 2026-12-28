@@ -1766,15 +1766,20 @@ function edBringBack(kept){
 const MODAL_TABBABLE="a[href],button:not([disabled]),input:not([disabled]),"
   +"select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex='-1'])";
 function modalTabTarget(back){ return tabTargetIn(modalCard, back); }
-function tabTargetIn(card, back){
+/* `tail`, where given, is a control outside the card that is its last stop. */
+function tabTargetIn(card, back, tail){
   if(!card) return null;
   const els=Array.prototype.filter.call(card.querySelectorAll(MODAL_TABBABLE),
     el=>el.offsetWidth>0 || el.offsetHeight>0 || el===document.activeElement);
+  if(tail) els.push(tail);
   if(!els.length) return null;
   const at=document.activeElement;
-  if(!card.contains(at) || at===card) return back?els[els.length-1]:els[0];
+  if((!card.contains(at) && at!==tail) || at===card) return back?els[els.length-1]:els[0];
   if(back && at===els[0]) return els[els.length-1];
   if(!back && at===els[els.length-1]) return els[0];
+  /* Into the tail and out of it, the browser's own order would pass whatever stands between. */
+  if(tail && !back && at===els[els.length-2]) return tail;
+  if(tail && back && at===tail) return els[els.length-2]||null;
   return null;
 }
 /* A COVER: a small dialog of its own appended to <body>, the catalog offer, the name question

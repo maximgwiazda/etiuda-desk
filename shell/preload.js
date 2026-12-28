@@ -85,6 +85,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   /* The shell asks before the window closes, and the page answers: "none", "asked", then "close" or "stay". */
   onAskClose: (fn) => ipcRenderer.on("etiuda:ask-close", (_e, how) => fn(how)),
   closeAnswer: (a) => ipcRenderer.send("etiuda:close-answer", String(a || "")),
+  /* Before an update closes the window: the page says its session, then says that it has. */
+  onSaySession: (fn) => ipcRenderer.on("etiuda:say-session", () => { try { fn(); } finally { ipcRenderer.send("etiuda:session-said"); } }),
   onMaximized: (fn) => ipcRenderer.on("etiuda:maximized", (_e, v) => fn(!!v)),
   /* Whether the window was on screen when this load asked, and the word that it is now. */
   shown: !!host.shown,
@@ -312,9 +314,11 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   onSize: (fn) => ipcRenderer.on("etiuda:size", (_e, v) => { try { fn(Number(v)); } catch { /* the page has gone */ } }),
   notify: (opts) => ipcRenderer.send("etiuda:notify", opts),
   onTrayGo: (fn) => ipcRenderer.on("etiuda:tray-go", (_e, kind) => { try { fn(String(kind || "")); } catch { /* the page has gone */ } }),
-  /* The version note: {offer, look} now and after each look, and the release page opened by the shell from the note it kept. */
+  /* The update: its one state now and at each change (shell/updates/updates.cjs), its acts by name, "restart" with the person's yes or no and
+     "closed" with the step closed, and the release page opened by the shell from the note it kept. */
   updateState: () => ipcRenderer.sendSync("etiuda:update-state"),
   onUpdate: (fn) => ipcRenderer.on("etiuda:update", (_e, v) => { try { fn(v && typeof v === "object" ? v : {}); } catch { /* the page has gone */ } }),
+  updateAct: (name, arg) => ipcRenderer.invoke("etiuda:update-act", name, arg),
   openUpdatePage: () => ipcRenderer.invoke("etiuda:update-open"),
   /* The person's own sign-in (board 980): the providers offered and how it stands, never a token or a name. */
   signinState: () => pageView(ipcRenderer.sendSync("etiuda:signin-state")),

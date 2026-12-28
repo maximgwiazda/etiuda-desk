@@ -4457,7 +4457,6 @@ function nsisInstallWrites(root, cfg) {
   /* A preprocess-only run reads an include without a BOM in the system code page and refuses its
      Polish; the real compile reads it as UTF-8 under -INPUTCHARSET UTF8, so /CHARSET says so here. */
   const script = ["Unicode true", "!include LogicLib.nsh",
-    "!define APP_INSTALLER_STORE_FILE \"etiuda-updater\\installer.exe\"",
     "!define UNINSTALL_REGISTRY_KEY \"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\app\"",
     "!include /CHARSET=UTF8 \"" + include + "\""]
     .concat(assoc.length ? ["!include \"" + path.join(lib, "templates", "nsis", "include", "FileAssociation.nsh") + "\"",
@@ -4508,9 +4507,9 @@ function installerUpdateTests() {
     const m = macro(text, "customCheckAppRunning");
     /* WAS: /C "$SYSDIR\taskkill.exe" ... "USERNAME eq %USERNAME%", which cmd.exe strips of its first and last quote and cannot
        parse, so taskkill never ran. NOW: the line after /C in one more pair (installer-mends im8 runs it). */
-    return [!!m, /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/C ""\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq %USERNAME%""`/.test(m),
+    return [!!m, /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq \$etiudaAccount""`/.test(m),
       !/\/F\b|Stop-Process|KILL_PROCESS|-Force/.test(m), /DetailPrint "\$R6"/.test(m),
-      /MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "\$R9" \/SD IDCANCEL IDRETRY`/.test(m), /SetErrorLevel 1618\r?\n\s*Quit\b/.test(m)];
+      /MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "\$R9" \/SD IDCANCEL IDRETRY`/.test(m), /SetErrorLevel 31\b[^\n]*\n\s*Quit\b/.test(m)];
   };
   const keeps = text => {
     const m = macro(text, "customRemoveFiles");
@@ -4523,7 +4522,7 @@ function installerUpdateTests() {
     const check = tpl(path.join("include", "allowOnlyOneInstallerInstance.nsh"));
     got = asks(nsh).concat([/!ifmacrodef customCheckAppRunning\r?\n\s*!insertmacro customCheckAppRunning\r?\n\s*!else/.test(check)]);
   } catch (e) { got = "electron-builder's templates could not be read: " + e.message; }
-  eq("1152a the installer asks a running Etiuda to close with taskkill and no /F, the close its window's X sends, says so, asks for Retry where it stays open, and a silent install gives up with 1618, the retry-later code, rather than stopping it; electron-builder inserts this in place of its own check",
+  eq("1152a the installer asks a running Etiuda to close with taskkill and no /F, the close its window's X sends, says so, asks for Retry where it stays open, and a silent install gives up with 31, a retry-later code of its own, rather than stopping it; electron-builder inserts this in place of its own check",
     got, [true, true, true, true, true, true, true]);
   const words = macro(nsh, "customCheckAppRunning");
   const grab = head => {
@@ -4553,7 +4552,6 @@ function installerUpdateTests() {
       path.join(lib, "out", "toolsets", "windows.js"), ""], { encoding: "utf8" });
     const mk = JSON.parse(String(where.stdout).trim().split(/\r?\n/).pop());
     const script = ["Unicode true", "!include LogicLib.nsh", "!define APP_EXECUTABLE_FILENAME \"Etiuda.exe\"", "!define isUpdated \"$0 == 1\"",
-      "!define APP_INSTALLER_STORE_FILE \"etiuda-updater\\installer.exe\"",
       "!define PRODUCT_NAME \"Etiuda Studio\"",
       "!include /CHARSET=UTF8 \"" + path.join(root, "shell", "installer.nsh") + "\"",
       "Section", "!insertmacro customCheckAppRunning", "!insertmacro customRemoveFiles", "SectionEnd", ""].join("\n");
@@ -8168,7 +8166,7 @@ if (require.main === module) {
     const facts = {
       relay: /const BUILTIN_RELAY_URL = "https:\/\/etiuda\.dev\/relay\/v1"/.test(main),
       licence: /"https:\/\/etiuda\.dev\/licence\/v1\//.test(main),
-      caret: /const CARET = path\.resolve\(output, "\.caret", "caret\.exe"\)/.test(cfg) && /\{ from: path\.dirname\(CARET\), to: "\.", filter: \[path\.basename\(CARET\)\] \}/.test(cfg),
+      caret: /const CARET = path\.resolve\(output, "\.caret", "caret\.exe"\)/.test(cfg) && /\{ from: path\.dirname\(CARET\), to: "\.", filter: \[path\.basename\(CARET\), path\.basename\(UPDATE_HELPER\)\] \}/.test(cfg),
     };
     const DENY = [
       ["relay", /\bno network (request|call|connection|access)|makes no (network )?connection|(never|does not|doesn't) (connect|contact)s?\b|works (entirely |fully )?offline|(asks|sends) (anything|nothing) over a network/i],

@@ -659,18 +659,9 @@
   !endif
 !macroend
 
-# The cache directory, taken from electron-builder's own define rather than spelled a second time
-# and left to drift: the define is "<name>-updater\installer.exe" and this is everything before the
-# file. If that tail ever changes, the strip leaves the string whole and the build stops here.
-!searchreplace UPDATER_CACHE_DIR "${APP_INSTALLER_STORE_FILE}" "\installer.exe" ""
-!if "${UPDATER_CACHE_DIR}" == "${APP_INSTALLER_STORE_FILE}"
-  !error "APP_INSTALLER_STORE_FILE is ${APP_INSTALLER_STORE_FILE}, which no longer ends in \installer.exe"
-!endif
-
 !macro customInstall
   # Add or remove programs, and every tool that asks Windows where a program sits, read the folder
   # from InstallLocation, which electron-builder writes into its own key and not into this one.
-  # Written before the context dance below, because SHELL_CONTEXT follows SetShellVarContext.
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "InstallLocation" "$INSTDIR"
 
   # THE .ec FILE TYPE IN THE INSTALLER'S LANGUAGE: electron-builder names it once, from
@@ -705,26 +696,16 @@
   !ifmacrodef etiudaHandoffSet
     !insertmacro etiudaHandoffSet
   !endif
-
-  # THE UPDATER'S CACHE, which nothing here will ever spend: installApplicationFiles copies the
-  # whole setup.exe into LOCALAPPDATA for electron-updater, this product has no auto-update, and
-  # electron-builder offers no switch to stop the copy. So it is taken back at install rather than
-  # at uninstall, or a customer carries the installer's full weight for as long as the app is here.
-  # The context is set as the copy set it, or an all-users install deletes under ProgramData.
-  ${if} $installMode == "all"
-    SetShellVarContext current
-  ${endif}
-  Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
-  RMDir "$LOCALAPPDATA\${UPDATER_CACHE_DIR}"
-  ${if} $installMode == "all"
-    SetShellVarContext all
-  ${endif}
 !macroend
+
+# The account this process runs as, "" where it could not be told (customCheckAppRunning).
+Var etiudaAccount
 
 # ETIUDA IS ASKED TO CLOSE, NEVER STOPPED. The installer signals the running desk to seal its tabs and close, followed
 # by taskkill without /F; the desk keeps in-progress tabs sealed on disk without a modal, or asks where it cannot, and
-# the installer waits and says so. Still open after that, it asks for Retry; a silent install gives up there with 1618,
-# the retry-later code README.md lists, and leaves the installed version as it was. Both sentences name ${PRODUCT_NAME}.
+# the installer waits and says so. Still open after that, it asks for Retry; a silent install gives up there with 31, a code of
+# its own, or with 30 where the open copy is another person's and nothing was asked to close: retry later both, as README.md lists them.
+# Either leaves the installed version as it was. Both sentences name ${PRODUCT_NAME}.
 !macro customCheckAppRunning
   Push $R5
   Push $R6
@@ -743,38 +724,61 @@
     StrCpy $R6 "${PRODUCT_NAME} is running, and the installer will close it before going on."
     StrCpy $R9 "${PRODUCT_NAME} is running. Close it, then choose Retry."
   ${EndIf}
-  # An all-users install looks in every session, since every account runs its files; a per-user install looks in this
-  # account's alone, since another account's copy runs from that account's own folder.
-  StrCpy $R5 `/FI "USERNAME eq %USERNAME%" `
-  ${If} $installMode == "all"
-    StrCpy $R5 ""
+  # THE ACCOUNT'S NAME IS WINDOWS'S ANSWER, asked once in the process that runs the lines below: %USERNAME% is the person's own environment's
+  # to set. Kept out of the registers, which etiudaAskClose hands back. Between quotes cmd.exe reads only a quote, which Windows allows in
+  # no account name, and a percent sign: a name with either reads as one that could not be told.
+  StrCpy $R8 ""
+  System::Call 'advapi32::GetUserNameW(w .R8, *i ${NSIS_MAX_STRLEN}) i .R5'
+  StrCpy $etiudaAccount $R8
+  ${If} $R5 == 0
+    StrCpy $etiudaAccount ""
   ${EndIf}
+  StrCpy $R5 `"%`
+  System::Call 'shlwapi::StrPBrkW(w R8, w R5) p .R5'
+  ${If} $R5 != 0
+    StrCpy $etiudaAccount "" # plant:account-refused
+  ${EndIf}
+  # $R4 reads "other" where the copy that stops the run is another person's.
+  StrCpy $R4 ""
   StrCpy $R7 0
   # EACH cmd.exe LINE IS WRAPPED IN ONE MORE PAIR OF QUOTES: cmd.exe strips the first and the last quote of a line after /C that opens
   # with one, and without the pair the rest does not parse: a running program read as closed and the close line never ran.
-  # tests/installer-mends.mjs im8 runs these lines as nsExec passes them.
+  # tests/installer-mends.mjs im8 runs these lines as nsExec passes them. /D: an account's own AutoRun command never runs with rights.
   ${Do}
-    nsExec::Exec `"$SYSDIR\cmd.exe" /C ""$SYSDIR\tasklist.exe" $R5/FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""` ; plant:close-sees-program
+    # An all-users install looks in every session, since every account runs its files; a per-user install looks in this
+    # account's alone, since another account's copy runs from that account's own folder.
+    # Made afresh at each look: etiudaAskClose hands every register back from the part without rights.
+    StrCpy $R5 `/FI "USERNAME eq $etiudaAccount" `
+    ${If} $installMode == "all"
+    ${OrIf} $etiudaAccount == ""
+      StrCpy $R5 ""
+    ${EndIf}
+    nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\tasklist.exe" $R5/FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""` ; plant:close-sees-program
     Pop $R8
     ${If} $R8 != 0
       ${ExitDo}
     ${EndIf}
-    # Another account's copy is looked for before anything is closed: found, the run goes straight to Retry, or to 1618 when
+    # Whose copy is open could not be told: nothing is asked to close, and the run goes straight to Retry, or ends when silent.
+    ${If} $etiudaAccount == ""
+      StrCpy $R7 20 # plant:account-untold
+    ${EndIf}
+    # Another account's copy is looked for before anything is closed: found, the run goes straight to Retry, or to 30 when
     # silent, with the person's own copy still open. A per-user install never sees another account's, so it does not look.
     ${If} $R7 == 0
       ${If} $installMode == "all"
-        nsExec::Exec `"$SYSDIR\cmd.exe" /C ""$SYSDIR\tasklist.exe" /FI "USERNAME ne %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""` ; plant:other-account-first
+        nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\tasklist.exe" /FI "USERNAME ne $etiudaAccount" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""` ; plant:other-account-first
         Pop $R8
         ${If} $R8 == 0
           StrCpy $R7 20
+          StrCpy $R4 "other" # plant:other-person-found
         ${EndIf}
       ${EndIf}
     ${EndIf}
     ${If} $R7 == 0
       DetailPrint "$R6"
       # Only this account's own copy is asked to close; another person's is never ended. With none of its own open there
-      # is nothing to wait for, so the run goes straight to Retry, or to 1618 when silent.
-      nsExec::Exec `"$SYSDIR\cmd.exe" /C ""$SYSDIR\tasklist.exe" /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""`
+      # is nothing to wait for, so the run goes straight to Retry, or ends when silent.
+      nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\tasklist.exe" /FI "USERNAME eq $etiudaAccount" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""`
       Pop $R8
       ${If} $R8 == 0
         ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
@@ -802,10 +806,13 @@
             Pop $R8
           ${EndIf}
         !endif
-        nsExec::Exec `"$SYSDIR\cmd.exe" /C ""$SYSDIR\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq %USERNAME%""` ; plant:installer-asks-close
+        nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq $etiudaAccount""` ; plant:installer-asks-close
         Pop $R8
       ${Else}
         StrCpy $R7 20
+        ${If} $installMode == "all"
+          StrCpy $R4 "other"
+        ${EndIf}
       ${EndIf}
     ${EndIf}
     IntOp $R7 $R7 + 1
@@ -813,14 +820,24 @@
       ${If} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$R9" /SD IDCANCEL IDRETRY`
         StrCpy $R7 0
       ${Else}
-        !ifmacrodef etiudaFailLog
-          !insertmacro etiudaFailLog 1618 "${APP_EXECUTABLE_FILENAME} was still running" "none"
-        !endif
         # The installer's files staged beside the install go with it (etiudaStageAbort, below; Studio's too).
+        ${If} $R4 == "other"
+          !ifmacrodef etiudaFailLog
+            !insertmacro etiudaFailLog 30 "${APP_EXECUTABLE_FILENAME} was open in another person's session" "none"
+          !endif
+          !ifmacrodef etiudaStageAbort
+            !insertmacro etiudaStageAbort
+          !endif
+          SetErrorLevel 30 # plant:other-person-code
+          Quit
+        ${EndIf}
+        !ifmacrodef etiudaFailLog
+          !insertmacro etiudaFailLog 31 "${APP_EXECUTABLE_FILENAME} was still running" "none"
+        !endif
         !ifmacrodef etiudaStageAbort
           !insertmacro etiudaStageAbort
         !endif
-        SetErrorLevel 1618
+        SetErrorLevel 31 # plant:not-closed-code
         Quit ; plant:installer-gives-up
       ${EndIf}
     ${Else}
@@ -1014,6 +1031,21 @@
   ${EndIf}
   !endif
 
+  # AN UPDATE DOWNLOADED FROM INSIDE THE PROGRAM goes with it, whatever is kept: the setup waits in the person's own local folder, outside the
+  # data step's folders, and never where the uninstall is an update's own (shell/updates/updates.cjs). With administrator rights it goes from
+  # the person's instance alone, for that folder is theirs to make a link of; none reached, it is left.
+  !ifdef APP_PACKAGE_NAME
+  ${IfNot} ${isUpdated} # plant:updates-cleared
+    ${If} $installMode == "all"
+      Push $R9
+      !insertmacro etiudaAsUser etiudaUpdatesRun
+      Pop $R9
+    ${Else}
+      !insertmacro etiudaUpdatesClear
+    ${EndIf}
+  ${EndIf}
+  !endif
+
   # THE DESK'S OWN DATA STEP. A build with its own Remove my data step (Studio, packaging/installer-pages.nsh
   # un.RemoveUserData, with its own keep list) defines OWN_UNINSTALL_DATA_STEP, so the copy cut from here into its
   # hooks emits none of it: no $RemoveMyData or un.ClearDeskFolder it never declares, and none of the desk's keep rules.
@@ -1137,7 +1169,7 @@ Var etiudaWholeWhy
 # unelevated instance that started it, as the person whose copy is open (etiudaAsUser): $INSTDIR's program, else the
 # copy that person's HKCU names, read there, else the staged one; the copy that runs speaks its own single-instance
 # handshake, and the staged one, this build, leaves at once as a first instance (tests/silent-update-desk.js 1152n).
-# Unreachable, nothing is asked, and the USERNAME-filtered taskkill and 1618 follow. A run started elevated starts no program
+# Unreachable, nothing is asked, and the USERNAME-filtered taskkill and 31 follow. A run started elevated starts no program
 # and leaves the close to that taskkill; the person's own run asks $INSTDIR's program, else the staged one, never HKCU's.
 !macro etiudaAskCloseRun
   ${If} $R4 == ""
@@ -1291,22 +1323,13 @@ Var etiudaWholeWhy
   ${EndIf}
 !macroend
 
-# A run that ends before the swap takes back what it wrote: the staged folder, and the setup copy installApplicationFiles
-# left for an updater this product does not have (customInstall takes it back on success). The installed copy is untouched.
+# A run that ends before the swap takes back what it wrote, the staged folder. The installed copy is untouched.
 !macro etiudaStageAbort
   ${If} $etiudaStage != ""
     SetOutPath $PLUGINSDIR
     !insertmacro etiudaRemoveTree "$etiudaStage"
     !insertmacro etiudaStageLeft
   ${EndIf}
-  ${if} $installMode == "all"
-    SetShellVarContext current
-  ${endif}
-  Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
-  RMDir "$LOCALAPPDATA\${UPDATER_CACHE_DIR}"
-  ${if} $installMode == "all"
-    SetShellVarContext all
-  ${endif}
 !macroend
 
 # A RUN NSIS ITSELF ENDS is caught here, its own code logged and left as the exit code: a section aborted (a file NSIS could not
@@ -2219,18 +2242,32 @@ FunctionEnd
   Pop $R0
 !macroend
 
+# An update's downloads, in the local folder of the account this runs as; run as the person (etiudaAsUser) from an all-users uninstall.
+!macro etiudaUpdatesClear
+  Push "$LOCALAPPDATA\${APP_PACKAGE_NAME}\updates"
+  Call un.etiudaRemoveTree
+  RMDir "$LOCALAPPDATA\${APP_PACKAGE_NAME}"
+!macroend
+!macro etiudaUpdatesRun
+  SetShellVarContext current
+  !insertmacro etiudaUpdatesClear
+  SetShellVarContext all
+  StrCpy $R9 "ran"
+!macroend
+
 # THE DESK'S OWN INIT AND PAGES START AT THIS HEADING. Studio's cut of this file (installerHooksFrom in its src/engine.mjs) runs from
 # the top to here, less each bare !ifdef BUILD_UNINSTALLER block outside a macro: the hooks, the swap and the hand-off reach its build.
 
 # ONE SETUP AT A TIME. electron-builder's guard (installer.nsi) refuses a second copy only on ERROR_ALREADY_EXISTS, and a mutex
 # an elevated copy holds answers an unelevated one ERROR_ACCESS_DENIED, which that guard lets through; this refuses on either, as
-# the guard does: the running copy brought forward, exit 1618. The inner, elevated half of a run is that run, and is let be.
+# the guard does: the running copy brought forward, exit 1618. The name is Global\, since a deployment tool's run and a person's are in
+# two sessions. The inner, elevated half of a run is that run, and is let be.
 !macro etiudaOneSetup
   ${IfNot} ${UAC_IsInnerInstance}
     Push $0
     Push $1
     Push $2
-    System::Call 'kernel32::CreateMutex(p 0, i 0, t "${APP_GUID}.etiuda-setup") p .r1 ?e'
+    System::Call 'kernel32::CreateMutex(p 0, i 0, t "Global\${APP_GUID}.etiuda-setup") p .r1 ?e'
     Pop $0
     ${If} $0 = 183
     ${OrIf} $0 = 5 # plant:one-setup-denied

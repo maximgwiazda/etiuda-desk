@@ -235,7 +235,7 @@ function loadShell(opts) {
   const shellAt = path.join(o.app || APP, "shell"), given = new Map(shellFiles(o.src || SRC).slice(1));
   const ownModule = n => { const m = { exports: {} };
     const part = path.dirname(n) === shellAt && given.get(path.basename(n));
-    new Function("require", "module", "exports", "__dirname", "__filename", (o.ownSrc && o.ownSrc[path.basename(n)]) || part || realFs.readFileSync(n, "utf8"))(fakeRequire, m, m.exports, path.dirname(n), n);
+    new Function("require", "module", "exports", "__dirname", "__filename", (o.ownSrc && o.ownSrc[path.basename(n)]) || part || realFs.readFileSync(n, "utf8"))(x => fakeRequire(/^\.\.?\//.test(x) ? path.join(path.dirname(n), x) : x), m, m.exports, path.dirname(n), n);
     return m.exports; };
   const fakeRequire = n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? fs : n === "node:child_process" ? cp
     : (o.relay && typeof n === "string" && (n.endsWith(path.join("relay", "channel.cjs")) || n.endsWith("relay/channel.cjs"))) ? o.relay
@@ -560,9 +560,9 @@ try {
       const res = S.api.handleUpdateClose([fakeWin]);
       const existsOnReturn = realFs.existsSync(tf);
       const contentOnReturn = existsOnReturn ? realFs.readFileSync(tf) : null;
-      check(res === true && existsOnReturn && contentOnReturn && contentOnReturn.length > 0,
+      check(!!res && res.closed === true && existsOnReturn && contentOnReturn && contentOnReturn.length > 0,
         "1o a tabs file written through handleUpdateClose is whole on disk when the function returns: handled "
-        + res + ", exists " + existsOnReturn + ", size " + (contentOnReturn ? contentOnReturn.length : 0));
+        + JSON.stringify(res) + ", exists " + existsOnReturn + ", size " + (contentOnReturn ? contentOnReturn.length : 0));
     }
 
     // 1p: a refused write in saveDeskFile reaches its caller
@@ -1299,7 +1299,7 @@ try {
   /* Some channels refuse with a neutral answer their caller can read as one: the host's empty description, the picker's "null", no tab
      removed, and a Reset's wait that is not known. */
   const NEUTRAL = { "etiuda:host": v => !!v && v.catalogFolder === "" && v.catalogFile === "" && v.backdrop === null,
-                    "etiuda:tabs-removed": v => v === 0, "etiuda:reset-send": v => !!v && JSON.stringify(v) === '{"waits":"unknown"}',
+                    "etiuda:tabs-removed": v => v === 0, "etiuda:update-act": v => v === "no", "etiuda:reset-send": v => !!v && JSON.stringify(v) === '{"waits":"unknown"}',
                     "etiuda:pick-find": v => v === "null", "etiuda:pick-intent": v => v === "null", "etiuda:pick-lang": v => v === "null", "etiuda:pick-rows": v => v === "null", "etiuda:pick-tab": v => v === "null", "etiuda:pick-who": v => v === "null" };
   const refusal = (v, ch) => v === undefined || v === null || v === false || v === "" || v === "[]"
     || (Array.isArray(v) && v.length === 0) || (!!v && typeof v === "object" && v.ok === false)
@@ -1313,7 +1313,7 @@ try {
     "etiuda:desk-reset": [true], "etiuda:history-put": ["0123456789abcdef0123456789abcdef01234567", "cat.ec"], "etiuda:history-read": ["0123456789abcdef0123456789abcdef01234567", "cat.ec"],
     "etiuda:hotkey-hold": [true], "etiuda:hotkey-set": ["Control+Shift+Space"], "etiuda:link-click": ["https://example.com/"], "etiuda:pick-bubble": [{ op: "open", rowTop: 1, rowBottom: 20 }],
     "etiuda:pick-ready": [120], "etiuda:pick-reword": [{ text: "Hello", how: "shorter" }], "etiuda:proxy-answer": [1, "user", "word"], "etiuda:search-rank": ["lamp"],
-    "etiuda:signin": ["google"], "etiuda:signin-click": ["google"], "etiuda:signin-door": [0], "etiuda:signin-join": [0], "etiuda:signin-left-seen": [[1700000000000]], "etiuda:signin-own": [0], "etiuda:signin-rejoin": [0],
+    "etiuda:signin": ["google"], "etiuda:update-act": ["download"], "etiuda:signin-click": ["google"], "etiuda:signin-door": [0], "etiuda:signin-join": [0], "etiuda:signin-left-seen": [[1700000000000]], "etiuda:signin-own": [0], "etiuda:signin-rejoin": [0],
     "etiuda:size-set": [100], "etiuda:window": ["quit"], "etiuda:write-own-save": ["replies.json", "{}"], "etiuda:write-catalog-save": ["{}", ""] };
   const audit = async (src, frame) => {
     const S = loadShell({ src: marked(src) });
@@ -1957,7 +1957,8 @@ try {
     const told = async (maximized, src) => {
       const steps = [], ev = {};
       let shown = false, maxed = false;
-      const wc = anything({ send: ch => steps.push("send " + ch) });
+      /* The update says its state at the start, with no window to be shown for it. */
+      const wc = anything({ send: ch => { if (ch !== "etiuda:update") steps.push("send " + ch); } });
       const window = o => anything({ isDestroyed: () => false, webContents: wc, isMinimized: () => false, isMaximized: () => maxed,
         isVisible: () => shown, isSnapped: () => false, getBounds: () => ({ x: o.x, y: o.y, width: o.width, height: o.height }),
         getNormalBounds: () => ({ x: o.x, y: o.y, width: o.width, height: o.height }), setBounds: () => {},
@@ -1996,7 +1997,7 @@ try {
     const firstOf = async (order, how) => {
       const steps = [], ev = {}, wev = {}, clock = fakeClock(), o2 = how || {};
       let shown = false;
-      const wc = anything({ send: ch => steps.push("send " + ch), once: (k, fn) => { (wev[k] = wev[k] || []).push(fn); },
+      const wc = anything({ send: ch => { if (ch !== "etiuda:update") steps.push("send " + ch); }, once: (k, fn) => { (wev[k] = wev[k] || []).push(fn); },
         on: (k, fn) => { (wev[k] = wev[k] || []).push(fn); } });
       const window = o => anything({ isDestroyed: () => false, webContents: wc, isMinimized: () => false, isMaximized: () => false,
         isVisible: () => shown, isSnapped: () => false, getBounds: () => ({ x: o.x, y: o.y, width: o.width, height: o.height }),
