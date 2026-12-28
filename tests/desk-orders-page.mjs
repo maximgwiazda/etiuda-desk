@@ -702,7 +702,7 @@ const PLANTS = {
   op20: ["libraryOpenedFor.add(l.team);", "return;"],
   op21: ["} else if (manyMayStand() && !otherUp(null)) openManyBubble(l);", "} else if (!otherUp(null)) openManyBubble(l);"],
   op22: ["if (first || known.size !== size) {", "if (false) {"],
-  op23: ["if (wholeThingEmpty() && (l.awaitsEdition || !size)) return;", ""],
+  op23: ["if (wholeThingEmpty() && l.awaitsEdition) return;", ""],
 };
 const wanted = k => !process.argv[2] || process.argv.slice(2).indexOf(k) >= 0;
 async function plant(k, from, to) {

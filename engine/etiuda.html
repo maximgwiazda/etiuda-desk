@@ -48178,7 +48178,7 @@ What is typed here stays in this browser.`;
       lsSet(TOLD_KEY, JSON.stringify(told2));
     }
     if (first || lsGet("eNotifyCatalogOff") === "1" || teamOrder() || arriving) return;
-    if (wholeThingEmpty() && (l.awaitsEdition || !size)) return;
+    if (wholeThingEmpty() && l.awaitsEdition) return;
     for (const f of fresh) {
       const lead = l.lead || "";
       const title = lead ? t("A new catalog from {LEAD}").split("{LEAD}").join(lead) : t("A new catalog from the team leader");
