@@ -1060,8 +1060,8 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     a = merge(MA, 700, a, pc, placed(b, MB));
     startsOn(priced(5, 18)); layStored(lib.layerText(a.after, LK)); PK.savePack();
     const stands = [(PK.pack.overrides["c-a"] || {}).en, (PK.pack.intentOverrides["t:t-rep"] || {}).en].join(), said = await overOf();
-    /* An item that arrives with no record beside its edit. */
-    startsOn(priced(5, 18)); layStored(lib.layerText({ ["k:" + LK + "#overrides/c-a"]: JSON.stringify({ en: "Second words." }) }, LK)); PK.savePack();
+    /* An edit saved with no record beside it, taken by the other computer. */
+    startsOn(priced(5, 18)); layStored(lib.layerText(lib.localItems({ [LK]: JSON.stringify({ overrides: { "c-a": { en: "Second words." } } }) }), LK)); PK.savePack();
     const seen = who => sha => lib.markItems({ key: LK, pack: JSON.stringify(Object.assign({}, PK.pack, { editOver: { "c-a": { r: 5, was: { en: "x" }, seen: who } } })) });
     const kept = JSON.stringify(seen({ en: "1" })()) === JSON.stringify(seen({ en: "2" })());
     const rows = lib.localItems({ [LK]: JSON.stringify(Object.assign({}, PK.pack, { editOver: { "c-a": { r: 5, was: { en: "x" } } } })) });
@@ -1076,7 +1076,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   const got60 = await parted(SY);
   const want60 = ["Second words.,mending again", JSON.stringify({ cards: { "c-a": { r: 4, was: { "body.en": "It costs 14." } } }, tags: { "t-rep": { r: 4, was: { "clause.en": "repair 14" } } } }),
     JSON.stringify({ cards: { "c-a": { r: null, was: { "body.en": null } } } })];
-  check("60 words written again on a computer that is behind keep the record of what they were written over through the sync, an edit arriving without one is sent as not known, and a Keep mine is no change that waits",
+  check("60 words written again on a computer that is behind keep the record of what they were written over through the sync, an edit saved without one arrives as not known, and a Keep mine is no change that waits",
     JSON.stringify(got60.slice(0, 3)) === JSON.stringify(want60) && got60[3], JSON.stringify(got60));
   if (!PLANTS_ON) console.log("  SKIP 60p lifting plant:record-rides turns 60 red (ETIUDA_PLANTS=off)");
   else {

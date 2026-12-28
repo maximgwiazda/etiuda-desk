@@ -516,7 +516,10 @@ async function main() {
     b.edit();
     a.down.on = false; b.down.on = false;
     await settle(a, b);
-    const want = { overrides: { c1: { t: "one, from a" }, c2: { t: "two, from b" }, c3: { t: "b's own" } }, cardOrder: ["c1", "c2"], hidden: ["c9"] };
+    /* These edits were stored with no record of what they were written over, which the sync hands on as not known. */
+    const unknown = { r: null, was: { t: null } };
+    const want = { overrides: { c1: { t: "one, from a" }, c2: { t: "two, from b" }, c3: { t: "b's own" } }, cardOrder: ["c1", "c2"], hidden: ["c9"],
+      editOver: { c1: unknown, c2: unknown, c3: unknown } };
     const norm = t => { try { const j = JSON.parse(t); return JSON.stringify(Object.keys(j).sort().reduce((o, k) => (o[k] = j[k], o), {})); } catch { return null; } };
     const same = norm(a.desk.keys[L]) === norm(JSON.stringify(want)) && norm(b.desk.keys[L]) === norm(JSON.stringify(want));
     const none = a.kept.length === 0 && b.kept.length === 0;

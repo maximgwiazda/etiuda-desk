@@ -95,6 +95,12 @@ const CAT = "cat/", CAT_FIELD = /^(catLabels(Pl|:[^/#[]+)?|catIcons|catColors|ca
    that stood could lose its record, and the next save would record the team's newer text as what it was written over. */
 const OVER = "~over", PAIRED = { overrides: "editOver", intentOverrides: "intentOver" }; /* plant:record-rides */
 const RECORDS = Object.values(PAIRED);
+/* An edit saved without a record was written over nobody knows what, and leaves saying so: left bare, the computer that takes it would
+   record the team's text of the day. It names the fields a save would keep, so the desk that takes it writes the same item back. */
+function unknownOver(edit) {
+  const keys = Object.keys(edit).filter(k => k !== "changedAt" && k !== "nextWas");
+  return keys.length ? { [OVER]: { r: null, was: Object.fromEntries(keys.map(k => [k, null])) } } : null; /* plant:record-unknown */
+}
 /* An item's value without its record, which by itself is no change that waits; `countHashes` notes that hash beside the item's own,
    under a name no item has. */
 const BARE = "\u0001";
@@ -133,13 +139,14 @@ function fieldsOf(text) {
   for (const f of Object.keys(j).sort()) {
     if (f.indexOf("/") >= 0 || f.indexOf("#") >= 0 || f.indexOf("[") >= 0) return null;
     if (RECORDS.indexOf(f) >= 0) continue;
-    const over = has(PAIRED, f) && plain(j[PAIRED[f]]) ? j[PAIRED[f]] : null;
+    const pair = has(PAIRED, f) ? PAIRED[f] : "", over = pair && plain(j[pair]) ? j[pair] : null;
+    const beside = (k, v) => !pair || !plain(v) ? v : Object.assign({}, v, over && has(over, k) ? { [OVER]: over[k] } : unknownOver(v));
     if (f === "removedCats" && Array.isArray(j[f]) && j[f].every(k => typeof k === "string" && k)) { for (const k of j[f]) cat(k)[f] = true; continue; }
     if (CAT_FIELD.test(f) && plain(j[f]) && Object.keys(j[f]).length) { for (const k of Object.keys(j[f])) cat(k)[f] = j[f][k]; continue; }
     const set = membersOf(f, j[f]);
     if (set) { for (const id of Object.keys(set)) out[f + MEMBER + id] = set[id]; }
     else if (plain(j[f]) && Object.keys(j[f]).length) {
-      for (const k of Object.keys(j[f])) out[f + "/" + k] = JSON.stringify(over && has(over, k) && plain(j[f][k]) ? Object.assign({}, j[f][k], { [OVER]: over[k] }) : j[f][k]);
+      for (const k of Object.keys(j[f])) out[f + "/" + k] = JSON.stringify(beside(k, j[f][k]));
     }
     else out[f] = JSON.stringify(j[f]);
   }
@@ -175,12 +182,10 @@ function layerText(items, key) {
   for (const f of Object.keys(PAIRED)) {
     for (const k of Object.keys(plain(out[f]) ? out[f] : {})) {
       if (!plain(out[f][k])) continue;
-      const edit = Object.assign({}, out[f][k]);
-      let rec = edit[OVER];
+      const edit = Object.assign({}, out[f][k]), rec = edit[OVER];
       delete edit[OVER];
       out[f][k] = edit;
-      /* An edit that arrives without its record was written over nobody knows what. */
-      if (!plain(rec)) rec = { r: null, was: Object.fromEntries(Object.keys(edit).map(x => [x, null])) }; /* plant:record-unknown */
+      if (!plain(rec)) continue;
       if (!plain(out[PAIRED[f]])) out[PAIRED[f]] = Object.create(null);
       out[PAIRED[f]][k] = rec;
     }
