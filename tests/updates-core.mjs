@@ -280,6 +280,13 @@ const CASES = {
     const g = rig(L); if (!await g.ready()) return false; await g.u.act("restart"); g.again(next("2.0.1")); await g.u.start(); g.u.opened(); await rest(60); g.outcome({ code: 0, stage: "ended" });
     return until(() => { try { return !!g.recorded().opened; } catch { return false; } }, 1500);
   }, [["update-opened-late"]]],
+  alone: ["a helper ended while its setup works: the program stays covered and refuses the setup's close, for a minute from its first request; once the setup has ended it goes on", async L => {
+    const g = rig(L); if (!await g.ready()) return false; let runs = true, t = 1000; const busy = { now: () => t, fs: Object.assign({}, fs, { openSync: (f, how, ...a) => { if (runs && how === "r+" && String(f).endsWith("setup.exe")) throw Object.assign(new Error("busy"), { code: "EBUSY" }); return fs.openSync(f, how, ...a); } }) };
+    const closes = async () => { const got = [g.is() + " " + g.u.refuses()]; t += 59000; got.push(g.u.refuses()); t += 2000; got.push(g.u.refuses()); return got.join(); };
+    g.again(busy); await g.u.start(); await g.u.act("restart"); const before = g.u.refuses(); g.spawned[0].c.stdout.emit("data", "checked\nstarted\n"); g.spawned[0].c.emit("exit", 1); await rest(80); const a = await closes();
+    fs.unlinkSync(path.join(g.up, "2.0.1", "helper.exe")); g.again(busy); await g.u.start(); await rest(60); const b = await closes(); runs = false; await until(() => g.is() !== "preparing", 3000);
+    return !before && a === "preparing true,true,false" && b === a && g.is() === "refused" && g.cause() === "failed" && !g.u.refuses() && g.kept().asked === null;
+  }, [["update-helper-exit"], ["update-setup-runs", "    return false;"], ["update-refuses", "      return true;"]]],
   /* ---- the next start ---- */
   installed: ["the new version's first start says so once and is the newest, its page still to be opened, tells the helper it opened, and clears the setup once the helper lets go", async L => {
     const g = rig(L); if (!await g.ready()) return false; await g.u.start(); await g.u.act("restart"); g.outcome({ code: 0, stage: "ended" }); const dir = path.join(g.up, "2.0.1"); let held = true;

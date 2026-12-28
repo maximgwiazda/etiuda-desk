@@ -752,6 +752,13 @@ async function tabsLeg() {
   const answered = S => { S.T.setup(); pageSaid(S); return S.T.win(); };
   const still = r => r.held === true && r.hid === 0 && r.asks === 0;
   const typingHeld = ud => { const at = path.join(ud, "typing.json"); fs.writeFileSync(at, "held"); hold(at); return at; };
+  /* Its helper gone, the setup would close a program nobody opens again: its request and the closes of the window are refused, and the tray's Quit is not. */
+  { const refusing = "\nupdatesMade = { state: () => ({ is: \"preparing\" }), refuses: () => true }; __test.T.ends = () => { updatesMade.refuses = () => false; };";
+    const S6 = boot(scratch("tabs"), { tail: asking + refusing }); S6.ask("etiuda:desk"); S6.T.seated(true); S6.T.whose(WHO_A); S6.ask("etiuda:session", "get", "eSessionTabs"); S6.T.typingBack();
+    S6.T.setup(); pageSaid(S6); const no1 = S6.T.press({}), no2 = S6.T.press({}, true); await rest(50);
+    const kept6 = S6.T.win(); S6.T.press({ etiudaQuitAsked: true }); await rest(50); const quits6 = S6.T.win().closes;
+    S6.T.ends(); S6.T.setup(); pageSaid(S6); const after6 = S6.T.win().closes;
+    check(kept6.closes === 0 && kept6.asked === 0 && still(no1) && still(no2) && quits6 === 1 && after6 === 2, "a setup whose helper has gone is refused its close, the tray's Quit goes on, and past the refusal closing works: " + brief({ kept6, no1, no2, quits6, after6 })); }
   { const ud = scratch("tabs");
     typingHeld(ud);
     const S = setup(ud, true, MAIN.replace("const UPDATE_HELD_MS = 5000", "const UPDATE_HELD_MS = 300"));
@@ -1193,6 +1200,8 @@ async function plantLegs() {
     ["tabs-typing-first", "tabs", "typingKept === typingHeld()", "true", "the tabs' file goes once typing.json holds"],
     ["tabs-unread", "tabs", "savedTabsLate(true)", "savedTabsLate(false)", "a page's word leaves the tabs' file while"],
     ["update-quits", "tabs", "updatePreparing()", "false", "while an update is made ready no close is a stay"],
+    ["update-refuses-ask", "tabs", "updateRefuses()", "false", "a setup whose helper has gone"],
+    ["update-refuses-close", "tabs", "!updateRefuses()", "true", "a setup whose helper has gone"],
     ["update-quits-tray", "tabs", "handleUpdateClose(null, updateLossStands()).closed", "true", "under the cover the tray's Quit"],
     ["update-no-picker", "tabs", "updatePreparing()", "false", "while an update is made ready quick replies"],
     ["update-quitting", "tabs", " || quitting", "", "a setup's request while the program is leaving"],

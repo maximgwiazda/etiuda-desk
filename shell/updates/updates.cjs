@@ -20,6 +20,7 @@ const LOOK_MS = 30 * 1000;                     // one look at the note, whole
 const RELOOK_MS = 8 * 1000;                    // the same at a press on Restart, which goes on without an answer
 const IDLE_MS = 60 * 1000;                     // a download that brings nothing for this long is cut
 const TELL_MS = 250;
+const REFUSE_MS = 60 * 1000;                   // a setup asks for about 20 seconds, and longer where each of its questions is slow
 const HELPER_POLL_MS = 1000, HELPER_POLL_MAX = 20 * 60;
 const SWEEP_AGAIN_MS = 60 * 1000;              // the helper holds its own copy for a while after a start
 const PLAN = "plan.json", OUTCOME = "outcome.json";
@@ -65,6 +66,7 @@ function createUpdates(o) {
   let way = null;                              // how a file is installed here: { act, all, args }
   let job = null, stopped = null;              // the download under way; why the last one stopped, { version, cause, need }
   let preparing = null;                        // the release a Restart is installing, until its end is known
+  let alone = false, refusedFrom = 0;          // the helper has gone and its setup works on; the setup's first request since
   let installed = false, pageUp = false, owed = "", starting = false;
 
   /* ---- what is kept ---- */
@@ -345,7 +347,7 @@ function createUpdates(o) {
   /* ---- the restart ---- */
   /* The program goes on: nothing was changed. "" where there is nothing to say but the state itself. */
   function goesOn(version, cause) {
-    preparing = null;
+    preparing = null; alone = false; refusedFrom = 0;
     try { o.mayLose(false); } catch { /* nothing was held */ }
     if (cause === "check") { stopped = { version, cause: "check", need: 0 }; cause = ""; }
     const change = { asked: null, outcome: cause ? { version, cause } : null };
@@ -391,7 +393,7 @@ function createUpdates(o) {
     } catch (e) { return goesOn(off.version, e && e.code === "ENOSPC" ? "space" : "failed"); }
   }
   function runHelper(helper, plan, dir, off) {
-    let over = false, checked = false, line = "", child = null, limit = null;
+    let over = false, checked = false, line = "", child = null, limit = null, poll = null;
     const end = cause => {
       if (over) return;
       over = true;
@@ -413,21 +415,37 @@ function createUpdates(o) {
         if (m) end(causeOf({ stage: "ended", code: Number(m[1]) }, false));
       }
     });
-    child.on("close", () => { const out = outcomeIn(off.version); end(out ? causeOf(out, false) : checked ? "failed" : "blocked"); }); /* plant:update-helper-gone */
+    /* A helper that ended without a record while its setup works on leaves the program covered until the setup has ended too. */
+    const ended = () => {
+      if (over) return;
+      const out = outcomeIn(off.version);
+      clearT(poll);
+      alone = !out && setupRuns(off.version);
+      if (alone) { checked = true; poll = later(ended, HELPER_POLL_MS); return; }
+      end(out ? causeOf(out, false) : checked ? "failed" : "blocked");
+    };
+    child.on("close", ended); /* plant:update-helper-gone */
+    /* The setup holds the helper's output open after it, so no close is heard then; what the helper said is still to be read at its exit. */
+    child.on("exit", () => { clearT(poll); poll = later(ended, TELL_MS); }); /* plant:update-helper-exit */
     if (child.unref) child.unref();
   }
 
   /* ---- the start ---- */
-  /* A helper's copy that cannot be opened for writing is running. */
-  function helperRuns(version) {
-    try { F.closeSync(F.openSync(path.join(dirOf(version), path.basename(o.helper)), "r+")); return false; } catch (e) { return e.code !== "ENOENT"; }
+  /* A program that cannot be opened for writing is running. */
+  const runs = f => { try { F.closeSync(F.openSync(f, "r+")); return false; } catch (e) { return e.code !== "ENOENT"; } };
+  const helperRuns = version => runs(path.join(dirOf(version), path.basename(o.helper)));
+  function setupRuns(version) {
+    let plan = null;
+    try { plan = obj(JSON.parse(F.readFileSync(path.join(dirOf(version), PLAN), "utf8"))); } catch { return false; }
+    return !!plan && !!text(plan.setup) && runs(plan.setup); /* plant:update-setup-runs */
   }
   function releaseOf(version) { const off = standing(); return off && off.version === version ? off : { version, released: "", file: { size: 0 } }; }
   /* The last Restart's end, where the version it asked for is not the one running. Its setup may still be at work: the program was opened by
      hand meanwhile, and the helper's record is waited for. */
   function settleAsked(version, left) {
-    const out = outcomeIn(version);
-    if (!out && left > 0 && helperRuns(version)) { preparing = preparing || releaseOf(version); later(() => settleAsked(version, left - 1), HELPER_POLL_MS); return; } /* plant:update-still-running */
+    const out = outcomeIn(version), helper = !out && helperRuns(version);
+    alone = !out && !helper && setupRuns(version);
+    if ((helper || alone) && left > 0) { preparing = preparing || releaseOf(version); later(() => settleAsked(version, left - 1), HELPER_POLL_MS); return; } /* plant:update-still-running */
     sayOpened();
     const cause = out ? causeOf(out, true) : "failed", off = standing();
     if (cause === "check" && off && off.version === version) dropFile(here(off).at).then(() => goesOn(version, cause));
@@ -490,6 +508,13 @@ function createUpdates(o) {
     state, act, start, look: ms => lookNow(ms),
     /* The page is up: what the helper waits for is said, once. */
     opened() { pageUp = true; sayOpened(); },
+    /* Whether the setup's close is refused now: its helper has gone, so nobody would open the program again. It gives up by itself, with
+       nothing changed; from REFUSE_MS after its first request closing works as ever. */
+    refuses() {
+      if (!alone) return false;
+      if (!refusedFrom) refusedFrom = now();
+      return now() - refusedFrom < REFUSE_MS; /* plant:update-refuses */
+    },
     /* The page about the offered release, or the running one just installed, in `lang`; "" where there is none. */
     pageUrl(lang) {
       const s = state(), about = s.is === "newest" ? o.version() : s.version;

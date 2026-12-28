@@ -16,7 +16,7 @@ if (process.platform !== "win32") { console.log("update-helper: Windows only, no
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), SRC = fs.readFileSync(path.join(ROOT, "shell", "updates", "update-helper.cs"), "utf8");
 const CSC = path.join(process.env.WINDIR || "C:/Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
 if (!fs.existsSync(CSC)) { console.log("update-helper: no C# compiler here, so no verdict"); process.exit(78); }
-const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off", EXPECTED = 14 + (PLANTS_OFF ? 0 : 3);
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off", EXPECTED = 15 + (PLANTS_OFF ? 0 : 3);
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-update-helper-"));
 let asserted = 0, failed = 0;
 function check(ok, line) { asserted++; if (!ok) failed++; console.log((ok ? "  ok   " : "  FAIL ") + line); }
@@ -111,9 +111,16 @@ try {
     try { own.kill(); } catch { /* ended */ }
     check(ready && went === "done" && covered === "preparing" && s.is === "refused" && s.cause === "not-closed" && left === 0 && g.runs().length === 1, "uh13 the state machine and the helper together: covered from the press, then ready again with its cause, and the helper gone: " + [ready, went, covered, s.is, s.cause, left].join(" "));
 
+    /* The helper is ended from outside while the setup works: the setup holds the pipe, so only the helper's exit is heard. */
+    const dir = path.join(up, "2.0.1"), wait = path.join(dir, "wait.txt"), ran = path.join(dir, "ran.txt"), hold = () => { fs.writeFileSync(wait, ""); try { fs.unlinkSync(ran); } catch { /* none */ } };
+    hold(); let cut = null; const lone = made("2.0.0", { spawn: (...a) => (cut = spawn(...a)) });
+    await lone.start(); lone.opened(); const pressed = await lone.act("restart"); await until(() => fs.existsSync(ran)); const calm = lone.refuses(); cut.kill(); await until(() => lone.refuses()); await rest(1500);
+    const mid = [lone.state().is, lone.refuses()].join(); fs.unlinkSync(wait); await until(() => lone.state().is !== "preparing"); const after = lone.state();
+    check(pressed === "done" && !calm && mid === "preparing,true" && after.is === "refused" && after.cause === "failed" && !lone.refuses(), "uh15 the helper ended while the setup works: still covered and the setup's close refused, until the setup has ended: " + [pressed, calm, mid, after.is, after.cause].join(" "));
+
     /* The program is quit while the setup works: it installs, the new one is opened once, and says it is installed. */
-    const dir = path.join(up, "2.0.1"), wait = path.join(dir, "wait.txt"), last = g.alone(); await until(() => g.runs().length === 2);
-    fs.writeFileSync(path.join(dir, "code.txt"), "0"); fs.writeFileSync(wait, ""); try { fs.unlinkSync(path.join(dir, "ran.txt")); } catch { /* none */ }
+    const last = g.alone(); await until(() => g.runs().length === 2);
+    fs.writeFileSync(path.join(dir, "code.txt"), "0"); hold();
     let child = null; const quits = made("2.0.0", { spawn: (...a) => { child = spawn(...a); const pid = child.pid; started.add(pid); kids.push(new Promise(d => child.on("exit", code => { started.delete(pid); d(code); }))); return child; } });
     await quits.start(); quits.opened(); const again = await quits.act("restart"); await until(() => fs.existsSync(path.join(dir, "ran.txt")));
     child.stdout.destroy(); last.kill(); await rest(300); fs.unlinkSync(wait); await until(() => g.runs().length === 3);

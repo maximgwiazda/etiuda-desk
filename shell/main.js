@@ -8570,6 +8570,7 @@ function handleUpdateClose(wins, mayLose) {
    UPDATE_SAY_MS is taken at what it last said. The window is held from the request, and after it only where a write did not happen. */
 function updateAsked() {
   if (updateAsking || quitting) return; /* plant:update-quitting */
+  if (typeof updateRefuses === "function" && updateRefuses()) return; /* plant:update-refuses-ask */
   const until = Date.now() + UPDATE_HELD_MS, win = deskWindow(), wc = win && win.webContents;
   if (updateLossStands() || branchSealable()) updateHeldUntil = until;
   let timer = null;
@@ -8784,7 +8785,7 @@ function closeHeld(win, e) {
   if (typeof updatePreparing === "function" && updatePreparing() /* plant:update-quits */
     && !(win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose || win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back))) {
     e.preventDefault();
-    setImmediate(updateQuits, win);
+    if (win.etiudaQuitAsked || !updateRefuses()) setImmediate(updateQuits, win); /* plant:update-refuses-close */
     return true;
   }
   if (!win.etiudaQuitAsked && updateLossStands() && !branchSealable()) return false;
@@ -16193,6 +16194,8 @@ function updates() {
 }
 /* From a Restart to its end: quick replies stay shut, and a close or a quit asks nothing. */
 function updatePreparing() { return !!updatesMade && updatesMade.state().is === "preparing"; }
+/* The setup's close is refused where nobody is left to open the desk again (updates.cjs). */
+function updateRefuses() { return !!updatesMade && updatesMade.refuses(); }
 /* A close or a Quit meanwhile keeps what is typed as the setup's own close does; where that is not written the window stays open. */
 function updateQuits(win) {
   if (!handleUpdateClose(null, updateLossStands()).closed) win.etiudaQuitAsked = false; /* plant:update-quits-tray */
