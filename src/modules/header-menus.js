@@ -16,7 +16,7 @@ import { hooks } from "./hooks.js";
 import { eHost, eHotkey, eHotkeyLabel, eOpenPicker } from "./host.js";
 import { esc } from "./esc.js";
 import { sxIcon } from "./sx-icons.js";
-import { openUpdatePage, syncUpdateOffer, wireUpdateOffer } from "./update-offer.js";
+import { syncUpdateOffer, wireUpdateOffer } from "./update-offer.js";
 import { syncOrgMark, wireOrgModel } from "./org-model.js";
 import { wireSignin } from "./signin.js";
 
@@ -90,7 +90,6 @@ function wireHeaderMenus(){
     else if(act==="pills"){ togglePills(); }
     else if(act==="picker"){ closeSettingsMenu(); eOpenPicker(); }
     else if(act==="quit"){ closeSettingsMenu(); const h=eHost(); if(h && typeof h.quit==="function") h.quit(); }
-    else if(act==="update-see"){ closeSettingsMenu(); openUpdatePage(); }
   };
   $("#moreBtn").onclick=e=>{
     e.stopPropagation();

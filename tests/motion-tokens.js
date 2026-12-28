@@ -14,8 +14,9 @@ const MODULES = "src/modules";
 const MOTION = "src/modules/motion.js";
 /* Timed by a script and drawn on a canvas, so no rule in the sheet can run them. */
 const SCRIPT_ONLY = new Set(["gather", "twinkle"]);
-/* Selectors allowed a keyframe that runs forever, each with its reason. None today. */
-const ENDLESS_OK = new Set([]);
+/* Selectors allowed a keyframe that runs forever, each with its reason.
+   .up-cover i>i: the update's preparing line, which has no known end and leaves with the program. */
+const ENDLESS_OK = new Set([".up-cover i>i"]);
 const TIMED = new Set(["transition", "transition-duration", "transition-delay",
                        "animation", "animation-duration", "animation-delay"]);
 
