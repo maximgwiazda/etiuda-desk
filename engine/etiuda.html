@@ -1267,7 +1267,7 @@ body.shed-segfold #seg::before{width:100%;transform:none}
 .up-cover i>i{width:34%;background:var(--accent);animation:up-run var(--m-nudge) ease-in-out infinite alternate}
 @keyframes up-fade{from{opacity:0}to{opacity:1}}
 @keyframes up-run{from{transform:translateX(0)}to{transform:translateX(194%)}}
-:root.e-still .up-cover i>i{width:100%}
+:root.e-still .up-cover i{display:none}
 body.pills-off .pills-slot{display:none}
 /* Ctrl/Cmd peeks the hidden pills. ONE declaration, because the peeked bar must be a
    plain flat bar BY CONSTRUCTION: syncPillsCollapse() clears pills-overflow whenever the
@@ -2878,12 +2878,27 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
 .stx-bad .ic{width:15px;height:15px;flex:none}
 @keyframes stxIn{from{color:transparent;text-shadow:0 0 2px transparent,0 0 4px transparent}}
 @keyframes stxVeil{from{opacity:0}}
-#stxEvent:not(:empty)::before,.stx-bad::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
+#stxEvent:not(:empty)::before,.stx-bad::before,#stxUpdate::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
   background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
   mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),
     linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 7px,#000 10px,#000 calc(100% - 10px),rgba(0,0,0,.75) calc(100% - 7px),rgba(0,0,0,.25) calc(100% - 3px),transparent);
   mask-composite:intersect}
-body.glass-off #stxEvent::before,body.glass-off .stx-bad::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+body.glass-off #stxEvent::before,body.glass-off .stx-bad::before,body.glass-off #stxUpdate::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* The update's line at the foot where no Menu is on show (update-offer.js): the signature's ink and patch, one line, only the act and
+   a cut sentence taking the pointer. The ghost holds the room of the longest the sentence gets while a download runs. */
+#stxUpdate{position:relative;display:flex;align-items:baseline;width:max-content;max-width:var(--stx-max,calc(100vw - 32px));white-space:pre;
+  color:color-mix(in srgb,var(--ink) 78%,transparent);text-shadow:0 0 2px var(--bg),0 0 4px var(--bg);font-variant-numeric:tabular-nums}
+#stx>:not(:empty)~#stxUpdate{margin-top:7px}
+#stxUpdate>*{flex:none}
+#stxUpdate>.sf-say{flex:0 1 auto;min-width:0;display:grid;grid-template-columns:max-content;overflow:hidden}
+.sf-say>span{grid-area:1/1}
+.sf-say>.sf-ghost{visibility:hidden}
+.sf-say.is-cut{pointer-events:auto}
+.sf-act{pointer-events:auto;margin:0 0 0 .45em;padding:0;border:0;background:none;font:inherit;color:inherit;text-shadow:inherit;
+  text-decoration:underline;text-underline-offset:3px;cursor:default}
+.sf-act:hover,.sf-act:focus-visible{color:var(--accent)}
+.sf-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+#stxUpdate.tight>.sf-cred,#stxUpdate.tight>.sf-lic{display:none}
 /* CUT TEXT FADES, IT DOES NOT END IN DOTS. An ellipsis is a character: it arrives in the
    reader's ink, mid-sentence, and says "cut" in the same voice as the words; one TYPED into a
    label is untouched. markCutText() decides, and it decides per SIDE - an unconditional mask
@@ -9333,19 +9348,19 @@ What is typed here stays in this browser.`;
   function mgGlideArm(card) {
     const head = card.querySelector(":scope > h2");
     const body = card.querySelector(":scope > .modal-body");
-    const foot = card.querySelector(":scope > .modal-actions");
+    const foot2 = card.querySelector(":scope > .modal-actions");
     const inv = "1 calc(1 / var(--mg-s))";
-    if (head && body && foot) {
+    if (head && body && foot2) {
       const box = card.getBoundingClientRect();
-      const hy = head.getBoundingClientRect(), by = body.getBoundingClientRect(), fy = foot.getBoundingClientRect();
+      const hy = head.getBoundingClientRect(), by = body.getBoundingClientRect(), fy = foot2.getBoundingClientRect();
       const Hh = hy.height, Ha = fy.height, Hb = by.height;
       const Bt = by.top - box.top, Fb = fy.top - box.top + Ha;
       const span = Fb - Bt + Hh;
       head.style.transformOrigin = "center top";
-      foot.style.transformOrigin = "center bottom";
+      foot2.style.transformOrigin = "center bottom";
       body.style.transformOrigin = "center top";
       head.style.setProperty("scale", inv);
-      foot.style.setProperty("scale", inv);
+      foot2.style.setProperty("scale", inv);
       body.style.setProperty("scale", inv);
       body.style.setProperty("translate", "0 calc(" + mgPx(Hh) + " * (1 / var(--mg-s) - 1))");
       body.style.setProperty("clip-path", "inset(0 0 max(0px, " + mgPx(Hb + Ha + Hh) + " - var(--mg-s) * " + mgPx(span) + ") 0)");
@@ -10053,7 +10068,7 @@ What is typed here stays in this browser.`;
     "Evaluation copy published without a licence. Ask the team leader for a licensed revision.": "Egzemplarz próbny opublikowany bez licencji. Należy poprosić lidera zespołu o wersję objętą licencją.",
     "Published from a Studio version its licence does not cover. Ask the team leader for a licensed revision.": "Opublikowano w Studiu, którego licencja nie obejmuje. Należy poprosić lidera zespołu o wersję objętą licencją.",
     "the version on this computer": "wersja na tym komputerze",
-    "Built on {DATE}": "z {DATE}",
+    "the version on this computer, built on {DATE}": "wersja na tym komputerze, z {DATE}",
     "New in this version": "Co nowego w tej wersji",
     "The team's catalog in revisions.": "Nowe wersje katalogu.",
     "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed.": "Gdy lider zespołu opublikuje nową wersję, wczytuje się ona między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło.",
@@ -10105,6 +10120,7 @@ What is typed here stays in this browser.`;
     "A paraphrase that is not saved will be lost.": "Niezapisana parafraza zostanie utracona.",
     "Paraphrases that are not saved will be lost: {N}.": "Niezapisane parafrazy zostaną utracone: {N}.",
     "Unsaved text will be lost.": "Niezapisany tekst zostanie utracony.",
+    "The downloaded file is gone; an antivirus may have removed it. Nothing was changed.": "Pobranego pliku już nie ma; mógł go usunąć antywirus. Nic się nie zmieniło.",
     "Version {VERSION} was not installed": "Wersja {VERSION} nie została zainstalowana",
     "About {GB} GB of free space is needed. Nothing was changed.": "Potrzeba około {GB} GB wolnego miejsca. Nic się nie zmieniło.",
     "Windows did not give permission. Nothing was changed, and the new version is still ready.": "Windows nie udzielił zgody. Nic się nie zmieniło, a nowa wersja jest nadal gotowa.",
@@ -12430,6 +12446,7 @@ What is typed here stays in this browser.`;
   var status_text_exports = {};
   __export(status_text_exports, {
     statusEvent: () => statusEvent,
+    statusFoot: () => statusFoot,
     statusPlace: () => place,
     statusProblem: () => statusProblem,
     statusSignature: () => statusSignature
@@ -12445,6 +12462,7 @@ What is typed here stays in this browser.`;
   var sig = false;
   var signed = false;
   var news = false;
+  var footed = false;
   var problems = /* @__PURE__ */ new Map();
   var said = /* @__PURE__ */ new Map();
   var eventEl = () => document.getElementById("stxEvent");
@@ -12547,8 +12565,20 @@ What is typed here stays in this browser.`;
     signed = true;
     whenUncovered(() => show(el, m, bold));
   }
+  function statusFoot(on) {
+    footed = !!on;
+    const el = eventEl();
+    if (!footed || !sig || !el) return;
+    clearTimeout(evTimer);
+    clearTimeout(evOut);
+    sig = false;
+    held = false;
+    el.classList.remove("on", "sig");
+    el.textContent = "";
+    evText = "";
+  }
   function show(el, m, bold) {
-    if (news) return;
+    if (news || footed) return;
     wire();
     place();
     sig = true;
@@ -23636,12 +23666,14 @@ What is typed here stays in this browser.`;
     const h = eHost();
     return h ? h.platform : "";
   };
-  var byHand = (s) => s.act === "folder" && platformNow() === "win32";
-  var quiet = (s) => s.is === "admin" || byHand(s);
   var refusedFolder = (s) => s.is === "refused" && s.cause === "folder";
+  var byHand = (s) => s.act === "folder" && platformNow() === "win32";
+  var quiet = (s) => s.is === "admin" || byHand(s) || refusedFolder(s);
   var stepOf = (s) => s.is === "stopped" ? "out" : s.is;
   var keyOf = (s) => stepOf(s) + "|" + s.version;
+  var goneAtRestart = (s) => s.is === "stopped" && s.cause === "gone";
   function stoppedWords(s) {
+    if (goneAtRestart(s)) return t("The downloaded file is gone; an antivirus may have removed it. Nothing was changed.");
     if (s.cause === "space") return put2(t("About {GB} GB of free space is needed."), { GB: gbOf(s.need) });
     if (s.cause === "check") return t("The file failed its check and was not used.");
     return t("The download did not finish.");
@@ -23684,7 +23716,7 @@ What is typed here stays in this browser.`;
           bar: true
         };
       case "stopped":
-        return { title: put2(t("Version {VERSION} was not downloaded"), V), line: stoppedWords(s), acts: [["download", t("Try again")]] };
+        return goneAtRestart(s) ? { title: put2(t("Version {VERSION} was not installed"), V), line: stoppedWords(s), acts: [get()] } : { title: put2(t("Version {VERSION} was not downloaded"), V), line: stoppedWords(s), acts: [["download", t("Try again")]] };
       case "ready":
         return {
           title: put2(t("Version {VERSION} is ready"), V),
@@ -23713,12 +23745,13 @@ What is typed here stays in this browser.`;
     }
   }
   var sentence = (x) => x && !/[.!?]$/.test(x) ? x + "." : x;
-  function aboutSays() {
-    const s = now, offer = updateOffered();
+  function aboutSays(of) {
+    const s = of || now, offer = updateOffered();
     let line, acts = [];
     const say = sayOf(s);
-    if (s.is === "admin") line = put2(t("Newest available: {VERSION}. An administrator installs it on this computer."), { VERSION: s.version });
-    else if (byHand(s) && s.is === "out" && !s.got) {
+    const known = refusedFolder(s);
+    if (s.is === "admin" || known && s.act !== "folder") line = put2(t("Newest available: {VERSION}. An administrator installs it on this computer."), { VERSION: s.version });
+    else if (known || byHand(s) && s.is === "out" && !s.got) {
       line = put2(t("Newest available: {VERSION}. On this computer it is installed by running its installer."), { VERSION: s.version });
       acts = say.acts;
     } else if (say) {
@@ -23727,7 +23760,7 @@ What is typed here stays in this browser.`;
     } else line = s.is === "newest" || s.is === "installed" ? t("This is the newest version.") : s.is === "none" ? t("No version newer than this build has been published.") : t("Whether a newer version exists could not be checked just now.");
     const see = offer || s.is === "installed" || s.is === "newest";
     const buttons = acts.map((a) => '<button type="button" class="btn" data-up="' + a[0] + '">' + esc(a[1]) + "</button>").join("") + (see ? '<button type="button" class="btn about-see" id="setUpdateSee" data-up="see" data-e-open="update" title="' + esc(t("Opens the page of this release")) + '">' + esc(t("See what's new")) + "</button>" : "");
-    return { line, offer, buttons, key: uiLang() + "|" + acts.map((a) => a[0] + a[1]).join() + (see ? "|see" : "") };
+    return { line, offer, buttons, act: acts[0] || null, key: uiLang() + "|" + acts.map((a) => a[0] + a[1]).join() + (see ? "|see" : "") };
   }
   function updateAbout() {
     return updateHost() ? aboutSays() : null;
@@ -23751,6 +23784,66 @@ What is typed here stays in this browser.`;
   function aboutFront() {
     const v = typeof document.querySelector === "function" ? document.querySelector(".about-ver") : null;
     return !!v && !!v.getClientRects && v.getClientRects().length > 0;
+  }
+  function menuOnShow() {
+    const b = $("#settingsBtn");
+    if (b && typeof b.getClientRects === "function" && !b.getClientRects().length) return false;
+    return true;
+  }
+  var foot = null;
+  function creditParts() {
+    const by = t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}", "2026"), who = /(\S+ \S+) ©/.exec(by);
+    return { by, who: who ? who[1] : "", app: t("Etiuda Desk"), version: E_VERSION, lic: t("Etiuda Source-Available Licence 1.0") };
+  }
+  function footHtml(c, act2) {
+    const name = c.who ? esc(c.by).replace(esc(c.who), "<b>" + esc(c.who) + "</b>") : esc(c.by);
+    return '<span class="sf-cred">' + name + ' · </span><span class="sf-app">' + esc(c.app) + " <b>" + esc(c.version) + '</b> · </span><span class="sf-say"><span class="sf-ghost" aria-hidden="true"></span><span class="sf-line"></span></span>' + (act2 ? '<button type="button" class="sf-act" data-up="' + act2[0] + '">' + esc(act2[1]) + "</button>" : "") + '<span class="sf-lic"> · <b>' + esc(c.lic) + "</b></span>";
+  }
+  function paintFoot() {
+    if (typeof document === "undefined" || !document.body) return;
+    const box = updateHost() && updateOffered() && !menuOnShow() ? $("#stx") : null;
+    if (!box) {
+      if (foot) {
+        foot.remove();
+        foot = null;
+        statusFoot(false);
+      }
+      return;
+    }
+    const up3 = aboutSays(), key = uiLang() + "|" + (up3.act ? up3.act.join() : "");
+    if (!foot) {
+      foot = document.createElement("div");
+      foot.id = "stxUpdate";
+      foot.setAttribute("data-i18n-skip", "");
+      box.appendChild(foot);
+      statusFoot(true);
+    }
+    if (foot.getAttribute("data-k") !== key) {
+      const had = foot.contains(document.activeElement);
+      foot.setAttribute("data-k", key);
+      foot.innerHTML = footHtml(creditParts(), up3.act);
+      if (had) {
+        const b = foot.querySelector("button");
+        if (b) b.focus({ preventScroll: true });
+      }
+    }
+    const room = now.is === "downloading" ? aboutSays(Object.assign({}, now, { got: now.size })).line : up3.line;
+    const line = foot.querySelector(".sf-line"), ghost = foot.querySelector(".sf-ghost");
+    if (line.textContent !== up3.line) line.textContent = up3.line;
+    if (ghost.textContent !== room) ghost.textContent = room;
+    fitFoot();
+  }
+  function fitFoot() {
+    if (!foot) return;
+    const say = foot.querySelector(".sf-say"), line = foot.querySelector(".sf-line");
+    place();
+    foot.classList.remove("tight");
+    if (say.scrollWidth > say.clientWidth) foot.classList.add("tight");
+    const cut = line.getBoundingClientRect().width > say.getBoundingClientRect().width + 0.5;
+    say.classList.toggle("is-cut", cut);
+    say.classList.toggle("cut-r", cut);
+    const tip = cut ? line.textContent : "";
+    if (say.title !== tip) say.title = tip;
   }
   function paintMarks() {
     const s = now, say = sayOf(s);
@@ -23813,12 +23906,18 @@ What is typed here stays in this browser.`;
     dismissNode(bub2);
     bub2 = null;
   }
+  function actAt(name) {
+    return Array.prototype.find.call(
+      document.querySelectorAll('.about-ver [data-up="' + name + '"], #stxUpdate [data-up="' + name + '"]'),
+      (b) => b.getClientRects().length > 0
+    ) || null;
+  }
   var hang = { width: 344 };
   function bubbleAnchor() {
     if (question && question.about) {
-      const b = document.querySelector('.about-ver [data-up="restart"]');
-      if (b && b.getClientRects().length) {
-        hang.prefer = "below";
+      const b = actAt("restart");
+      if (b) {
+        hang.prefer = b.closest("#stxUpdate") ? "above" : "below";
         hang.gap = 12;
         return b;
       }
@@ -23843,7 +23942,7 @@ What is typed here stays in this browser.`;
       if (!shows(now)) standing = null;
       else if (standing.by === "self" && closedStep(now)) standing = null;
     }
-    const behind = !question && aboutFront();
+    const behind = !question && (aboutFront() || !menuOnShow());
     if (cover || !(question || standing) || behind) {
       removeBubble();
       return;
@@ -23924,6 +24023,7 @@ What is typed here stays in this browser.`;
     restartNow(false, fromAbout);
   }
   function ask(about, lost, typed2) {
+    if (bub2 && bub2.classList.contains("e-under-door")) removeBubble();
     question = { about, lost, typed: typed2 };
     draw();
   }
@@ -23932,7 +24032,7 @@ What is typed here stays in this browser.`;
     question = null;
     draw();
     if (about) {
-      const b = document.querySelector('.about-ver [data-up="restart"]');
+      const b = actAt("restart");
       if (b) b.focus({ preventScroll: true });
     }
   }
@@ -24032,7 +24132,7 @@ What is typed here stays in this browser.`;
     return desk.signinOpen();
   }
   function clear() {
-    return desk.atGap() && !othersFirst() && !aboutFront() && !Array.prototype.some.call(document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil"), (x) => x !== bub2 && x.getClientRects().length > 0);
+    return desk.atGap() && !othersFirst() && !aboutFront() && menuOnShow() && !Array.prototype.some.call(document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil"), (x) => x !== bub2 && x.getClientRects().length > 0);
   }
   function tick2() {
     clearTimeout(timer2);
@@ -24057,7 +24157,7 @@ What is typed here stays in this browser.`;
   function fold2(e) {
     if (!bub2 || !standing || question || !e.isTrusted) return;
     const at = e.target && e.target.closest ? e.target : null;
-    if (at && at.closest("#eUpdBub, .up-ab, #settingsBtn, #settingsMenu [data-act=about]")) return;
+    if (at && at.closest("#eUpdBub, .up-ab, #stxUpdate, #settingsBtn, #settingsMenu [data-act=about]")) return;
     if (e.type === "keydown" && (/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key) || at && at.closest("#settingsWrap"))) return;
     if (standing.by === "press" && !(e.type === "input" || e.type === "keydown" && !e.ctrlKey && !e.metaKey && !e.altKey && /^(.|Backspace|Delete)$/.test(e.key))) return;
     folded = keyOf(now);
@@ -24073,6 +24173,7 @@ What is typed here stays in this browser.`;
   function syncUpdateOffer() {
     paintMarks();
     paintAbout();
+    paintFoot();
     paintCover();
     draw();
     if (offerWatch) offerWatch();
@@ -24086,7 +24187,7 @@ What is typed here stays in this browser.`;
       if (now.is === "preparing") pressed2.cover = true;
       else if (now.is === "refused" || now.is === "stopped" || now.is === "withdrawn") {
         pressed2 = null;
-        if (!aboutFront() && shows(now)) {
+        if (!aboutFront() && menuOnShow() && shows(now)) {
           standing = { by: "press" };
           folded = "";
         }
@@ -24109,9 +24210,10 @@ What is typed here stays in this browser.`;
       if (typeof addEventListener === "function") ["dragenter", "dragover", "drop"].forEach((n) => addEventListener(n, noDrop, true));
       ["input", "pointerdown", "keydown"].forEach((n) => document.addEventListener(n, fold2, true));
       document.addEventListener("click", (e) => {
-        const b = e.target && e.target.closest ? e.target.closest(".up-ab [data-up]") : null;
+        const b = e.target && e.target.closest ? e.target.closest(".up-ab [data-up], #stxUpdate [data-up]") : null;
         if (b) aboutPress(b.getAttribute("data-up"));
       });
+      if (typeof addEventListener === "function") addEventListener("resize", fitFoot);
       watchPage();
     }
     let v = null;
@@ -24126,7 +24228,7 @@ What is typed here stays in this browser.`;
   function watchPage() {
     if (typeof MutationObserver !== "function" || !document.body) return;
     let due = 0;
-    const mine = (n) => bub2 && bub2.contains(n) || cover && cover.contains(n);
+    const mine = (n) => bub2 && bub2.contains(n) || cover && cover.contains(n) || foot && foot.contains(n);
     new MutationObserver((list2) => {
       if (cover) list2.forEach((m) => Array.prototype.forEach.call(m.addedNodes, (n) => {
         if (n.nodeType === 1 && m.target === document.body) holdOne(n);
@@ -24135,6 +24237,7 @@ What is typed here stays in this browser.`;
       due = requestAnimationFrame(() => {
         due = 0;
         paintAbout();
+        paintFoot();
         draw();
       });
     }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
@@ -25985,7 +26088,7 @@ What is typed here stays in this browser.`;
       }).join("") || "<p>" + esc(t("Nobody by this name")) + "</p>";
     };
     const sentNames = () => mates.filter((x) => out.get(x.id) === "sent").map((x) => x.name);
-    const foot = () => {
+    const foot2 = () => {
       const s = el.querySelector('[data-share="send"]'), n = selected.size;
       s.disabled = !n || sending2;
       s.textContent = sending2 ? t("Sending…") : out.size ? t("Try again") : n > 1 ? t("Send to {N}").split("{N}").join(String(n)) : t("Send");
@@ -26005,7 +26108,7 @@ What is typed here stays in this browser.`;
       };
       el.querySelector('[data-share="cancel"]').onclick = () => close("back");
       el.querySelector('[data-share="send"]').onclick = send;
-      foot();
+      foot2();
     };
     const send = async () => {
       if (sending2 || !selected.size) return;
@@ -26083,7 +26186,7 @@ What is typed here stays in this browser.`;
       row2.setAttribute("aria-checked", String(selected.has(mate)));
       whole = "";
       el.querySelector(".e-share-why").hidden = true;
-      foot();
+      foot2();
     });
     el.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -28479,9 +28582,9 @@ What is typed here stays in this browser.`;
     if (!modalCard || !modalEl.style || !modalEl.style.setProperty) return;
     edClearCornerOff();
     if (!edPlaceKind || modalEl.hidden || edRest) return;
-    const H = modalEl.clientHeight, foot = edFoot(modalCard.offsetLeft + modalCard.offsetWidth, H);
-    if (!(modalCard.offsetTop + modalCard.offsetHeight > foot)) return;
-    modalEl.style.setProperty("--ed-corner", Math.ceil(H - foot) + "px");
+    const H = modalEl.clientHeight, foot2 = edFoot(modalCard.offsetLeft + modalCard.offsetWidth, H);
+    if (!(modalCard.offsetTop + modalCard.offsetHeight > foot2)) return;
+    modalEl.style.setProperty("--ed-corner", Math.ceil(H - foot2) + "px");
     modalEl.classList.add("ed-cornered");
   }
   function edBand() {
@@ -28592,18 +28695,18 @@ What is typed here stays in this browser.`;
     edClearCornerOff();
     if (up3.length > edFitCount()) return;
     const W = modalEl.clientWidth, H = modalEl.clientHeight, w = modalCard.offsetWidth, floor = edBand() + ED_EDGE;
-    const row2 = up3.length * w + (up3.length - 1) * ED_GAP, x0 = Math.round((W - row2) / 2), foot = edFoot(x0 + row2, H);
+    const row2 = up3.length * w + (up3.length - 1) * ED_GAP, x0 = Math.round((W - row2) / 2), foot2 = edFoot(x0 + row2, H);
     up3.forEach((r) => {
       if (!r.shell) return;
       if (!r.scrolls) r.scrolls = edScrolls(r.shell);
-      r.shell.style.maxHeight = Math.max(0, foot - floor) + "px";
+      r.shell.style.maxHeight = Math.max(0, foot2 - floor) + "px";
     });
-    const tall = Math.min(foot - floor, Math.max.apply(null, up3.map((r) => edElOf(r).offsetHeight)));
+    const tall = Math.min(foot2 - floor, Math.max.apply(null, up3.map((r) => edElOf(r).offsetHeight)));
     const top = Math.max(floor, Math.round((H - tall) / 2));
     up3.forEach((r, i) => {
       const x = x0 + i * (w + ED_GAP);
-      if (r === edActiveWin) edPutCard(x, top, foot - top);
-      else edPutShell(r.shell, x, top, w, foot - top);
+      if (r === edActiveWin) edPutCard(x, top, foot2 - top);
+      else edPutShell(r.shell, x, top, w, foot2 - top);
     });
     edScrollsBack();
   }
@@ -29839,17 +29942,20 @@ What is typed here stays in this browser.`;
   function modalTabTarget(back) {
     return tabTargetIn(modalCard, back);
   }
-  function tabTargetIn(card, back) {
+  function tabTargetIn(card, back, tail) {
     if (!card) return null;
     const els = Array.prototype.filter.call(
       card.querySelectorAll(MODAL_TABBABLE),
       (el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement
     );
+    if (tail) els.push(tail);
     if (!els.length) return null;
     const at = document.activeElement;
-    if (!card.contains(at) || at === card) return back ? els[els.length - 1] : els[0];
+    if (!card.contains(at) && at !== tail || at === card) return back ? els[els.length - 1] : els[0];
     if (back && at === els[0]) return els[els.length - 1];
     if (!back && at === els[els.length - 1]) return els[0];
+    if (tail && !back && at === els[els.length - 2]) return tail;
+    if (tail && back && at === tail) return els[els.length - 2] || null;
     return null;
   }
   function openCover() {
@@ -36678,7 +36784,7 @@ What is typed here stays in this browser.`;
   }
   function aboutPageHtml(up3) {
     const lang2 = uiLang(), day = aboutDay(E_BUILT);
-    const cap = esc(t("the version on this computer")) + (day ? "<br>" + esc(t("Built on {DATE}").split("{DATE}").join(day)) : "") + (up3 ? '<br><span class="about-up">' + esc(up3.line) + "</span>" : "");
+    const cap = esc(day ? t("the version on this computer, built on {DATE}").split("{DATE}").join(day) : t("the version on this computer")) + (up3 ? '<br><span class="about-up">' + esc(up3.line) + "</span>" : "");
     const acts = up3 ? '<span class="up-ab" data-k="' + esc(up3.key) + '">' + up3.buttons + "</span>" : "";
     return '<div class="about-in" data-i18n-skip><div class="about-top">' + logo.stillMarkHtml("about-mark") + '<span class="about-name">Etiuda <span class="name-quiet">Desk</span></span></div><div class="about-ver"><span class="about-num">' + esc(E_VERSION) + '</span><span class="about-cap">' + cap + "</span>" + acts + '</div><p class="about-h" role="heading" aria-level="3">' + esc(t("New in this version")) + '</p><ul class="about-new">' + ABOUT_NEW.map(aboutItemHtml).join("") + "</ul>" + accHtml("about-licence", t("Etiuda End-User Licence Agreement"), aboutLegalHtml(), TERMS[lang2] || TERMS.en) + '<p class="about-credit">' + aboutCredit(lang2) + "</p></div>";
   }
@@ -37831,8 +37937,8 @@ What is typed here stays in this browser.`;
   var DOOR_GLYPH = '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
   var DOOR_AGAIN_GLYPH = DOOR_GLYPH + '<path d="M10.5 6.5h-4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/><path class="tt-a" stroke-width="2.1" d="M14.5 4.5h6v6M20.5 4.5l-8 8"/></svg>';
   var DOOR_COPY_GLYPH = DOOR_GLYPH + '<path class="tt-a" stroke-width="2.1" d="M8.5 8.15v-1.65a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-1.65"/><rect x="4.5" y="8.5" width="12" height="12" rx="2"/></svg>';
-  function doorScreen(leftBody, rightInner, foot) {
-    return '<div class="fs-grid"><div class="fs-left"><div class="fs-left-in"><div class="fs-body">' + logo.stillMarkHtml("fs-mark") + leftBody + "</div>" + (foot || "") + '</div></div><div class="fs-right"><div class="fs-right-in">' + rightInner + "</div></div></div>";
+  function doorScreen(leftBody, rightInner, foot2) {
+    return '<div class="fs-grid"><div class="fs-left"><div class="fs-left-in"><div class="fs-body">' + logo.stillMarkHtml("fs-mark") + leftBody + "</div>" + (foot2 || "") + '</div></div><div class="fs-right"><div class="fs-right-in">' + rightInner + "</div></div></div>";
   }
   function doorBrowserHtml() {
     return doorScreen(
@@ -53025,9 +53131,9 @@ What is typed here stays in this browser.`;
         let capLock = false;
         if (firstSigninOpenNow() && !openCover()) capLock = true;
         if (capLock) {
-          const fs = $("#firstSignin"), act2 = document.activeElement;
-          const targetOutside = !!(e.target && e.target !== window && e.target !== document && e.target !== document.body && e.target !== document.documentElement && (!fs || typeof fs.contains !== "function" || !fs.contains(e.target)));
-          const inDoor = !targetOutside && !!(fs && act2 && typeof fs.contains === "function" && fs.contains(act2));
+          const fs = $("#firstSignin"), act2 = document.activeElement, link = $("#stxUpdate .sf-act");
+          const targetOutside = !!(e.target && e.target !== window && e.target !== document && e.target !== document.body && e.target !== document.documentElement && e.target !== link && (!fs || typeof fs.contains !== "function" || !fs.contains(e.target)));
+          const inDoor = !targetOutside && !!(fs && act2 && typeof fs.contains === "function" && (act2 === link || fs.contains(act2)));
           const doorTab = e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey;
           const doorPress2 = inDoor && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === "Enter" || e.key === " ");
           const doorEsc = e.key === "Escape" || eventMatchesAction(e, "escape");
@@ -53103,8 +53209,9 @@ What is typed here stays in this browser.`;
         ask3 = doorAsk(e.target || null);
         if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
           const door = $("#firstSignin"), next = ask3 ? null : doorAsk();
-          let to = tabTargetIn(ask3 || door, e.shiftKey);
-          if (to && next && door.contains(document.activeElement)) to = tabTargetIn(next, e.shiftKey) || to;
+          const link2 = ask3 ? null : $("#stxUpdate .sf-act"), at = document.activeElement;
+          let to = tabTargetIn(ask3 || door, e.shiftKey, link2);
+          if (to && next && to !== link2 && (door.contains(at) || at === link2 && !e.shiftKey)) to = tabTargetIn(next, e.shiftKey) || to;
           if (to) {
             e.preventDefault();
             try {
@@ -53116,9 +53223,9 @@ What is typed here stays in this browser.`;
           return;
         }
         if (ask3) return;
-        const fs = $("#firstSignin"), act2 = document.activeElement;
-        const targetOutside = !!(e.target && e.target !== window && e.target !== document && e.target !== document.body && e.target !== document.documentElement && (!fs || typeof fs.contains !== "function" || !fs.contains(e.target)));
-        const inDoor = !targetOutside && !!(fs && act2 && typeof fs.contains === "function" && fs.contains(act2));
+        const fs = $("#firstSignin"), act2 = document.activeElement, link = $("#stxUpdate .sf-act");
+        const targetOutside = !!(e.target && e.target !== window && e.target !== document && e.target !== document.body && e.target !== document.documentElement && e.target !== link && (!fs || typeof fs.contains !== "function" || !fs.contains(e.target)));
+        const inDoor = !targetOutside && !!(fs && act2 && typeof fs.contains === "function" && (act2 === link || fs.contains(act2)));
         const doorPress2 = inDoor && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === "Enter" || e.key === " ");
         const doorCopy = inDoor && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (act2.tagName || "").toLowerCase() === "input" && (e.key === "c" || e.key === "C" || e.key === "a" || e.key === "A");
         const doorQuit = e.altKey && e.key === "F4";
@@ -55332,9 +55439,8 @@ What is typed here stays in this browser.`;
     try {
       if (!ssGet("eSignOffered")) {
         ssSet("eSignOffered", "1");
-        const by = t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}", "2026"), lic = t("Etiuda Source-Available Licence 1.0");
-        const who = /(\S+ \S+) ©/.exec(by);
-        statusSignature(by + " · " + t("Etiuda Desk") + " " + E_VERSION + " · " + lic, [who ? who[1] : "", E_VERSION, lic]);
+        const c = creditParts();
+        statusSignature(c.by + " · " + c.app + " " + c.version + " · " + c.lic, [c.who, c.version, c.lic]);
       }
     } catch (e) {
     }

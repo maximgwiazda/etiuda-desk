@@ -8,7 +8,7 @@ import { esc } from "./esc.js";
    caller hands over words already translated. The signature is the credit at the program's opening: it takes the event's place
    for STX_MS, a little dimmer, and any news, event or problem, replaces it for good. */
 const STX_MS=6000;
-let evTimer=0, evOut=0, evText="", held=false, px=-1, py=-1, wired=false, sig=false, signed=false, news=false;
+let evTimer=0, evOut=0, evText="", held=false, px=-1, py=-1, wired=false, sig=false, signed=false, news=false, footed=false;
 const problems=new Map(), said=new Map();
 const eventEl=()=>document.getElementById("stxEvent");
 
@@ -94,8 +94,21 @@ function statusSignature(m,bold){
   signed=true;
   whenUncovered(()=>show(el,m,bold));
 }
+/* The update's line carries the credit while it stands (update-offer.js): no signature shows beside it, and one on show leaves. */
+function statusFoot(on){
+  footed=!!on;
+  const el=eventEl();
+  if(!footed || !sig || !el) return;
+  clearTimeout(evTimer);
+  clearTimeout(evOut);
+  sig=false;
+  held=false;
+  el.classList.remove("on","sig");
+  el.textContent="";
+  evText="";
+}
 function show(el,m,bold){
-  if(news) return;
+  if(news || footed) return;
   wire();
   place();
   sig=true;
@@ -159,5 +172,6 @@ export {
   place as statusPlace,
   statusEvent,
   statusSignature,
+  statusFoot,
   statusProblem
 };

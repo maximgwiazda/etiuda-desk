@@ -1267,7 +1267,7 @@ body.shed-segfold #seg::before{width:100%;transform:none}
 .up-cover i>i{width:34%;background:var(--accent);animation:up-run var(--m-nudge) ease-in-out infinite alternate}
 @keyframes up-fade{from{opacity:0}to{opacity:1}}
 @keyframes up-run{from{transform:translateX(0)}to{transform:translateX(194%)}}
-:root.e-still .up-cover i>i{width:100%}
+:root.e-still .up-cover i{display:none}
 body.pills-off .pills-slot{display:none}
 /* Ctrl/Cmd peeks the hidden pills. ONE declaration, because the peeked bar must be a
    plain flat bar BY CONSTRUCTION: syncPillsCollapse() clears pills-overflow whenever the
@@ -2878,12 +2878,27 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
 .stx-bad .ic{width:15px;height:15px;flex:none}
 @keyframes stxIn{from{color:transparent;text-shadow:0 0 2px transparent,0 0 4px transparent}}
 @keyframes stxVeil{from{opacity:0}}
-#stxEvent:not(:empty)::before,.stx-bad::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
+#stxEvent:not(:empty)::before,.stx-bad::before,#stxUpdate::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
   background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
   mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),
     linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 7px,#000 10px,#000 calc(100% - 10px),rgba(0,0,0,.75) calc(100% - 7px),rgba(0,0,0,.25) calc(100% - 3px),transparent);
   mask-composite:intersect}
-body.glass-off #stxEvent::before,body.glass-off .stx-bad::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+body.glass-off #stxEvent::before,body.glass-off .stx-bad::before,body.glass-off #stxUpdate::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* The update's line at the foot where no Menu is on show (update-offer.js): the signature's ink and patch, one line, only the act and
+   a cut sentence taking the pointer. The ghost holds the room of the longest the sentence gets while a download runs. */
+#stxUpdate{position:relative;display:flex;align-items:baseline;width:max-content;max-width:var(--stx-max,calc(100vw - 32px));white-space:pre;
+  color:color-mix(in srgb,var(--ink) 78%,transparent);text-shadow:0 0 2px var(--bg),0 0 4px var(--bg);font-variant-numeric:tabular-nums}
+#stx>:not(:empty)~#stxUpdate{margin-top:7px}
+#stxUpdate>*{flex:none}
+#stxUpdate>.sf-say{flex:0 1 auto;min-width:0;display:grid;grid-template-columns:max-content;overflow:hidden}
+.sf-say>span{grid-area:1/1}
+.sf-say>.sf-ghost{visibility:hidden}
+.sf-say.is-cut{pointer-events:auto}
+.sf-act{pointer-events:auto;margin:0 0 0 .45em;padding:0;border:0;background:none;font:inherit;color:inherit;text-shadow:inherit;
+  text-decoration:underline;text-underline-offset:3px;cursor:default}
+.sf-act:hover,.sf-act:focus-visible{color:var(--accent)}
+.sf-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+#stxUpdate.tight>.sf-cred,#stxUpdate.tight>.sf-lic{display:none}
 /* CUT TEXT FADES, IT DOES NOT END IN DOTS. An ellipsis is a character: it arrives in the
    reader's ink, mid-sentence, and says "cut" in the same voice as the words; one TYPED into a
    label is untouched. markCutText() decides, and it decides per SIDE - an unconditional mask

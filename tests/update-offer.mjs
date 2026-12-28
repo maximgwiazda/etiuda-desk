@@ -36,9 +36,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 12;
+const PLANTS = 13;
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 74 + (PLANTS_OFF ? 0 : PLANTS);
+const EXPECTED = 81 + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -248,6 +248,12 @@ const gap = (page, sel) => page.evaluate(sel => {
   return { side, on: along >= lo - 1 && along <= hi + 1 };
 }, sel);
 
+/* About's two sentences where someone else, or the installer run by hand, installs it. */
+const ROW13 = "Newest available: 2.1.0. An administrator installs it on this computer.";
+const ROW13C = "Newest available: 2.1.0. On this computer it is installed by running its installer.";
+const GONE = "The downloaded file is gone; an antivirus may have removed it. Nothing was changed.";
+const GONE_PL = "Pobranego pliku już nie ma; mógł go usunąć antywirus. Nic się nie zmieniło.";
+
 /* Every case the page's plants lift is a function of the page's address alone, answering true where the guard holds. */
 const CASES = {
   async closed(url) {
@@ -317,6 +323,14 @@ const CASES = {
     const b = await until(page, x => !!x, 1500);
     await page.done();
     return { ok: !!b && b.title === "Version 2.1.0 was not installed", b };
+  },
+  async aboutFolder(url) {
+    const page = await bootPage({ url });
+    await push(page, ST({ is: "refused", cause: "folder", act: "folder", got: 256 * MB }));
+    await openAbout(page);
+    const a = await about(page);
+    await page.done();
+    return { ok: !!a && a.line === ROW13C && a.acts.join() === "Download,See what's new", a };
   },
   async barRoom(url) {
     const page = await bootPage({ url });
@@ -388,6 +402,10 @@ async function pageLegs() {
     const a1 = await about(page);
     check(!!a1 && a1.line === "Version 2.1.0 is ready. Restart installs it." && a1.acts.join() === "Restart,See what's new",
       "u6l About says the same, with the act and See what's new: " + JSON.stringify(a1));
+    const cap = () => page.evaluate(() => document.querySelector("#screenHost .about-cap").innerText.split("\n"));
+    const c1 = await cap();
+    check(c1.length === 2 && /^the version on this computer, built on \d{1,2} [A-Z][a-z]{2}( \d{4})?$/.test(c1[0]) && c1[1] === a1.line,
+      "u6l2 About says the version and its day in one line, the update's sentence under it: " + JSON.stringify(c1));
     await push(page, ST({ is: "ready", got: 256 * MB, allUsers: true }));
     await sleep(200);
     const a2 = await about(page);
@@ -511,6 +529,12 @@ async function pageLegs() {
     });
     check(!!cov && cov.title === "Preparing version 2.1.0" && cov.line === "Etiuda\u00a0Desk then closes and opens again." && cov.top === cov.bar && cov.bottom === cov.h && !cov.menu && !cov.bubble,
       "u6ab the cover stands under the window's own bar, and the Menu and bubble go: " + JSON.stringify(cov));
+    const line = () => c.evaluate(() => { const i = document.querySelector("#eUpdCover i"); return !!i && i.getClientRects().length > 0; });
+    const still = await line();
+    await c.evaluate(() => document.documentElement.classList.remove("e-still"));
+    const moving = await line();
+    await c.evaluate(() => document.documentElement.classList.add("e-still"));
+    check(!still && moving, "u6ab2 with motion off the cover has no line, and with it on the line is there: " + JSON.stringify([still, moving]));
     const inert = await CASES.inert(ENGINE_URL);
     check(inert.ok, "u6ac everything beneath is inert, and of the bar's buttons only minimise is not: " + JSON.stringify(inert.r));
     const added = await c.evaluate(async () => { const n = document.createElement("div"); document.body.appendChild(n); await new Promise(r => setTimeout(r, 50)); const held = n.inert; n.remove(); return held; });
@@ -570,7 +594,8 @@ async function pageLegs() {
       if (!b || b.title !== title || b.line.replace(/\u00a0/g, " ") !== line) wrong.push([state.is, state.cause, b]);
       await openAbout(t);
       const a = await about(t);
-      if (!a || a.line !== title + ". " + line) wrong.push(["about", state.is, state.cause, a]);
+      /* About speaks of a refused folder as of a computer where the installer is run by hand. */
+      if (!a || a.line !== (state.cause === "folder" ? ROW13C : title + ". " + line)) wrong.push(["about", state.is, state.cause, a]);
     }
     check(!wrong.length, "u6aj each cause says the designer's title and sentence in the bubble and in About: " + JSON.stringify(wrong.slice(0, 3)));
     await push(t, ST({ is: "refused", cause: "folder", act: "folder" }));
@@ -578,9 +603,38 @@ async function pageLegs() {
     const folder = await until(t, y => !!y);
     await openAbout(t);
     const folderAbout = await about(t);
-    check(!!folder && folder.acts.join() === "See what's new,Close" && !!folderAbout && folderAbout.acts.join() === "Download,See what's new",
-      "u6ak a setup that refused the folder is said once with Close alone, and About has Download: " + JSON.stringify([folder && folder.acts, folderAbout && folderAbout.acts]));
+    check(!!folder && folder.acts.join() === "See what's new,Close" && !!folderAbout && folderAbout.line === ROW13C && folderAbout.acts.join() === "Download,See what's new"
+      && (await marks(t)) === ",",
+      "u6ak a setup that refused the folder is said once with Close alone, and About says the installer is run by hand, with Download: " + JSON.stringify([folder && folder.acts, folderAbout]));
+    await toList(t);
+    await push(t, ST({ is: "newest", version: "" }));
+    await push(t, ST({ is: "refused", cause: "folder", act: "" }));
+    const admins = await until(t, y => !!y);
+    await openAbout(t);
+    const adminsAbout = await about(t);
+    check(!!admins && admins.acts.join() === "See what's new,Close" && !!adminsAbout && adminsAbout.line === ROW13 && adminsAbout.acts.join() === "See what's new"
+      && (await marks(t)) === ",",
+      "u6ak2 and where an administrator installs, About says so with no act, and no mark: " + JSON.stringify([admins && admins.acts, adminsAbout]));
     await t.done();
+
+    /* ---- the downloaded file gone at Restart ---- */
+    const g = await bootPage();
+    await push(g, ST({ is: "ready", got: 256 * MB }));
+    await until(g, y => !!y);
+    await press(g, "restart");
+    await push(g, ST({ is: "preparing", got: 256 * MB }));
+    await sleep(200);
+    await g.evaluate(() => { document.querySelector("#pax").value = "A traveller"; document.querySelector("#pax").dispatchEvent(new Event("input", { bubbles: true })); });
+    await push(g, ST({ is: "stopped", cause: "gone" }));
+    const went = await until(g, y => !!y, 1500);
+    check(!!went && went.title === "Version 2.1.0 was not installed" && went.line === GONE && went.acts.join() === "See what's new,Close,Download" && (await marks(g)) === "dot,dot",
+      "u6al2 a downloaded file gone at Restart is said at once, with Download: " + JSON.stringify(went));
+    if (went && went.acts.indexOf("Download") >= 0) await press(g, "download");
+    await openAbout(g);
+    const goneAbout = await about(g), goneActs = await acts(g);
+    check(goneActs.join() === "restart,download" && !!goneAbout && goneAbout.line === "Version 2.1.0 was not installed. " + GONE && goneAbout.acts.join() === "Download,See what's new",
+      "u6al3 Download asks for it again, and About says the same: " + JSON.stringify([goneActs, goneAbout]));
+    await g.done();
 
     /* ---- administrators and by hand ---- */
     const h = await bootPage({ state: ST({ is: "admin", act: "" }) });
@@ -641,6 +695,14 @@ async function pageLegs() {
     const po = await until(p, y => !!y);
     check(!!po && po.title === "Dostępna jest wersja 2.1.0-test.3" && po.line === day("pl") + ", 256\u00a0MB" && po.acts.join() === "Co nowego,Zamknij,Pobierz" && po.inside && po.width === 344,
       "u6as in Polish, dark and 700 wide, with a test version as it is: " + JSON.stringify(po));
+    await push(p, ST({ is: "stopped", cause: "gone" }));
+    const pg = await until(p, y => !!y && y.title.indexOf("zainstalowana") > 0);
+    await openAbout(p);
+    const pa = await about(p), pc = await p.evaluate(() => document.querySelector("#screenHost .about-cap").innerText.split("\n")[0]);
+    check(!!pg && pg.title === "Wersja 2.1.0 nie została zainstalowana" && pg.line.replace(/\u00a0/g, " ") === GONE_PL && pg.acts.join() === "Co nowego,Zamknij,Pobierz"
+      && !!pa && pa.line.replace(/\u00a0/g, " ") === "Wersja 2.1.0 nie została zainstalowana. " + GONE_PL && /^wersja na tym komputerze, z \d{1,2} \S+( \d{4})?$/.test(pc),
+      "u6as2 the gone file and About's one line in Polish: " + JSON.stringify([pg, pa, pc]));
+    await toList(p);
     await push(p, ST({ is: "stopped", cause: "space", need: 1.1e9 }));
     const gb = await until(p, y => !!y && y.line.indexOf("GB") > 0);
     check(!!gb && gb.line === "Potrzeba około 1,1\u00a0GB wolnego miejsca.", "u6at GB of a thousand million, a comma in Polish: " + (gb && gb.line));
@@ -651,7 +713,7 @@ async function pageLegs() {
 
     /* ---- the guards, each also a plant's case ---- */
     for (const [name, id, says] of [["closed", "u6av", "a step closed does not come back, and the next one does"], ["underAbout", "u6aw", "no bubble while About is in front"],
-      ["afterRevision", "u6ax", "it waits for the revision's bubble"], ["barRoom", "u6ay", "the last button stands in one place between out, downloading and ready"]]) {
+      ["afterRevision", "u6ax", "it waits for the revision's bubble"], ["barRoom", "u6ay", "the last button stands in one place between out, downloading and ready"], ["aboutFolder", "u6az", "About never names an administrator beside Download"]]) {
       const r = await CASES[name](ENGINE_URL);
       check(r.ok, id + " " + says + ": " + JSON.stringify(r));
     }
@@ -668,6 +730,7 @@ async function pageLegs() {
       for (const [tag, rel, name, put] of [["update-closed-step", "src/modules/update-offer.js", "closed"], ["update-not-under-about", "src/modules/update-offer.js", "underAbout", "const behind=false;"],
         ["update-after-revision", "src/modules/update-offer.js", "afterRevision"], ["update-question", "src/modules/update-offer.js", "question"],
         ["update-inert", "src/modules/update-offer.js", "inert"], ["update-answers-press", "src/modules/update-offer.js", "answersPress"],
+        ["update-about-folder", "src/modules/update-offer.js", "aboutFolder", "  const known=false;"],
         ["update-bar-room", "src/template.html", "barRoom", ".upb-bar[data-off]{display:none}"]]) {
         const out = path.join(LAB, tag + ".html");
         await builtWithout(rel, tag, put, out);
@@ -781,8 +844,11 @@ try {
     && S4.sent.filter(x => x[0] === "helper").map(x => x[1] + ":" + x[2][0]).join() === "update-helper.exe:where,update-helper.exe:who",
     "u5c3 a download goes to the account's local folder, never the roaming profile, or beside a user-data folder a start names; how it is installed is asked of the helper beside the program");
   const boxes = ["en", "pl"].map(lang => shellOf({ lang }).updateBoxWords("2.0.2"));
-  check(boxes.every(b => Object.values(b.missing).concat(Object.values(b.silent)).every(v => typeof v === "string" && v && v.indexOf("{") < 0)) && boxes[0].silent.title === "Etiuda Desk 2.0.2 did not start" && boxes[1].silent.title === "Etiuda Desk 2.0.2 nie uruchamia się",
-    "u5c4 the helper's two boxes have their words in both languages");
+  const said = b => [b.silent.title, b.back.title, b.back.text].join(" | ");
+  check(boxes.every(b => [b.missing, b.silent, b.back].every(x => Object.values(x).every(v => typeof v === "string" && v && v.indexOf("{") < 0)))
+    && said(boxes[0]) === "Etiuda Desk 2.0.2 did not start | Etiuda Desk 2.0.0 did not start | Version 2.0.2 was not installed."
+    && said(boxes[1]) === "Etiuda Desk 2.0.2 nie uruchomiła się | Etiuda Desk 2.0.0 nie uruchomiła się | Wersja 2.0.2 nie została zainstalowana.",
+    "u5c4 the helper's three boxes have their words in both languages: " + boxes.map(said).join(" / "));
   /* The whole press: a note, its file, and Restart, over this shell's own hands. */
   const BODY = Buffer.from("a setup of nine"), full = note({ version: "2.0.2", files: [{ for: "win", url: "https://etiuda.dev/files/desk/2.0.2/setup.exe", size: BODY.length, sha256: crypto.createHash("sha256").update(BODY).digest("hex") }] });
   const press = async wouldLose => {
