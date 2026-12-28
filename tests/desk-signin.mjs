@@ -5863,8 +5863,9 @@ CASES.offersWait = async (s, swapSpec) => {
     HK.hooks.render = () => {};
     /* Seed one team lead so onCatalogListing tries to emit a new-catalog notification. */
     TJ.joinTook({ leads: [{ team: "t-1", lead: "Anna", print: "1234", admitted: true, seen: true }] });
-    /* The team's first listing counts as told; the two below are news against it. */
-    CO.onCatalogListing([]);
+    /* The team's first listing counts as told, so it is set down as heard: a door an earlier leg left standing would hold it. The two
+       below are news against it. */
+    ST.lsSet("eCatalogTold", JSON.stringify({ "t-1": [] }));
 
     SGN.signinNow();
     SGN.bootFirstSignin();
