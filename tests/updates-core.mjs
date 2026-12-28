@@ -272,6 +272,10 @@ const CASES = {
     land(); await out; const a = g.u.state(), n = g.log.length; g.web.note = noteText({ serial: 6, version: "2.0.2" }); await g.u.look(); const b = g.u.state(), none = g.log.length === n; g.off = true; const c = g.u.state();
     return none && g.kept().withdrawn === "" && [a, b, c].every(s => s.is === "preparing" && s.version === "2.0.1" && s.size === BODY.length);
   }, [["update-preparing-first"], ["update-look-none"], ["update-look-waits"]]],
+  endless: ["a setup that never ends does not keep the cover: after twenty minutes the running program goes on", async L => {
+    const g = rig(L); if (!await g.ready()) return false; const waits = []; g.again({ setTimeout: (fn, ms) => setTimeout(fn, ms >= 1200000 ? (waits.push(ms), 80) : ms) }); await g.u.start(); await g.u.act("restart"); g.spawned[0].c.stdout.emit("data", "checked\nstarted\n"); await rest(20); const during = g.is();
+    await until(() => g.is() !== "preparing", 2000); const s = g.u.state(); g.spawned[0].c.emit("close"); return during === "preparing" && s.is === "refused" && s.cause === "failed" && waits.join() === "1200000" && g.loss.join() === "false" && g.is() === "refused" && g.kept().asked === null;
+  }, [["update-limit"]]],
   /* ---- the next start ---- */
   installed: ["the new version's first start says so once and is the newest, its page still to be opened, tells the helper it opened, and clears the setup once the helper lets go", async L => {
     const g = rig(L); if (!await g.ready()) return false; await g.u.start(); await g.u.act("restart"); g.outcome({ code: 0, stage: "ended" }); const dir = path.join(g.up, "2.0.1"); let held = true;

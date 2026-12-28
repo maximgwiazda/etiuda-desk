@@ -391,16 +391,18 @@ function createUpdates(o) {
     } catch (e) { return goesOn(off.version, e && e.code === "ENOSPC" ? "space" : "failed"); }
   }
   function runHelper(helper, plan, dir, off) {
-    let over = false, checked = false, line = "", child = null;
+    let over = false, checked = false, line = "", child = null, limit = null;
     const end = cause => {
       if (over) return;
       over = true;
+      clearT(limit);
       owed = off.version;
       sayOpened();
       if (cause === "check") dropFile(here(off).at).then(() => goesOn(off.version, cause)); else goesOn(off.version, cause);
     };
     try { child = o.spawn(helper, ["run", plan], { cwd: dir, detached: true, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }); }
     catch { return end("blocked"); }
+    limit = later(() => end("failed"), HELPER_POLL_MAX * HELPER_POLL_MS); /* plant:update-limit */
     child.on("error", () => end("blocked")); /* plant:update-blocked */
     if (child.stdout) child.stdout.on("data", d => {
       const lines = (line + String(d)).split(/\r?\n/);
