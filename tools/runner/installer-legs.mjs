@@ -234,16 +234,16 @@ const PS = {
     "[Tk]::Read($Id)"],
   /* A program started as the account the way Windows signs a person in, in this session: an administrator's token is then the filtered one,
      which a task's password logon is not sure to give. Nothing of this run's environment goes with it. */
-  runlogon: ["param([string]$Name, [string]$Exe)",
+  runlogon: ["param([string]$Name, [string]$Exe, [string]$Line)",
     "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Lg {",
     "  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct SI { public int cb; public string r, d, t; public int x, y, w, h, cx, cy, fill, flags; public short show, n; public IntPtr b, i, o, e; }",
     "  [StructLayout(LayoutKind.Sequential)] public struct PI { public IntPtr p, t; public int pid, tid; }",
     "  [DllImport(\"kernel32.dll\")] static extern bool CloseHandle(IntPtr h);",
     "  [DllImport(\"advapi32.dll\", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcessWithLogonW(string u, string d, string p, int how, string app, System.Text.StringBuilder line, int flags, IntPtr env, string dir, ref SI s, out PI i);",
-    "  public static string Go(string u, string p, string exe) { SI s = new SI(); s.cb = Marshal.SizeOf(typeof(SI)); PI i;",
-    "    if (!CreateProcessWithLogonW(u, \".\", p, 1, exe, new System.Text.StringBuilder(\"\\\"\" + exe + \"\\\"\"), 0, IntPtr.Zero, System.IO.Path.GetDirectoryName(exe), ref s, out i)) return \"refused: Windows error \" + Marshal.GetLastWin32Error();",
+    "  public static string Go(string u, string p, string exe, string line) { SI s = new SI(); s.cb = Marshal.SizeOf(typeof(SI)); PI i;",
+    "    if (!CreateProcessWithLogonW(u, \".\", p, 1, exe, new System.Text.StringBuilder(\"\\\"\" + exe + \"\\\" \" + line), 0, IntPtr.Zero, System.IO.Path.GetDirectoryName(exe), ref s, out i)) return \"refused: Windows error \" + Marshal.GetLastWin32Error();",
     "    CloseHandle(i.t); CloseHandle(i.p); return \"started\"; } }'",
-    "[Lg]::Go($Name, $env:LEG_PW, $Exe)"],
+    "[Lg]::Go($Name, $env:LEG_PW, $Exe, $Line)"],
   rmuser: ["param([string]$Name)",
     "try { Remove-LocalUser -Name $Name -ErrorAction Stop; 'removed' } catch { 'not removed: ' + $_.Exception.Message }"],
   runas: ["param([string]$Task, [string]$Name, [string]$Exe, [string]$Ud)",
@@ -2983,25 +2983,25 @@ async function reinstallNoReboot(rec, ask, other) {
 /* ---- update-inside, update-inside-all: an update pressed inside the program ----------------------------------------------- */
 
 /* "An update pressed inside the desk runs as the person who pressed it, and gives back what they were typing." Two versions of this
-   tree are built, the older installed and started as an account made for the leg, in the background session a task gives it: a
+   tree are built, the older installed for an account made for the leg and started from that account's own sign-in: a
    standard account for its own copy, or an administrator's with limited rights for the all-users copy, never the runner's own. The
    newer setup and a note signed by a stand-in key are put where a finished download leaves them; nothing is served or fetched.
      update-inside      a setup changed after its check is not run and the desk stays open; a program file held by another process
                         gives the older desk open again with the words typed, saying held-files; then the update itself.
-     update-inside-all  the update itself.
+     update-inside-all  the update itself; then the uninstall started by that account clears its updates folder.
    The update holds where the newer desk runs as that account without administrator rights, one copy of it, with the editor's words
    back, says it was updated, and nothing waits on the update any more.
    LIMITS. The two builds' shell/main.js is changed in the checkout while they are packed and put back after: it opens a debugging
    port, reads the sign-in lab's file though packaged, and writes the sign-in's address to a file where it would open a browser. No
    other line differs. Consent is never asked on the runner, so a refused elevation is not seen here. */
-const UI_VERSION = { a: "899.0.1", b: "899.0.2" }, UI_PORT = { a: 9471, b: 9472 }, UI_WORDS = "lantern harbour";
+const UI_VERSION = { a: "899.0.1", b: "899.0.2" }, UI_WORDS = "lantern harbour";
 const UI_LAB = path.join(LAB, "update-inside"), UI_SEAT_FILE = path.join(UI_LAB, "signin-lab.json"), UI_HANDED = path.join(UI_LAB, "handed.txt");
 let UI_BUILT = null;
 
 /** `text`, shell/main.js, with the three changes named above; throws where a place is not found exactly once. */
-function insideShell(text, port, seatFile, handed) {
+function insideShell(text, seatFile, handed) {
   const swap = (from, to) => { const n = text.split(from).length - 1; if (n !== 1) throw new Error("shell/main.js holds " + JSON.stringify(from) + " " + n + " times, not once"); text = text.replace(from, () => to); };
-  swap('const path = require("node:path");', 'app.commandLine.appendSwitch("remote-debugging-port", "' + port + '");\nconst path = require("node:path");');
+  swap('const path = require("node:path");', 'app.commandLine.appendSwitch("remote-debugging-port", "0");\nconst path = require("node:path");');
   swap("if (!INSTALLED && !app.isPackaged && process.env.ETIUDA_SIGNIN_LAB) {", "if (true) {");
   swap("fs.readFileSync(String(process.env.ETIUDA_SIGNIN_LAB), \"utf8\")", "fs.readFileSync(" + JSON.stringify(seatFile) + ", \"utf8\")");
   swap("shell.openExternal(", "((u) => fs.appendFileSync(" + JSON.stringify(handed) + ", \"etiuda-test: handed \" + JSON.stringify(String(u)) + \"\\n\"))(");
@@ -3018,7 +3018,7 @@ function insideBuilds(rec) {
   fs.mkdirSync(UI_LAB, { recursive: true });
   try {
     for (const k of ["a", "b"]) {
-      fs.writeFileSync(main, insideShell(was.toString("utf8"), UI_PORT[k], UI_SEAT_FILE, UI_HANDED));
+      fs.writeFileSync(main, insideShell(was.toString("utf8"), UI_SEAT_FILE, UI_HANDED));
       const dist = path.join(LAB, "dist-inside-" + k);
       try {
         execFileSync(process.execPath, [path.join(ROOT, "tools", "package.mjs"), "--test-identity"], { cwd: ROOT, stdio: "inherit",
@@ -3040,20 +3040,29 @@ function insideBuilds(rec) {
   UI_BUILT = Object.assign(out, { note, name });
   return UI_BUILT;
 }
-/* The desk's page at a port, once it is drawn. Its console is not read. */
-async function insidePage(port, seconds) {
-  const puppeteer = require("puppeteer-core");
-  let last = "nothing answered";
+/* The desk's page, once it is drawn, at the port that start of it chose and wrote in its profile; `spent` holds the ports of desks already
+   left. Each start needs its own: the update's helper inherits the listening socket of the desk that started it, so a port named beforehand
+   takes connections for a desk that has gone and answers none. With `want`, that version's page alone. The console is not read. */
+async function insidePage(ud, seconds, spent, want) {
+  const puppeteer = require("puppeteer-core"), portFile = path.join(ud, "DevToolsActivePort");
+  let last = "no desk wrote a port";
   for (const until = Date.now() + seconds * 1000; Date.now() < until; await sleep(1000)) {
-    let browser = null;
+    let port = "", browser = null, late = false;
+    try { port = (/^\d+/.exec(fs.readFileSync(portFile, "utf8")) || [""])[0]; } catch { /* none yet */ }
+    if (!port || spent.has(port)) { if (port) last = "only the port of a desk already left"; continue; }
     try {
-      browser = await puppeteer.connect({ browserURL: "http://127.0.0.1:" + port, defaultViewport: null });
+      const joining = puppeteer.connect({ browserURL: "http://127.0.0.1:" + port, defaultViewport: null });
+      joining.then((b) => { if (late) b.disconnect(); }, () => {});
+      browser = await Promise.race([joining, sleep(10000).then(() => { late = true; throw new Error("no answer in 10 s"); })]);
+      last = "a page not drawn yet";
       for (const page of await browser.pages()) {
         const up = await Promise.race([page.evaluate(() => typeof window.E_VERSION === "string" && !!window.E_HOST && document.readyState === "complete" && !document.querySelector(".e-launch-veil")), sleep(5000).then(() => false)]);
-        if (up) return { page, version: await page.evaluate(() => window.E_VERSION), leave: () => { try { browser.disconnect(); } catch { /* gone */ } } };
+        if (!up) continue;
+        const version = await page.evaluate(() => window.E_VERSION);
+        if (want && version !== want) { last = "a desk of " + version + " is open"; continue; }
+        return { page, version, port, leave: () => { spent.add(port); try { browser.disconnect(); } catch { /* gone */ } } };
       }
-      last = "a page not drawn yet";
-    } catch (e) { last = oneLine(e.message); }
+    } catch (e) { last = "port " + port + ": " + oneLine(e.message); }
     if (browser) try { browser.disconnect(); } catch { /* gone */ }
   }
   return { page: null, version: "", why: last, leave: () => {} };
@@ -3173,7 +3182,8 @@ async function updateInside(rec, all) {
 
   const started = ps("runlogon", ["-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
   if (started !== "started") throw new NoVerdict("the desk could not be started as the account: " + started);
-  let at = await insidePage(UI_PORT.a, 120);
+  const spent = new Set();
+  let at = await insidePage(ud, 120, spent);
   rec.after("page", () => { at.leave(); return "left"; });
   if (!at.page) throw new NoVerdict("the older desk showed no page (" + at.why + ")");
   const bad = [], fail = (ok, what) => { if (!ok) bad.push(what); return ok; };
@@ -3202,7 +3212,8 @@ async function updateInside(rec, all) {
       fs.copyFileSync(built.b, waiting);
       await at.page.reload();
       at.leave();
-      at = await insidePage(UI_PORT.a, 60);
+      spent.delete(at.port); /* the same desk, its page drawn again */
+      at = await insidePage(ud, 60, spent);
       if (!at.page) throw new NoVerdict("the desk's page did not come back after a reload: " + at.why);
     }
 
@@ -3229,14 +3240,14 @@ async function updateInside(rec, all) {
       at.leave();
       let closed = false;
       for (let i = 0; i < 600 && !closed; i++) { closed = !procsOf(prog).some((p) => was.has(p.pid)); if (!closed) await sleep(1000); }
-      at = await insidePage(UI_PORT.a, 180);
+      at = await insidePage(ud, 180, spent);
       const back = at.page ? await insideEditor(at.page, UI_WORDS, 20000) : false;
       let s = {};
       if (at.page) for (let i = 0; i < 60; i++) { s = await insideState(at.page); if (s.is === "refused") break; await sleep(1000); }
       if (!gone) E.killTree(holder.pid);
       rec.f("held-outcome", (json(outcomeFile).code ?? "-") + "/" + (json(outcomeFile).stage || "-")); rec.f("held-state", (s.is || "-") + "/" + (s.cause || "-"));
       fail(closed && at.version === UI_VERSION.a && back && s.is === "refused" && s.cause === "held-files",
-        "a program file held: the desk closed " + yes(closed) + ", the older one open again " + yes(at.version === UI_VERSION.a) + ", the editor's words back " + yes(back) + ", it says " + JSON.stringify(s));
+        "a program file held: the desk closed " + yes(closed) + ", the older one open again " + yes(at.version === UI_VERSION.a) + ", the editor's words back " + yes(back) + ", it says " + JSON.stringify(s) + (at.page ? "" : "; no page: " + at.why));
       if (!at.page) { rec.end(false, bad.join("; ")); return; }
       await sleep(1500);
     }
@@ -3244,10 +3255,10 @@ async function updateInside(rec, all) {
     await insideAbout(at.page);
     await insidePress(at.page, all ? "Restart" : "Try again");
     at.leave();
-    at = await insidePage(UI_PORT.b, 900);
+    at = await insidePage(ud, 900, spent, UI_VERSION.b);
     if (!at.page) {
       rec.f("outcome", JSON.stringify(json(outcomeFile)));
-      const old = await insidePage(UI_PORT.a, 10), stood = await insideStood(old.page);
+      const old = await insidePage(ud, 10, spent), stood = await insideStood(old.page);
       old.leave();
       bad.push("the newer desk did not open within 15 min (" + at.why + "); the older one: " + stood);
       rec.end(false, bad.join("; "));
@@ -3267,7 +3278,24 @@ async function updateInside(rec, all) {
     fail(s.is === "installed" || s.is === "newest", "the newer desk says " + JSON.stringify(s));
     fail(kept.opened === UI_VERSION.b && !kept.asked && !!over.opened, "what is kept: opened " + JSON.stringify(kept.opened || "") + ", a Restart still waiting " + yes(!!kept.asked) + ", the helper told " + yes(!!over.opened));
     if (all) fail(samePath(machineDir(), dir) && valueOf(regKey(KM.uninstall), "DisplayVersion") === UI_VERSION.b, "the all-users entry says " + JSON.stringify(valueOf(regKey(KM.uninstall), "DisplayVersion")) + " at " + JSON.stringify(machineDir()));
-    rec.end(!bad.length, bad.length ? bad.join("; ") : (all ? "" : "a changed setup was not run, a held file gave the older desk back with its words, and ") + "the update pressed in the desk opened " + UI_VERSION.b
+    /* The all-users uninstall as that person starts it: what an update left in their own local folder goes with it. The file is planted beside
+       the versions' folders, where the desk's own clearing takes nothing. */
+    if (all && !bad.length) {
+      const planted = path.join(path.dirname(folder), "planted.txt"), e = exeOf(valueOf(regKey(KM.uninstall), "UninstallString"));
+      const un = e && fs.existsSync(e) ? e : path.join(dir, UNINSTALLER);
+      at.leave();
+      for (const p of roots()) E.killTree(p.pid);
+      await sleep(3000);
+      fs.writeFileSync(planted, "planted by the leg");
+      const said = ps("runlogon", ["-Name", acct.name, "-Exe", un, "-Line", P.uninstallArgs("machine").join(" ")], { LEG_PW: acct.secret });
+      if (said !== "started") throw new NoVerdict("the update held, but the uninstaller could not be started as the account: " + said);
+      const went = await goneWithin(dir, 180);
+      for (let i = 0; i < 30 && fs.existsSync(planted); i++) await sleep(1000);
+      rec.f("their-uninstall", went > 0 ? "gone in " + went + " s" : "still there"); rec.f("updates-folder", fs.existsSync(path.dirname(folder)) ? "left" : "gone");
+      fail(went > 0, "the uninstall the account started left the program's folder");
+      fail(!fs.existsSync(planted), "an all-users uninstall left the updates folder of the person who ran it");
+    }
+    rec.end(!bad.length, bad.length ? bad.join("; ") : (all ? "the all-users uninstall cleared the person's updates folder after it, and " : "a changed setup was not run, a held file gave the older desk back with its words, and ") + "the update pressed in the desk opened " + UI_VERSION.b
       + " once, as the account, without administrator rights, with the editor's words back");
   } catch (e) {
     rec.f("stood", await insideStood(at.page));
