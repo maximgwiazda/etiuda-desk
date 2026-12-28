@@ -1103,6 +1103,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     + JSON.stringify({ live: flagSets(T, NSH), passDefines, ownDataFlagPatched: status.ownDataFlagPatched }));
   ok(flagSets(T, NSH.replace(/!define ETIUDA_OWN_DELETE_APP_DATA\b/, "!define ETIUDA_OWN_DELETE_APP_DATA_GONE")) === 2,
     "14e control: the define gone from the hook file, the template's reading compiles again and reads red");
+  ok(status.waitsOutsidePatched === true, "14g the uninstaller that waits for its elevated copy stands outside the install, whose folder could not go otherwise");
 }
 
 /* ---- 15. the NSIS that compiles the installer, read without fetching it ------------------------ */
