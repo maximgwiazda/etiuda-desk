@@ -3845,8 +3845,15 @@ function createChannel(opts) {
             if (running) { retryTimer = setTimeout(kick, backoff); if (retryTimer.unref) retryTimer.unref(); } /* plant:door-full-retry */
             backoff = Math.min(backoff * 2, RETRY_MAX_MS);
           } else {
-            backoff = RETRY_MIN_MS;
             if (r && !r.ok && r.reason) sayOnce("the server: " + saidOf(r.reason, r.said));
+            /* A server error or too many calls passes by itself, so it goes again as a dropped call does. */
+            let passing = false;
+            passing = !!r && !r.ok && /^(rate|status-(5\d\d|429))$/.test(String(r.reason)); /* plant:passing-retry */
+            if (passing) {
+              clearTimeout(retryTimer);
+              if (running) { retryTimer = setTimeout(kick, backoff); if (retryTimer.unref) retryTimer.unref(); }
+              backoff = Math.min(backoff * 2, RETRY_MAX_MS);
+            } else backoff = RETRY_MIN_MS;
           }
         } catch (e) {
           session = null;
