@@ -26,7 +26,7 @@ const E = require("./engine.js");
 const { seatedView } = require("./seat-page.js");
 E.ensureOutputs();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 12 + (PLANTS_OFF ? 0 : 1);
+const EXPECTED = 13 + (PLANTS_OFF ? 0 : 1);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -202,9 +202,13 @@ try {
       await sleep(250);
       seen.push(Object.assign(await foot(page), { width }));
     }
-    const tight = seen.find(x => !x.cred && !x.lic), narrow = seen.find(x => x.width === 420);
-    check(seen.every(x => x.there && x.whole && !!x.cred === !!x.lic) && tight && narrow.cut && narrow.faded && narrow.tip === narrow.line && !narrow.cred && !narrow.lic,
-      "d9 short of width the author and the licence leave first, then the sentence fades with its tooltip, and the act stays whole: " + JSON.stringify(seen.map(x => [x.width, !!x.cred, x.cut, x.faded, x.whole])));
+    const [wide, mid, small, narrow] = seen;
+    const title = "Version 2.1.0 was not installed. ", whole = wide.line;
+    check(seen.every(x => x.there && x.whole && !!x.cred === !!x.lic && !x.cred) && whole.indexOf(title) === 0 && !wide.cut && !wide.tip
+      && mid.line === whole.slice(title.length) && !mid.cut && !mid.faded && mid.tip === whole
+      && [small, narrow].every(x => x.line === mid.line && x.cut && x.faded && x.tip === whole),
+      "d9 short of width the maker and the licence leave first, then a refusal's title, then the sentence fades; the tooltip keeps the whole and the act stays: "
+      + JSON.stringify(seen.map(x => [x.width, !!x.cred, x.line.indexOf(title) === 0, x.cut, x.tip === whole, x.whole])));
     await page.done();
   }
 
@@ -213,8 +217,11 @@ try {
     await page.setViewport({ width: 1900, height: 800 });
     await sleep(250);
     const a = await foot(page);
-    check(a.line === "Version 2.1.0 is ready. Restart installs it." && a.acts.join() === "Restart" && !!a.cred && !!a.lic && !a.cut && !a.tip,
-      "d10 with room the whole line stands, and no tooltip: " + JSON.stringify(a));
+    await push(page, ST({ is: "ready", got: 256 * MB, allUsers: true }));
+    const all = await foot(page);
+    check(a.line === "Version 2.1.0 is ready." && a.acts.join() === "Restart" && !!a.cred && !!a.lic && !a.cut && !a.tip
+      && all.line === "Version 2.1.0 is ready. Windows may ask for permission." && all.acts.join() === "Restart",
+      "d10 ready is said without the sentence about Restart, with what Windows may ask between them: " + JSON.stringify([a, all.line]));
     await page.done();
   }
 
@@ -246,8 +253,32 @@ try {
     await push(page, ST({ is: "refused", cause: "permission", got: 256 * MB }));
     const no = await foot(page);
     check(!!q && q.title === "Restart Etiuda Desk?" && q.above && q.inside && held.length === 0 && !gone.bubble && gone.focus && sure.join() === "restart:true" && !no.bubble
-      && no.line.indexOf("Windows did not give permission.") > 0,
+      && no.line.indexOf("Windows did not give permission.") >= 0,
       "d12 where something would be lost Restart is asked at the act, and a refusal is said at the foot with no bubble: " + JSON.stringify([q, held, gone, sure, no]));
+    await page.done();
+  }
+
+  {
+    const page = await bootDoor();
+    /* The stand-in answers Download as the shell does, with the next state a moment later. */
+    await page.evaluate(s => {
+      const act = window.E_HOST.updateAct;
+      window.E_HOST.updateAct = (n, x) => { const r = act(n, x); if (n === "download") setTimeout(() => window.__u.push(s), 10); return r; };
+    }, ST({ is: "downloading", got: 1 * MB }));
+    const at = await page.$eval("#stxUpdate button", b => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await page.mouse.click(at[0], at[1]);
+    await sleep(120);
+    const under = await page.evaluate(p => { const x = document.elementFromPoint(p[0], p[1]); return x ? x.textContent : ""; }, at);
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await sleep(120);
+    const sent = await acts(page);
+    await page.focus("#stxUpdate button");
+    await page.keyboard.press("Enter");
+    await sleep(120);
+    const keyed = await acts(page);
+    check(under === "Cancel" && sent.join() === "download" && keyed.join() === "cancel",
+      "d13 the second press of a double press on Download does not cancel it, and a key press still does: " + JSON.stringify([under, sent, keyed]));
     await page.done();
   }
 
