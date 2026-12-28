@@ -10844,6 +10844,21 @@ const CARD_B = {
     if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:miss-once turns the found-nothing leg red (ETIUDA_PLANTS=off)"); }
     else await check("rail-list.js", "lifting plant:miss-once counts every pause, so the found-nothing leg goes red",
       () => withPlanted("rail-list.js", "miss-once", "  if(!found) pack.searchMisses=(pack.searchMisses|0)+1;", rail => counted(SB, rail) !== true));
+    // [17-10]
+    globalThis.window.E_HOST = { aiState: () => ({ model: true, org: false }), setSearchAi() {}, searchPrepare: async () => ({ ready: true }),
+      searchRank: async () => ({ cards: [], intents: ["h", "v", "w"] }) };
+    const sunk = async search => {
+      catalog([reply("g", "x", "The glaze is safe.")]);
+      AS.setRailOrder([]);
+      box.value = "glaze"; search.noteSearchTyping(); search.searchOnSettle(); search.scheduleSearchRank();
+      await new Promise(done => setTimeout(done, 20));
+      const rows = [{ idx: 0, id: "w" }, { idx: 1, id: "v" }, { idx: 2, id: "h", hidden: true }];
+      return eq((search.mixIntentRows(rows) || []).map(r => r.id).join(), "v,w,h");
+    };
+    await check("search-meaning.js", "a hidden scenario stays at the foot of a list ordered by meaning", () => sunk(SM));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP search-meaning.js: lifting plant:meant-hidden turns the hidden-scenario leg red (ETIUDA_PLANTS=off)"); }
+    else await check("search-meaning.js", "lifting plant:meant-hidden puts it among the rest, so the hidden-scenario leg goes red",
+      () => withPlanted("search-meaning.js", "meant-hidden", "    if (!row || seen.has(row.id)) continue;", async search => (await sunk(search)) !== true));
     // [17-end]
     box.value = "";
   } finally {

@@ -31451,7 +31451,7 @@ What is typed here stays in this browser.`;
     const tail = [];
     for (let i = hits.length; i < restIds.length; i++) {
       const row2 = byId.get(restIds[i]);
-      if (!row2 || seen.has(row2.id)) continue;
+      if (!row2 || seen.has(row2.id) || row2.hidden) continue;
       seen.add(row2.id);
       tail.push(row2);
     }

@@ -306,7 +306,7 @@ function mixIntentRows(rows) {
   const tail = [];
   for (let i = hits.length; i < restIds.length; i++) {
     const row = byId.get(restIds[i]);
-    if (!row || seen.has(row.id)) continue;
+    if (!row || seen.has(row.id) || row.hidden) continue; /* plant:meant-hidden */
     seen.add(row.id);
     tail.push(row);
   }
