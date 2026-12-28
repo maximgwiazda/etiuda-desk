@@ -85,6 +85,8 @@ const PL_WOMEN_FORMS = [
 "Jasmin:Jasmin:Jasmin Nour:Nour:Nour Nur:Nur:Nur Mariam:Mariam:Mariam Meryem:Meryem:Meryem Hannah:Hannah:Hannah",
 "Sarah:Sarah:Sarah Leah:Leah:Leah Deborah:Deborah:Deborah Elif:Elif:Elif Zeynep:Zeynep:Zeynep Aylin:Aylin:Aylin",
 "Gül:Gül:Gül Ayşegül:Ayşegül:Ayşegül Aysegul:Aysegul:Aysegul Dilek:Dilek:Dilek Pilar:Pilar:Pilar",
+"Jennifer:Jennifer:Jennifer Susan:Susan:Susan Heather:Heather:Heather Amber:Amber:Amber Vivian:Vivian:Vivian Joan:Joan:Joan Marion:Marion:Marion Lillian:Lillian:Lillian Meghan:Meghan:Meghan Kristen:Kristen:Kristen Kirstin:Kirstin:Kirstin Erin:Erin:Erin Robyn:Robyn:Robyn Carolyn:Carolyn:Carolyn Marilyn:Marilyn:Marilyn Rosalind:Rosalind:Rosalind",
+"Meg:Meg:Meg Liz:Liz:Liz Jen:Jen:Jen Kathrin:Kathrin:Kathrin Birgit:Birgit:Birgit Katrin:Katrin:Katrin Maren:Maren:Maren Imogen:Imogen:Imogen Elisabeth:Elisabeth:Elisabeth Jill:Jill:Jill Gail:Gail:Gail Pam:Pam:Pam Cheryl:Cheryl:Cheryl",
 "Belén:Belén:Belén Belen:Belen:Belen Raquel:Raquel:Raquel Maribel:Maribel:Maribel"
 ].join(" ");
 /* An entry without both forms is skipped here and refused by the harness. */
@@ -95,6 +97,13 @@ function plNameTable(forms){
 }
 const PL_NAMES=plNameTable(PL_NAME_FORMS);
 const PL_WOMEN=plNameTable(PL_WOMEN_FORMS);
+/* What the women's names tell the glyph: female, open where men carry the name too, "" for a name the table has not. */
+const PL_WOMEN_OPEN=new Set("carol nour nur".split(" "));
+function plWomanGender(first){
+  const k=String(first||"").toLowerCase();
+  if(!Object.prototype.hasOwnProperty.call(PL_WOMEN,k)) return "";
+  return PL_WOMEN_OPEN.has(k) ? "n" : "f"; /* plant:gd-women */
+}
 function plNameHit(n,gender){
   return PL_NAMES[n.toLowerCase()] || (gender!=="m" ? PL_WOMEN[n.toLowerCase()] : undefined); /* plant:pl-women-m */
 }
@@ -263,5 +272,6 @@ export {
   zForm,
   plVocative,
   plGenitive,
-  plFirstName
+  plFirstName,
+  plWomanGender
 };

@@ -92,7 +92,9 @@ const VAR_NAMES_F="noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth
   +"molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole "
   +"michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie "
   +"josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie "
-  +"valerie denise diane elaine doris iris gladys";
+  +"valerie denise diane elaine doris iris gladys tiffany brittany stacy tracy kimberly beverly dorothy "
+  +"shirley audrey hailey lindsay courtney penny jenny abby becky vicky cindy rosemary amelie marjorie "
+  +"jacqueline katherine leni mimi suzi keiko inés ines nel coco";
 const VAR_NAMES_N="kim alex aleks sasha sasza andrea nicola jean robin sam chris charlie "
   +"jordan taylor morgan ariel dominique claude camille maxime luca nikita dana eden noa kai yuki "
   +"michele leslie";
@@ -342,6 +344,6 @@ export {
   VAR_GREETINGS, VAR_HOURS, VAR_BUILTIN_NAMES, VAR_BUILTIN_EDITABLE, VAR_INLINE_ONLY,
   VAR_ADDRESS_PL, VAR_ADDRESS_EN, VAR_TOKEN_RE, VAR_WORD_RE,
   varMinutes, varClock, setCatalogVariables, catalogVariables, catalogVariable, varHours, varDayPart,
-  nameGender, condHolds, ruleHolds, varRuleAt, varWordsOf, varFillWords, varPutName, varResolve, varInlinePick,
+  varFirstKey, nameGender, condHolds, ruleHolds, varRuleAt, varWordsOf, varFillWords, varPutName, varResolve, varInlinePick,
   varBuiltin, varAddressRules, varAddressOf
 };

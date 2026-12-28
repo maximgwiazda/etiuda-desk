@@ -298,9 +298,9 @@ const eq = (got, want) => got === want ? true
     () => eq(both(P, TABLED),
       "Ingrid/Ingrid|Karen/Karen|Helen/Helen|Carmen/Carmen|Doris/Doris|Maniu/Mani|Broniu/Broni|Franiu/Frani|Heniu/Henia|Józiu/Józia"
       + "|Kaziu/Kazia|Gawle/Gawła|Lwie/Lwa|Anastasio/Anastasii"));
-  const GENDER = () => [both(P, ["Jennifer", "Michal", "Anna"], "f"), both(P, ["Jennifer", "Michal"], "m"), both(P, ["Jennifer"], "n"),
-    both(P, ["Jennifer"])].join(" ; ");
-  const GENDER_WANT = "Jennifer/Jennifer|Michal/Michal|Anno/Anny ; Jenniferze/Jennifera|Michale/Michała ; Jenniferze/Jennifera ; Jenniferze/Jennifera";
+  const GENDER = () => [both(P, ["Gretchen", "Michal", "Anna"], "f"), both(P, ["Gretchen", "Michal"], "m"), both(P, ["Gretchen"], "n"),
+    both(P, ["Gretchen"])].join(" ; ");
+  const GENDER_WANT = "Gretchen/Gretchen|Michal/Michal|Anno/Anny ; Gretchenie/Gretchena|Michale/Michała ; Gretchenie/Gretchena ; Gretchenie/Gretchena";
   check("polish.js", "1209n2 a woman's name ending in a consonant stays as typed in both cases; male, open and no gender decline it as before",
     () => eq(GENDER(), GENDER_WANT));
   const PLAIN = ["Stanislaw", "Pawel", "Michal", "Rafal", "Lukasz", "Jozef", "Grazyna", "Malgorzata", "Elzbieta", "Bozena", "Zaneta", "Blażej"];
@@ -361,8 +361,8 @@ const eq = (got, want) => got === want ? true
     ["pl-hyphen-voc", "", "1209n11", hyphened, HYPHENED_WANT], ["pl-hyphen-gen", "", "1209n11", hyphened, HYPHENED_WANT],
     ["pl-hyphen-first", "", "1209n11", hyphened, HYPHENED_WANT],
     ["pl-exempt", "  if(PL_VOC_EXEMPT.has(typed.toLowerCase())) return null;", "1209n9", M => both(M, NOT_NAMES), NOT_NAMES_WANT],
-    ["pl-gender", "", "1209n2", M => [both(M, ["Jennifer", "Michal", "Anna"], "f"), both(M, ["Jennifer", "Michal"], "m"),
-    both(M, ["Jennifer"], "n"), both(M, ["Jennifer"])].join(" ; "), GENDER_WANT],
+    ["pl-gender", "", "1209n2", M => [both(M, ["Gretchen", "Michal", "Anna"], "f"), both(M, ["Gretchen", "Michal"], "m"),
+    both(M, ["Gretchen"], "n"), both(M, ["Gretchen"])].join(" ; "), GENDER_WANT],
     ["pl-letters", "  return typed;", "1209n3", M => both(M, PLAIN), null],
     ["pl-plain", "", "1209n5", M => ["Lucja"].map(n => M.plFirstName(n) + "/" + M.plVocative(n) + "/" + M.plGenitive(n)).join("|"), "Lucja/Lucjo/Lucji"]];
   for (const [tag, line, leg, read, want] of PLANTS_PL) {

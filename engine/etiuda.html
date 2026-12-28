@@ -6928,6 +6928,7 @@ What is typed here stays in this browser.`;
     plFirstName: () => plFirstName,
     plGenitive: () => plGenitive,
     plVocative: () => plVocative,
+    plWomanGender: () => plWomanGender,
     zForm: () => zForm
   });
   var PL_VOWELS = "aąeęioóuy";
@@ -6999,6 +7000,8 @@ What is typed here stays in this browser.`;
     "Jasmin:Jasmin:Jasmin Nour:Nour:Nour Nur:Nur:Nur Mariam:Mariam:Mariam Meryem:Meryem:Meryem Hannah:Hannah:Hannah",
     "Sarah:Sarah:Sarah Leah:Leah:Leah Deborah:Deborah:Deborah Elif:Elif:Elif Zeynep:Zeynep:Zeynep Aylin:Aylin:Aylin",
     "Gül:Gül:Gül Ayşegül:Ayşegül:Ayşegül Aysegul:Aysegul:Aysegul Dilek:Dilek:Dilek Pilar:Pilar:Pilar",
+    "Jennifer:Jennifer:Jennifer Susan:Susan:Susan Heather:Heather:Heather Amber:Amber:Amber Vivian:Vivian:Vivian Joan:Joan:Joan Marion:Marion:Marion Lillian:Lillian:Lillian Meghan:Meghan:Meghan Kristen:Kristen:Kristen Kirstin:Kirstin:Kirstin Erin:Erin:Erin Robyn:Robyn:Robyn Carolyn:Carolyn:Carolyn Marilyn:Marilyn:Marilyn Rosalind:Rosalind:Rosalind",
+    "Meg:Meg:Meg Liz:Liz:Liz Jen:Jen:Jen Kathrin:Kathrin:Kathrin Birgit:Birgit:Birgit Katrin:Katrin:Katrin Maren:Maren:Maren Imogen:Imogen:Imogen Elisabeth:Elisabeth:Elisabeth Jill:Jill:Jill Gail:Gail:Gail Pam:Pam:Pam Cheryl:Cheryl:Cheryl",
     "Belén:Belén:Belén Belen:Belen:Belen Raquel:Raquel:Raquel Maribel:Maribel:Maribel"
   ].join(" ");
   function plNameTable(forms) {
@@ -7011,6 +7014,12 @@ What is typed here stays in this browser.`;
   }
   var PL_NAMES = plNameTable(PL_NAME_FORMS);
   var PL_WOMEN = plNameTable(PL_WOMEN_FORMS);
+  var PL_WOMEN_OPEN = new Set("carol nour nur".split(" "));
+  function plWomanGender(first) {
+    const k = String(first || "").toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(PL_WOMEN, k)) return "";
+    return PL_WOMEN_OPEN.has(k) ? "n" : "f";
+  }
   function plNameHit(n, gender) {
     return PL_NAMES[n.toLowerCase()] || (gender !== "m" ? PL_WOMEN[n.toLowerCase()] : void 0);
   }
@@ -7632,6 +7641,7 @@ What is typed here stays in this browser.`;
     varClock: () => varClock,
     varDayPart: () => varDayPart,
     varFillWords: () => varFillWords,
+    varFirstKey: () => varFirstKey,
     varHours: () => varHours,
     varInlinePick: () => varInlinePick,
     varMinutes: () => varMinutes,
@@ -7743,7 +7753,7 @@ What is typed here stays in this browser.`;
     return min < h.afternoon ? 0 : 1;
   }
   var VAR_NAMES_M = "kuba barnaba bonawentura kosma jarema zawisza juda ilja ilia misza wania kostia mike joe george steve pierre jose josé jorge andre andré rene rené giuseppe dante felipe bruce wayne kyle dave jake luke philippe";
-  var VAR_NAMES_F = "noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie valerie denise diane elaine doris iris gladys";
+  var VAR_NAMES_F = "noemi naomi heidi beatrycze abigail ingrid carmen miriam ruth rut rachel agnes karin kirsten elizabeth judith edith megan karen ellen helen lily emily mary kelly ashley sally molly holly nancy lucy betty judy wendy amy cathy kathy daisy ivy dolores mercedes nicole michelle jane anne alice sophie chloe zoe catherine caroline charlotte claire marie julie josephine christine simone yvonne irene louise elise rose grace kate jade natalie stephanie valerie denise diane elaine doris iris gladys tiffany brittany stacy tracy kimberly beverly dorothy shirley audrey hailey lindsay courtney penny jenny abby becky vicky cindy rosemary amelie marjorie jacqueline katherine leni mimi suzi keiko inés ines nel coco";
   var VAR_NAMES_N = "kim alex aleks sasha sasza andrea nicola jean robin sam chris charlie jordan taylor morgan ariel dominique claude camille maxime luca nikita dana eden noa kai yuki michele leslie";
   var VAR_NAME_TABLE = {};
   [["m", VAR_NAMES_M], ["f", VAR_NAMES_F], ["n", VAR_NAMES_N]].forEach((p) => {
@@ -15241,7 +15251,8 @@ What is typed here stays in this browser.`;
     const first = firstKeyOf(pax ? pax.value : "");
     if (handGender && handGender.first !== first) handGender = null;
     if (handGender) return { v: handGender.v, hand: true, empty: !first };
-    return { v: paxTitleGender(pax ? pax.value : "") || nameGender(plFirstName(paxUntitled(first)), lg || lang), hand: false, empty: !first };
+    const name = plFirstName(paxUntitled(first));
+    return { v: paxTitleGender(pax ? pax.value : "") || plWomanGender(varFirstKey(name)) || nameGender(name, lg || lang), hand: false, empty: !first };
   }
   function setHandGender(v) {
     if (VAR_GENDERS.indexOf(v) < 0) return;

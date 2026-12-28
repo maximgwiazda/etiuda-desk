@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 109;
+const EXPECTED = 111;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -586,7 +586,7 @@ try {
   const both17 = "Dzień dobry, {NAME_VOCATIVE}. Od {NAME_GENITIVE}: {NAME_NOMINATIVE}, {NAME}.";
   const T17 = await import(MOD("gender-turn.js"));
   HK.hooks.render = () => {};
-  world({ name: "Jennifer Nowak" }); G.putHandGender(null);
+  world({ name: "Gretchen Nowak" }); G.putHandGender(null);
   const jRead = [G.custGender().v, I.fill(both17, card("x"), false, "pl")];
   T17.stepGender(1);
   const jTurned = [G.custGender().v, I.fill(both17, card("x"), false, "pl")];
@@ -594,9 +594,9 @@ try {
   const jOpen = [G.custGender().v, I.fill(both17, card("x"), false, "pl")];
   G.putHandGender(null);
   check(JSON.stringify([jRead, jTurned, jOpen]) === JSON.stringify([
-    ["m", "Dzień dobry, Jenniferze. Od Jennifera: Jennifer, Jennifer Nowak."],
-    ["f", "Dzień dobry, Jennifer. Od Jennifer: Jennifer, Jennifer Nowak."],
-    ["n", "Dzień dobry, Jenniferze. Od Jennifera: Jennifer, Jennifer Nowak."]]),
+    ["m", "Dzień dobry, Gretchenie. Od Gretchena: Gretchen, Gretchen Nowak."],
+    ["f", "Dzień dobry, Gretchen. Od Gretchen: Gretchen, Gretchen Nowak."],
+    ["n", "Dzień dobry, Gretchenie. Od Gretchena: Gretchen, Gretchen Nowak."]]),
     "17a a name ending in a consonant, read male, declines; the glyph turned to female mends both forms at once, and open declines as before: "
     + JSON.stringify([jRead, jTurned, jOpen]));
   world({ name: "Ingrid Berg" });
@@ -633,6 +633,26 @@ try {
   world({ name: "Mrs Jordan Smith" }); G.syncGenderGlyph();
   check(said()[0] === "f" && said()[2] === "Gender, read from the name. A click or the wheel changes it.",
     "18d the glyph says female, read from the name: " + JSON.stringify(said()));
+  const women = readAs(["Sarah Jones", "Jennifer Smith", "Dorothy", "Mary-Ann Lee", "Carol", "Nour", "Nur", "Brandon"]);
+  world({ name: "Sarah Jones" });
+  const sarah = I.fill(gendered, card("x"), false, "pl");
+  check(women === "Sarah Jones=f, Jennifer Smith=f, Dorothy=f, Mary-Ann Lee=f, Carol=n, Nour=n, Nur=n, Brandon=m" && sarah === "Sarah; Sarah; Pani.",
+    "18g a woman's name that no ending tells reads female at the glyph, Carol, Nour and Nur read open, and an unlisted consonant ending stays male: "
+    + JSON.stringify([women, sarah]));
+  /* 18g's plant, in a scratch copy of the modules: the women's table says nothing to the glyph. */
+  if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN plant:gd-women turns 18g red (ETIUDA_PLANTS=off)"); }
+  else {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-vars-plant-"));
+    fs.cpSync(path.join(ROOT, "src", "modules"), dir, { recursive: true });
+    const file = path.join(dir, "polish.js"), lines = fs.readFileSync(file, "utf8").split("\n");
+    lines[lines.findIndex(l => l.includes("plant:gd-women"))] = "  return \"\";";
+    fs.writeFileSync(file, lines.join("\n"));
+    const at = n => import(pathToFileURL(path.join(dir, n)).href);
+    const D2 = await at("dom.js"), G2 = await at("gender-drum.js");
+    world({ name: "Sarah Jones" }); D2.grabDom();
+    check(G2.custGender().v === "m", "18h lifting plant:gd-women reads Sarah Jones as a man again");
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
   const coupleNames = ["Mr and Mrs Smith", "Mr & Mrs Smith", "Mr. and Mrs. Smith", "Mr/Mrs Smith", "Pan i Pani Kowalscy", "Państwo Kowalscy",
     "MR AND MRS SMITH", "pan i pani kowalscy"];
   const PN = await import(MOD("pax-name.js"));

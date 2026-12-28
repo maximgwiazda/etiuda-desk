@@ -451,9 +451,9 @@ eq("fc22", [say("{PAX}", "pl", { vars }, set), say("{PAX}", "en", { vars }, set)
 
 const cheer = { list: [{ name: "HI", rules: [{ when: [], write: { en: "hi {@first}", pl: "cześć {@first}" } }] },
   { name: "PAX", rules: [{ when: [], write: { en: "dear {@first}", pl: "drogi {@first-voc}" } }] }] };
-const jen = (g, v) => say("{NAME_VOCATIVE}|{NAME_GENITIVE}" + (v ? "|{PAX}" : ""), "pl", { pax: "Jennifer Nowak", gender: g, vars: v || null }, {});
+const jen = (g, v) => say("{NAME_VOCATIVE}|{NAME_GENITIVE}" + (v ? "|{PAX}" : ""), "pl", { pax: "Gretchen Nowak", gender: g, vars: v || null }, {});
 eq("fc23", [jen("f"), jen("m"), jen("n"), jen("f", cheer), jen("m", cheer)],
-  ["Jennifer|Jennifer", "Jenniferze|Jennifera", "Jenniferze|Jennifera", "drogi Jennifer|Jennifer|drogi Jennifer", "drogi Jenniferze|Jennifera|drogi Jenniferze"],
+  ["Gretchen|Gretchen", "Gretchenie|Gretchena", "Gretchenie|Gretchena", "drogi Gretchen|Gretchen|drogi Gretchen", "drogi Gretchenie|Gretchena|drogi Gretchenie"],
   "the context's gender declines the name: a woman's ending in a consonant stays as typed, by Etiuda's own address and a catalog's alike");
 const pawel = "{NAME_VOCATIVE}|{NAME_GENITIVE}|{NAME_NOMINATIVE}|{NAME}|{HI}";
 eq("fc24", [say(pawel, "pl", { pax: "Pawel Nowak", gender: "m", vars: cheer }, {}), say(pawel, "en", { pax: "Pawel Nowak", gender: "m", vars: cheer }, {}),
