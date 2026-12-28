@@ -40,6 +40,8 @@
  *                 elevated-loose-account, named-account-folder, own-folder-update, swap-power-loss: a cold read's candidate faults in the installer and the uninstaller, each
  *                 red only where the candidate is real; each criterion above its function. Run only where named. The elevated legs' runs
  *                 have no unelevated parent, as a script or a deployment tool starts them.
+ *   update-inside, update-inside-all: Restart pressed in the desk itself, as an account made for the leg, for its own copy and for the
+ *                 all-users one (its block, below). Run only where named; they build two setups of their own and open the desk.
  *
  * WHAT IT REUSES. The test build and its installer as tools/runner/hkcu-uninstaller-marker.mjs makes them (the test identity
  * of tools/test-identity.cjs, built from tools/electron-builder-test.cjs with E.unsignedEnv, refused unless G.setupRefusal
@@ -68,17 +70,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NO_VERDICT = 78;
-const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "ts-cycle", "ts-uninstall", "shipped-detect", "nonpersistent", "net-hosts",
+const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "nonpersistent", "ts-cycle", "ts-uninstall", "shipped-detect", "net-hosts",
   "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "uninstall-data-machine", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
-  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss"];
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss", "update-inside", "update-inside-all"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
 const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "uninstall-data-machine", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
-  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss"];
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss", "update-inside", "update-inside-all"];
 /* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
    older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
 const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
@@ -216,6 +218,19 @@ const PS = {
     "  New-LocalUser -Name $Name -Password $s -PasswordNeverExpires -AccountNeverExpires -ErrorAction Stop | Out-Null",
     "  try { Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $Name -ErrorAction Stop } catch { }",
     "  'made' } catch { 'refused: ' + $_.Exception.Message }"],
+  mkadmin: ["param([string]$Name)",
+    "try { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $Name -ErrorAction Stop; 'added' } catch { 'refused: ' + $_.Exception.Message }"],
+  /* Whether a process holds administrator rights in its token: "yes", "no", or why it could not be read. */
+  elevof: ["param([int]$Id)",
+    "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Tk {",
+    "  [DllImport(\"kernel32.dll\", SetLastError=true)] public static extern IntPtr OpenProcess(uint a, bool i, int p);",
+    "  [DllImport(\"kernel32.dll\")] public static extern bool CloseHandle(IntPtr h);",
+    "  [DllImport(\"advapi32.dll\", SetLastError=true)] public static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);",
+    "  [DllImport(\"advapi32.dll\", SetLastError=true)] public static extern bool GetTokenInformation(IntPtr t, int c, out int v, int n, out int r);",
+    "  public static string Read(int id) { IntPtr p = OpenProcess(0x1000, false, id), t; if (p == IntPtr.Zero) return \"unread \" + Marshal.GetLastWin32Error();",
+    "    try { if (!OpenProcessToken(p, 8, out t)) return \"unread \" + Marshal.GetLastWin32Error();",
+    "      try { int v, n; return GetTokenInformation(t, 20, out v, 4, out n) ? (v != 0 ? \"yes\" : \"no\") : \"unread \" + Marshal.GetLastWin32Error(); } finally { CloseHandle(t); } } finally { CloseHandle(p); } } }'",
+    "[Tk]::Read($Id)"],
   rmuser: ["param([string]$Name)",
     "try { Remove-LocalUser -Name $Name -ErrorAction Stop; 'removed' } catch { 'not removed: ' + $_.Exception.Message }"],
   runas: ["param([string]$Task, [string]$Name, [string]$Exe, [string]$Ud)",
@@ -2178,20 +2193,22 @@ function entryScript(out) {
     "$i = Get-ItemProperty -LiteralPath " + q(KU.install) + " -ErrorAction SilentlyContinue",
     "if ($e) { Set-Content -LiteralPath " + q(out) + " -Value ([string]$i.InstallLocation + '|' + [string]$e.UninstallString) -Encoding UTF8 } else { Set-Content -LiteralPath " + q(out) + " -Value '' -Encoding UTF8 }"];
 }
+/** An account's own uninstall entry for this build, read as that account. */
+async function accountEntry(rec, acct, tag) {
+  const ps1 = path.join(acct.share, tag + ".ps1"), out = path.join(acct.share, tag + ".txt");
+  fs.writeFileSync(ps1, entryScript(out).join("\r\n") + "\r\n");
+  const r = await asAccount(rec, acct, tag, ['powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ps1 + '"'], 120000);
+  if (!fs.existsSync(out)) throw new NoVerdict("the account's entry could not be read as that account (" + r.said + ")");
+  const [loc, un] = fs.readFileSync(out, "utf8").replace(/^﻿/, "").trim().split("|");
+  return { present: !!un, loc: loc || "", un: un || "" };
+}
 async function otherAccountPerUser(rec) {
   let old = NEWER, older = false;
   try { old = olderSetup(rec); older = true; } catch (e) { if (!(e instanceof NoVerdict)) throw e; rec.f("older", "none: " + e.message); }
   const acct = makeAccount(rec, "oa");
   const setup = path.join(acct.share, "setup.exe");
   fs.copyFileSync(old, setup);
-  const readEntry = async (tag) => {
-    const ps1 = path.join(acct.share, tag + ".ps1"), out = path.join(acct.share, tag + ".txt");
-    fs.writeFileSync(ps1, entryScript(out).join("\r\n") + "\r\n");
-    const r = await asAccount(rec, acct, tag, ['powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ps1 + '"'], 120000);
-    if (!fs.existsSync(out)) throw new NoVerdict("the account's entry could not be read as that account (" + r.said + ")");
-    const [loc, un] = fs.readFileSync(out, "utf8").replace(/^﻿/, "").trim().split("|");
-    return { present: !!un, loc: loc || "", un: un || "" };
-  };
+  const readEntry = (tag) => accountEntry(rec, acct, tag);
   rec.after("their-copy", async () => {
     if (!acct.secret) return "account gone first";
     const e = await readEntry("left");
@@ -2932,6 +2949,285 @@ async function reinstallNoReboot(rec, ask, other) {
 
 /* ---- the run ------------------------------------------------------------------------------------------------------- */
 
+/* ---- update-inside, update-inside-all: an update pressed inside the program ----------------------------------------------- */
+
+/* "An update pressed inside the desk runs as the person who pressed it, and gives back what they were typing." Two versions of this
+   tree are built, the older installed and started as an account made for the leg, in the background session a task gives it: a
+   standard account for its own copy, or an administrator's with limited rights for the all-users copy, never the runner's own. The
+   newer setup and a note signed by a stand-in key are put where a finished download leaves them; nothing is served or fetched.
+     update-inside      a setup changed after its check is not run and the desk stays open; a program file held by another process
+                        gives the older desk open again with the words typed, saying held-files; then the update itself.
+     update-inside-all  the update itself.
+   The update holds where the newer desk runs as that account without administrator rights, one copy of it, with the editor's words
+   back, says it was updated, and nothing waits on the update any more.
+   LIMITS. The two builds' shell/main.js is changed in the checkout while they are packed and put back after: it opens a debugging
+   port, reads the sign-in lab's file though packaged, and writes the sign-in's address to a file where it would open a browser. No
+   other line differs. Consent is never asked on the runner, so a refused elevation is not seen here. */
+const UI_VERSION = { a: "899.0.1", b: "899.0.2" }, UI_PORT = { a: 9471, b: 9472 }, UI_WORDS = "lantern harbour";
+const UI_LAB = path.join(LAB, "update-inside"), UI_SEAT_FILE = path.join(UI_LAB, "signin-lab.json"), UI_HANDED = path.join(UI_LAB, "handed.txt");
+let UI_BUILT = null;
+
+/** `text`, shell/main.js, with the three changes named above; throws where a place is not found exactly once. */
+function insideShell(text, port, seatFile, handed) {
+  const swap = (from, to) => { const n = text.split(from).length - 1; if (n !== 1) throw new Error("shell/main.js holds " + JSON.stringify(from) + " " + n + " times, not once"); text = text.replace(from, () => to); };
+  swap('const path = require("node:path");', 'app.commandLine.appendSwitch("remote-debugging-port", "' + port + '");\nconst path = require("node:path");');
+  swap("if (!INSTALLED && !app.isPackaged && process.env.ETIUDA_SIGNIN_LAB) {", "if (true) {");
+  swap("fs.readFileSync(String(process.env.ETIUDA_SIGNIN_LAB), \"utf8\")", "fs.readFileSync(" + JSON.stringify(seatFile) + ", \"utf8\")");
+  swap("shell.openExternal(", "((u) => fs.appendFileSync(" + JSON.stringify(handed) + ", \"etiuda-test: handed \" + JSON.stringify(String(u)) + \"\\n\"))(");
+  return text;
+}
+/* Both setups, built once a run: {a, b, note(released)}; the stand-in key lives in this process alone. */
+function insideBuilds(rec) {
+  if (UI_BUILT) return UI_BUILT;
+  const at = path.join(ROOT, "shell", "updates", "note.cjs");
+  if (!fs.existsSync(at)) throw new NoVerdict("this tree has no shell/updates/note.cjs, so it has no update to press");
+  const N = require(at), key = crypto.generateKeyPairSync("ed25519");
+  const root = key.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+  const main = path.join(ROOT, "shell", "main.js"), was = fs.readFileSync(main), t0 = Date.now(), out = {};
+  fs.mkdirSync(UI_LAB, { recursive: true });
+  try {
+    for (const k of ["a", "b"]) {
+      fs.writeFileSync(main, insideShell(was.toString("utf8"), UI_PORT[k], UI_SEAT_FILE, UI_HANDED));
+      const dist = path.join(LAB, "dist-inside-" + k);
+      try {
+        execFileSync(process.execPath, [path.join(ROOT, "tools", "package.mjs"), "--test-identity"], { cwd: ROOT, stdio: "inherit",
+          env: E.unsignedEnv({ ETIUDA_DIST: dist, ETIUDA_PACK_VERSION: UI_VERSION[k], ETIUDA_PACK_UPDATE_ROOT: root }) });
+      } catch (e) { throw new NoVerdict("version " + UI_VERSION[k] + " could not be built: " + oneLine(e.message)); }
+      const found = fs.readdirSync(dist).filter((n) => /-setup\.exe$/i.test(n));
+      if (found.length !== 1) throw new NoVerdict(dist + " holds " + found.length + " installers; expected 1");
+      out[k] = path.join(dist, found[0]);
+      const no = G.setupRefusal(G.setupIdentity(out[k]), "desk");
+      if (no) throw new NoVerdict("the setup built is not the test build: " + no);
+      if (!fs.existsSync(path.join(dist, "win-unpacked", "resources", "update-helper.exe"))) throw new NoVerdict("the package holds no update-helper.exe, so its Restart has nothing to run");
+    }
+  } finally { fs.writeFileSync(main, was); }
+  rec.f("built-s", Math.round((Date.now() - t0) / 1000));
+  const name = "Etiuda-Desk-" + UI_VERSION.b + "-setup.exe";
+  const note = N.makeNote({ app: "desk", service: "test", serial: 1, version: UI_VERSION.b, released: new Date().toISOString().slice(0, 10), page: "https://etiuda.dev/",
+    files: [{ for: "win", url: "https://etiuda.dev/files-staging/desk/" + UI_VERSION.b + "/" + name, size: fs.statSync(out.b).size, sha256: E.sha256(out.b) }] },
+    "stand-in", (bytes) => crypto.sign(null, bytes, key.privateKey).toString("hex"));
+  UI_BUILT = Object.assign(out, { note, name });
+  return UI_BUILT;
+}
+/* The desk's page at a port, once it is drawn. Its console is not read. */
+async function insidePage(port, seconds) {
+  const puppeteer = require("puppeteer-core");
+  let last = "nothing answered";
+  for (const until = Date.now() + seconds * 1000; Date.now() < until; await sleep(1000)) {
+    let browser = null;
+    try {
+      browser = await puppeteer.connect({ browserURL: "http://127.0.0.1:" + port, defaultViewport: null });
+      for (const page of await browser.pages()) {
+        const up = await Promise.race([page.evaluate(() => typeof window.E_VERSION === "string" && !!window.E_HOST && document.readyState === "complete" && !document.querySelector(".e-launch-veil")), sleep(5000).then(() => false)]);
+        if (up) return { page, version: await page.evaluate(() => window.E_VERSION), leave: () => { try { browser.disconnect(); } catch { /* gone */ } } };
+      }
+      last = "a page not drawn yet";
+    } catch (e) { last = oneLine(e.message); }
+    if (browser) try { browser.disconnect(); } catch { /* gone */ }
+  }
+  return { page: null, version: "", why: last, leave: () => {} };
+}
+const insideState = (page) => page.evaluate(() => { const s = window.E_HOST.updateState() || {}; return { is: s.is, version: s.version, cause: s.cause }; });
+const insideEditor = (page, words, ms) => page.waitForFunction((w) => { const k = document.querySelector('#modalCard #me_k, #modal [data-ed-id="me_k"]'); return !!k && k.value.includes(w); }, { timeout: ms }, words).then(() => true, () => false);
+/* What stood on the page where a step finds nothing: its state and its text, all of it this leg's own. */
+async function insideStood(page) {
+  if (!page) return "no page";
+  try {
+    return oneLine(await Promise.race([page.evaluate(() => JSON.stringify({ update: window.E_HOST.updateState(), dialog: !!document.querySelector("#modal:not([hidden])"), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 900) })), sleep(5000).then(() => "the page did not answer in 5 s")]));
+  } catch (e) { return "the page could not be read: " + oneLine(e.message); }
+}
+/* The offer's button pressed as a person presses it, where the desk shows it of itself: Restart, or Try again once an update was refused. */
+async function insidePress(page, name = "Restart") {
+  const seen = () => page.evaluate((name) => {
+    for (const b of document.querySelectorAll("button")) {
+      const r = b.getBoundingClientRect();
+      if (b.innerText.trim().toLowerCase() !== name.toLowerCase() || !r.width || !r.height || b.disabled) continue;
+      const x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
+      if (hit && (hit === b || b.contains(hit))) return { x, y };
+    }
+    return null;
+  }, name);
+  for (let i = 0; i < 30; i++) {
+    const at = await seen();
+    if (at) { await page.mouse.click(at.x, at.y); return; }
+    await sleep(1000);
+  }
+  throw new NoVerdict("the desk showed no " + name + " to press within 30 s: " + await insideStood(page));
+}
+/* About brought up from the Menu, where the offer stands at every moment; its bubble folds at a key typed in an editor. The first click on a
+   dimmed desk only puts its editors away, so the Menu is clicked until it opens. */
+async function insideAbout(page) {
+  const spot = (sel) => page.evaluate((q) => {
+    const b = document.querySelector(q), r = b && b.getBoundingClientRect();
+    return r && r.width && r.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  }, sel);
+  for (let i = 0; i < 10; i++) {
+    const row = await spot('#settingsMenu:not([hidden]) button[data-act="about"]');
+    if (row) { await page.mouse.click(row.x, row.y); await sleep(1500); return; }
+    const menu = await spot("#settingsBtn");
+    if (menu) await page.mouse.click(menu.x, menu.y);
+    await sleep(1500);
+  }
+  throw new NoVerdict("the Menu did not open for About: " + await insideStood(page));
+}
+async function updateInside(rec, all) {
+  const wall = E.windowWallRefusal(WHO);
+  if (wall) throw new NoVerdict("the leg opens the installed desk and the window wall refuses: " + wall[0]);
+  const built = insideBuilds(rec);
+  const { openShellSeat } = await import(pathToFileURL(path.join(ROOT, "tests", "seat-shell.mjs")).href);
+  const acct = makeAccount(rec, all ? "uia" : "ui"), docs = path.join(acct.share, "catalogs");
+  if (all) { const said = ps("mkadmin", ["-Name", acct.name]); if (said !== "added") throw new NoVerdict("the account could not be made an administrator: " + said); }
+  const g = spawnSync("icacls", [UI_LAB, "/grant", acct.name + ":(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict("the leg's folder could not be granted to the account: " + oneLine(g.stdout || g.stderr));
+
+  /* The seat's service stays up for both versions, whose renewals it answers. */
+  const seat = await openShellSeat({ dir: path.join(UI_LAB, "seat-" + acct.name) });
+  fs.copyFileSync(seat.env.ETIUDA_SIGNIN_LAB, UI_SEAT_FILE);
+  fs.writeFileSync(UI_HANDED, "");
+  let heard = 0;
+  const hearing = setInterval(() => { try { const t = fs.readFileSync(UI_HANDED, "utf8"), end = t.lastIndexOf("\n") + 1; if (end > heard) { const now = t.slice(heard, end); heard = end; seat.hear(now); } } catch { /* being written */ } }, 300);
+  rec.after("seat", () => { clearInterval(hearing); seat.close(); return "closed"; });
+
+  /* The older version installed, the way that copy's owner installs it. */
+  let dir = "";
+  if (all) {
+    dir = await installMachine(rec, built.a, "older");
+    const first = await asAccount(rec, acct, "profile", ["ver > nul"], 120000);
+    if (first.code !== 0) throw new NoVerdict("the account's first sign-in did not run: " + first.said);
+  } else {
+    const setup = path.join(acct.share, "setup.exe");
+    fs.copyFileSync(built.a, setup);
+    rec.after("their-copy", async () => {
+      const e = await accountEntry(rec, acct, "left");
+      if (!e.present) return "none left";
+      const r = await asAccount(rec, acct, "unleft", ['"' + exeOf(e.un) + '" ' + P.uninstallArgs("user").join(" ")], 300000);
+      return "their uninstaller exit " + r.code + ", folder " + (e.loc && (await goneWithin(e.loc, 60)) > 0 ? "gone" : "still there");
+    });
+    const r = await asAccount(rec, acct, "older", ['"' + setup + '" ' + P.installArgs({ mode: "user" }).join(" ")], 600000), e = await accountEntry(rec, acct, "entry");
+    rec.f("older-exit", r.code === null ? r.said : r.code);
+    if (r.code !== 0 || !e.loc || !fs.existsSync(path.join(e.loc, PRODUCT + ".exe"))) throw new NoVerdict("the older version did not install for the account (" + (r.code === null ? r.said : "exit " + r.code) + ")");
+    dir = e.loc;
+  }
+  const prog = path.join(dir, PRODUCT + ".exe"), profile = ps("profileof", ["-Name", acct.name]);
+  if (!profile || !fs.existsSync(profile)) throw new NoVerdict("the account's profile folder is not known: " + JSON.stringify(profile));
+  rec.after("their-processes", () => { const left = procsOf(prog); return left.length ? left.map((p) => p.pid + " " + E.killTree(p.pid).killed).join(",") : "none running"; });
+
+  /* A finished download, as the desk leaves one, and a desk past its first-run questions. */
+  const ud = path.join(profile, "AppData", "Roaming", T.packageName), folder = path.join(profile, "AppData", "Local", T.packageName, "updates", UI_VERSION.b);
+  const waiting = path.join(folder, built.name), recordFile = path.join(ud, "update.json"), outcomeFile = path.join(folder, "outcome.json");
+  const json = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return {}; } };
+  fs.mkdirSync(docs, { recursive: true });
+  fs.copyFileSync(SAMPLE, path.join(docs, "etiuda-catalog.ec"));
+  E.pinCatalogFolder(ud, docs);
+  const desk = json(path.join(ud, "desk.json"));
+  Object.assign(desk.keys, { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eNameAsked: "1", eAgent: "Probe" });
+  fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(desk));
+  fs.writeFileSync(recordFile, JSON.stringify({ note: built.note, opened: UI_VERSION.a }));
+  fs.mkdirSync(folder, { recursive: true });
+  fs.copyFileSync(built.b, waiting);
+  if (!all) { const f = fs.openSync(waiting, "r+"), at = Math.floor(fs.fstatSync(f).size / 2), b = Buffer.alloc(1); fs.readSync(f, b, 0, 1, at); b[0] ^= 0xff; fs.writeSync(f, b, 0, 1, at); fs.closeSync(f); }
+
+  const task = "etst-inside-" + acct.name;
+  rec.after("task-desk", () => ps("unreg", ["-Task", task]));
+  const started = ps("runplain", ["-Task", task, "-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
+  if (started !== "started") throw new NoVerdict("the desk could not be started as the account: " + started);
+  let at = await insidePage(UI_PORT.a, 120);
+  rec.after("page", () => { at.leave(); return "left"; });
+  if (!at.page) throw new NoVerdict("the older desk showed no page (" + at.why + "; task " + ps("taskinfo", ["-Task", task]) + ")");
+  const bad = [], fail = (ok, what) => { if (!ok) bad.push(what); return ok; };
+  const roots = () => { const p = procsOf(prog), ids = new Set(p.map((x) => x.pid)); return p.filter((x) => !ids.has(x.parent)); };
+  try {
+    await seat.seat(at.page, { timeout: 60000 });
+    await at.page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 60000 });
+    if (await at.page.$("#ecYes")) await at.page.click("#ecYes");
+    await at.page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes"), { timeout: 60000 });
+    const offered = await insideState(at.page);
+    if (offered.is !== "ready" || offered.version !== UI_VERSION.b) throw new NoVerdict("the download put in place is not offered: " + JSON.stringify(offered));
+
+    if (!all) {
+      const was = roots().map((p) => p.pid).join(",");
+      await insidePress(at.page);
+      let s = {};
+      for (let i = 0; i < 120; i++) { s = await insideState(at.page); if (s.is !== "preparing" && s.is !== "ready") break; await sleep(1000); }
+      rec.f("changed-setup", s.is + "/" + (s.cause || "-"));
+      fail(s.is === "stopped" && s.cause === "check" && roots().map((p) => p.pid).join(",") === was && !fs.existsSync(waiting),
+        "a setup changed after its check: the desk says " + JSON.stringify(s) + ", the same desk open " + yes(roots().map((p) => p.pid).join(",") === was) + ", that setup gone " + yes(!fs.existsSync(waiting)));
+      if (bad.length) { rec.end(false, bad.join("; ")); return; } /* what ran is not known, so nothing after it would be read rightly */
+      fs.copyFileSync(built.b, waiting);
+      await at.page.reload();
+      at.leave();
+      at = await insidePage(UI_PORT.a, 60);
+      if (!at.page) throw new NoVerdict("the desk's page did not come back after a reload: " + at.why);
+    }
+
+    await at.page.evaluate(() => openCardEditor(cards[0].id));
+    await at.page.waitForSelector("#modalCard .edp", { timeout: 20000 });
+    await at.page.click('#modalCard .edp-s[data-sec="keys"]');
+    await at.page.waitForSelector("#modalCard #me_k", { visible: true, timeout: 10000 });
+    await at.page.type("#modalCard #me_k", " " + UI_WORDS);
+    if (!(await insideEditor(at.page, UI_WORDS, 5000))) throw new NoVerdict("the editor did not take the words typed");
+
+    if (!all) {
+      const held = ["resources\\caret.exe", "LICENSES.chromium.html"].map((n) => path.join(dir, n)).find((f) => fs.existsSync(f)), signal = path.join(acct.share, "held.txt");
+      if (!held) throw new NoVerdict("the installed copy has no file to hold that the desk itself does not use");
+      const holder = spawn("powershell.exe", PS_HEAD.concat([psFile("hold"), "-Target", held, "-Signal", signal]), { windowsHide: true, stdio: "ignore" });
+      let gone = false;
+      holder.on("exit", () => { gone = true; });
+      rec.after("holder", () => (gone ? "had ended" : E.killTree(holder.pid).how));
+      for (let i = 0; i < 60 && !fs.existsSync(signal); i++) await sleep(500);
+      const other = oneLine(ps("tryopen", ["-Target", held]));
+      if (!/being used by another process/i.test(other)) throw new NoVerdict("the file did not stay held: " + other);
+      const was = new Set(procsOf(prog).map((p) => p.pid));
+      await insideAbout(at.page);
+      await insidePress(at.page);
+      at.leave();
+      let closed = false;
+      for (let i = 0; i < 600 && !closed; i++) { closed = !procsOf(prog).some((p) => was.has(p.pid)); if (!closed) await sleep(1000); }
+      at = await insidePage(UI_PORT.a, 180);
+      const back = at.page ? await insideEditor(at.page, UI_WORDS, 20000) : false;
+      let s = {};
+      if (at.page) for (let i = 0; i < 60; i++) { s = await insideState(at.page); if (s.is === "refused") break; await sleep(1000); }
+      if (!gone) E.killTree(holder.pid);
+      rec.f("held-outcome", (json(outcomeFile).code ?? "-") + "/" + (json(outcomeFile).stage || "-")); rec.f("held-state", (s.is || "-") + "/" + (s.cause || "-"));
+      fail(closed && at.version === UI_VERSION.a && back && s.is === "refused" && s.cause === "held-files",
+        "a program file held: the desk closed " + yes(closed) + ", the older one open again " + yes(at.version === UI_VERSION.a) + ", the editor's words back " + yes(back) + ", it says " + JSON.stringify(s));
+      if (!at.page) { rec.end(false, bad.join("; ")); return; }
+      await sleep(1500);
+    }
+
+    await insideAbout(at.page);
+    await insidePress(at.page, all ? "Restart" : "Try again");
+    at.leave();
+    at = await insidePage(UI_PORT.b, 900);
+    if (!at.page) {
+      rec.f("outcome", JSON.stringify(json(outcomeFile)));
+      const old = await insidePage(UI_PORT.a, 10), stood = await insideStood(old.page);
+      old.leave();
+      bad.push("the newer desk did not open within 15 min (" + at.why + "); the older one: " + stood);
+      rec.end(false, bad.join("; "));
+      return;
+    }
+    const back = await insideEditor(at.page, UI_WORDS, 30000), s = await insideState(at.page);
+    for (let i = 0; i < 60 && !json(outcomeFile).opened; i++) await sleep(1000);
+    const runs = roots(), kept = json(recordFile), over = json(outcomeFile);
+    const rights = runs.map((p) => ps("elevof", ["-Id", String(p.pid)])).join(",");
+    rec.f("newer", at.version); rec.f("copies", runs.length); rec.f("runs-as", runs.map((p) => (String(p.user).toLowerCase() === acct.name.toLowerCase() ? "the account" : "another")).join(","));
+    rec.f("administrator-rights", rights); rec.f("state", s.is); rec.f("outcome", over.code + "/" + over.stage); rec.f("opened-said", yes(!!over.opened));
+    fail(at.version === UI_VERSION.b, "the desk open is " + at.version);
+    fail(runs.length === 1 && String(runs[0].user).toLowerCase() === acct.name.toLowerCase(), runs.length + " copies run, as " + (runs.map((p) => p.user).join(",") || "nobody"));
+    fail(rights === "no", "administrator rights: " + rights);
+    fail(back, "the editor's words are not back: " + await insideStood(at.page));
+    fail(s.is === "installed", "the newer desk says " + JSON.stringify(s));
+    fail(kept.opened === UI_VERSION.b && !kept.asked && !!over.opened, "what is kept: opened " + JSON.stringify(kept.opened || "") + ", a Restart still waiting " + yes(!!kept.asked) + ", the helper told " + yes(!!over.opened));
+    if (all) fail(samePath(machineDir(), dir) && valueOf(regKey(KM.uninstall), "DisplayVersion") === UI_VERSION.b, "the all-users entry says " + JSON.stringify(valueOf(regKey(KM.uninstall), "DisplayVersion")) + " at " + JSON.stringify(machineDir()));
+    rec.end(!bad.length, bad.length ? bad.join("; ") : (all ? "" : "a changed setup was not run, a held file gave the older desk back with its words, and ") + "the update pressed in the desk opened " + UI_VERSION.b
+      + " once, as the account, without administrator rights, with the editor's words back");
+  } catch (e) {
+    rec.f("stood", await insideStood(at.page));
+    throw e;
+  }
+}
+
 /* The exit code (the header's Exit): NO_VERDICT where no leg reached a verdict; else the failed legs, with each no-verdict leg counted as
    failed where the legs were named on the command line. */
 function legsExit(verdicts, byName, exitOf) {
@@ -2957,7 +3253,8 @@ const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-b
   "reinstall-other-build": (rec) => reinstallNoReboot(rec, false, true),
   "uninstall-data-catalogs": uninstallDataCatalogs, "uninstall-asides": uninstallAsides, "other-account-per-user": otherAccountPerUser, "listless-aside": listlessAside,
   "elevated-writable": elevatedWritable, "elevated-loose-existing": (rec) => elevatedLooseExisting(rec, "users"),
-  "elevated-loose-account": (rec) => elevatedLooseExisting(rec, "account"), "named-account-folder": namedAccountFolder, "own-folder-update": ownFolderUpdate, "swap-power-loss": swapPowerLoss };
+  "elevated-loose-account": (rec) => elevatedLooseExisting(rec, "account"), "named-account-folder": namedAccountFolder, "own-folder-update": ownFolderUpdate, "swap-power-loss": swapPowerLoss,
+  "update-inside": (rec) => updateInside(rec, false), "update-inside-all": (rec) => updateInside(rec, true) };
 
 /* The newer setup, built once from this tree under the test identity, as the marker builds it. */
 const early = legPreflight();
