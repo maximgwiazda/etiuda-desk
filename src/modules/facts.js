@@ -303,17 +303,24 @@ function wireFactsEditor(){
     e.stopPropagation();
     const from=originOf(resetBtn, ()=>$("#factsEditBtn"));
     const was=pack.facts, over=pack.factsBase;
+    const at=eLayer(), typed=ta?ta.value:null, began=factsTyped;
     pack.facts=null;
     delete pack.factsBase;
     savePack();
-    factsDrafts.delete(eLayer());
+    factsDrafts.delete(at);
+    factsTyped=null;
     if(ta) ta.value=defaultFacts();
     renderFacts();
     setFactsEditMode(false);
-    offerUndo("Built-in quick facts restored", ()=>{
+    offerUndo("Quick facts restored", ()=>{
+      exitFactsEdit(false);
       pack.facts=was; if(typeof over==="string") pack.factsBase=over; savePack();
-      if(ta) ta.value=(was!=null)?was:defaultFacts();
       renderFacts();
+      /* What was typed and not saved comes back as a draft, in an open editor where its catalog is in use. */
+      if(began && typed!=null && typed!==began.was){
+        factsDrafts.set(at,{text:typed, was:began.was, base:began.base}); /* plant:reset-undo-typing */
+        if(eLayer()===at) openFactsPanel();
+      }
     }, null, from);
   };
   if(ta){

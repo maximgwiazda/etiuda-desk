@@ -6277,6 +6277,36 @@ const CARD_B = {
     shy.hidden = false; RS.runShortcut("escape");
     check("tabs.js", "1022u5 a bubble hidden behind a question is left alone by Escape; shown again it goes on the press, before the wipe of the conversations takes the next",
       () => eq([hiddenKept, bubble() ? "bubble" : "none", took, strip()].join("|"), "true/0|none|0|dp-a:Anna,dp-b:Bartek"));
+    /* 1022u6: Reset in Quick facts throws nothing typed away for good; Undo brings it back into an open editor, as Cancel's does. */
+    const FX = await import(MOD("facts.js"));
+    const PK = await import(MOD("pack.js"));
+    const factsIds = ["factsPanel", "factsEdit", "factsEditBtn", "factsSaveBtn", "factsCancelBtn", "factsResetBtn", "factsBtn"];
+    factsIds.forEach(id => { byId["#" + id] = el({ focus() {}, setSelectionRange() {} }); });
+    const hadFacts = PK.pack.facts, hadBase = PK.pack.factsBase, ev = { stopPropagation() {} };
+    const hadClose = [Object.prototype.hasOwnProperty.call(H.hooks, "closeSettingsMenu"), H.hooks.closeSettingsMenu];
+    H.hooks.closeSettingsMenu = () => {};
+    const resetUndo = FM => {
+      const panel = byId["#factsPanel"], ta = byId["#factsEdit"], go = id => byId["#" + id].onclick(ev);
+      panel.classList.remove("editing");
+      PK.pack.facts = null;
+      delete PK.pack.factsBase;
+      FM.wireFactsEditor();
+      go("factsEditBtn"); ta.value = "SAVED LINE"; go("factsSaveBtn");
+      go("factsEditBtn"); ta.value = "TYPED LINE\nSAVED LINE"; go("factsResetBtn");
+      ta.value = "";
+      press();
+      const typed = [PK.pack.facts, panel.classList.contains("editing"), ta.value];
+      go("factsCancelBtn"); go("factsEditBtn"); go("factsResetBtn"); press();
+      const untouched = [PK.pack.facts, panel.classList.contains("editing")];
+      return eq(JSON.stringify(typed.concat(untouched)), JSON.stringify(["SAVED LINE", true, "TYPED LINE\nSAVED LINE", "SAVED LINE", false]));
+    };
+    check("facts.js", "1022u6 Reset's Undo puts the saved Quick facts back, and what was typed with them, in an open editor", () => resetUndo(FX));
+    if (PLANTS_ON) await check("facts.js", "1022u6p without the draft Reset's Undo keeps, the typing is lost",
+      () => withPlanted("facts.js", "reset-undo-typing", "", FM => resetUndo(FM) !== true));
+    PK.pack.facts = hadFacts;
+    if (hadBase === undefined) delete PK.pack.factsBase; else PK.pack.factsBase = hadBase;
+    factsIds.forEach(id => { delete byId["#" + id]; });
+    if (hadClose[0]) H.hooks.closeSettingsMenu = hadClose[1]; else delete H.hooks.closeSettingsMenu;
     check("ui-lang.js", "1206u6 an Undo is offered as the toast at the window's foot, not a bubble; its wait holds while the pointer or the focus is on it and runs again once it leaves; an offer replaced while held never re-arms",
       () => {
         const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, due = new Map();

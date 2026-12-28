@@ -5833,7 +5833,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
               <button type="button" class="btn icbtn" id="factsEditBtn" title="Edit quick facts text" aria-label="Edit quick facts"><svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="tt-a" stroke-width="2.1" fill="currentColor" d="M6.34 16.08L5.3 19.7l3.62-1.03"/><path d="M6.5 15.5L16.5 5.5l3 3-10 10z"/><path d="M13.5 8.5l3 3"/></svg></button>
               <button type="button" class="btn" id="factsSaveBtn" hidden title="Save changes">Save</button>
               <button type="button" class="btn" id="factsCancelBtn" hidden title="Discard changes">Cancel</button>
-              <button type="button" class="btn" id="factsResetBtn" hidden title="Restore built-in quick facts">Reset</button>
+              <button type="button" class="btn" id="factsResetBtn" hidden title="Restore quick facts">Reset</button>
             </div>
           </div>
           <pre id="facts"></pre>
@@ -10743,7 +10743,7 @@ What is typed here stays in this browser.`;
     "Save this reply on this computer": "Zapisz tę odpowiedź na tym komputerze",
     "Save this scenario on this computer": "Zapisz tę sytuację na tym komputerze",
     "Discard your edits and restore the catalog wording.": "Odrzuca zmiany i przywraca treść z katalogu.",
-    "Restore built-in quick facts": "Przywróć wbudowane szybkie fakty",
+    "Restore quick facts": "Przywróć szybkie fakty",
     "{KEY} is fixed and keeps its own meaning": "{KEY} to klawisz stały i zachowuje swoje znaczenie",
     "Saved {KEY}": "Zapisano {KEY}",
     "Saved {KEYS}. {COMMAND} has no shortcut now.": 'Zapisano {KEYS}. Polecenie "{COMMAND}" nie ma teraz skrótu.',
@@ -10829,7 +10829,7 @@ What is typed here stays in this browser.`;
     "Press Esc again to close all tabs": "Ponowne naciśnięcie Esc zamknie wszystkie rozmowy",
     "No scenario chosen": "Nie wybrano sytuacji",
     "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)": "Oczekiwanie na nowy skrót (Esc anuluje, Ctrl+Backspace przywraca domyślny)",
-    "Built-in quick facts restored": "Przywrócono wbudowane szybkie fakty",
+    "Quick facts restored": "Przywrócono szybkie fakty",
     "Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed.": "Ten tekst można skopiować, zaznaczając go w odpowiedzi i naciskając Ctrl+C; przeglądarka nie dała dostępu do schowka.",
     "Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.": "Ten tekst można skopiować, zaznaczając go w odpowiedzi i naciskając Ctrl+C; schowek tym razem go nie przyjął.",
     "Export is ready once the catalog holds a reply.": "Eksport będzie możliwy, gdy w katalogu pojawią się odpowiedzi.",
@@ -30522,19 +30522,25 @@ What is typed here stays in this browser.`;
       e.stopPropagation();
       const from = originOf(resetBtn, () => $("#factsEditBtn"));
       const was = pack.facts, over = pack.factsBase;
+      const at = eLayer(), typed2 = ta ? ta.value : null, began = factsTyped;
       pack.facts = null;
       delete pack.factsBase;
       savePack();
-      factsDrafts.delete(eLayer());
+      factsDrafts.delete(at);
+      factsTyped = null;
       if (ta) ta.value = defaultFacts();
       renderFacts();
       setFactsEditMode(false);
-      offerUndo("Built-in quick facts restored", () => {
+      offerUndo("Quick facts restored", () => {
+        exitFactsEdit(false);
         pack.facts = was;
         if (typeof over === "string") pack.factsBase = over;
         savePack();
-        if (ta) ta.value = was != null ? was : defaultFacts();
         renderFacts();
+        if (began && typed2 != null && typed2 !== began.was) {
+          factsDrafts.set(at, { text: typed2, was: began.was, base: began.base });
+          if (eLayer() === at) openFactsPanel();
+        }
       }, null, from);
     };
     if (ta) {
