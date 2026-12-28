@@ -14019,6 +14019,19 @@ async function signinRenewNow(o) {
   else if (s.held && s.held.cert && s.held.reached === false) storeTurn(); /* plant:store-renew-unreached */
   return r.said;
 }
+/* A wake can come before the network does: a renewal from a wake, the network's return or the hourly timer that reached nobody asks
+   again SIGNIN_AGAIN_MS later, SIGNIN_AGAIN_MAX times at most. */
+const SIGNIN_AGAIN_MS = 60 * 1000, SIGNIN_AGAIN_MAX = 3;
+let signinAgain = 0, signinAgainTimer = null;
+function signinRenewRetry(o) {
+  signinRenewNow(o).then(() => {
+    const h = signinState().held;
+    if (!h || h.reached !== false || signinAgainTimer || signinAgain >= SIGNIN_AGAIN_MAX) return;
+    signinAgain++;
+    signinAgainTimer = setTimeout(() => { signinAgainTimer = null; signinRenewRetry(o); }, SIGNIN_AGAIN_MS); /* plant:renew-unreached-again */
+    if (signinAgainTimer && signinAgainTimer.unref) signinAgainTimer.unref();
+  }).catch(() => {});
+}
 function signinResumeRenew() {
   if (PLACED_ASIDE || harnessLaunch() || !net || typeof net.fetch !== "function") return;
   const held = signinState().held;
@@ -14028,7 +14041,8 @@ function signinResumeRenew() {
   /* A wake whose late hourly timer has just renewed asks nothing more: one renewal a wake (armSigninRenew). */
   if (signinAskedAt && now >= signinAskedAt && now - signinAskedAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */
   signinResumeAt = now;
-  signinRenewNow().catch(() => {}); /* plant:resume-renew */
+  signinAgain = 0;
+  signinRenewRetry(); /* plant:resume-renew */
 }
 /* THE TEAM ENDED ON ITS RELAY (the lapse step "ended", met at the push socket's close or the next hello): most often its members were
    moved, and the service issues their move doors before it ends the team, so a renewal now brings this desk's. One renewal at an
@@ -14061,7 +14075,8 @@ function armSigninRenew() {
       const looks = signinRenewDue(now);
       signinAskedAt = now;
       if (looks) signinDailyAt = now;
-      signinRenewNow({ look: looks }).catch(() => {}); /* plant:tick-renews */
+      signinAgain = 0;
+      signinRenewRetry({ look: looks }); /* plant:tick-renews */
     }
     signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */
     if (signinTimer.unref) signinTimer.unref();
