@@ -19633,7 +19633,8 @@ What is typed here stays in this browser.`;
       categories: {},
       intents: null,
       cards: cardsOut,
-      facts: data && typeof data.facts === "string" ? data.facts : ""
+      // Absent stays absent: Quick facts emptied on purpose are not Quick facts never written.
+      facts: data && typeof data.facts === "string" ? data.facts : void 0
     };
     if (data && data.version != null) cat.version = String(data.version);
     if (data && data.id != null) cat.id = String(data.id);
@@ -41884,10 +41885,20 @@ What is typed here stays in this browser.`;
   function branchHex(origin) {
     return sha256Hex(new TextEncoder().encode(String(origin.id))).slice(0, 8);
   }
+  function onlyChosen(c, origin) {
+    [["icons", "catIcons"], ["colors", "catColors"]].forEach(([name, own]) => Object.keys(c[name]).forEach((k) => {
+      if ((pack[own] || {})[k] == null && (origin[name] || {})[k] == null) delete c[name][k];
+    }));
+    if (pack.facts == null) {
+      if (typeof origin.facts === "string") c.facts = origin.facts;
+      else delete c.facts;
+    }
+  }
   function branchCatalog(who, origin) {
     const c = currentCatalog({ asIs: true }), name = String(agentName() || "").trim();
     c.id = who.id + "-" + branchHex(origin);
     c.rev = 1;
+    onlyChosen(c, origin);
     c.version = todayEdition();
     if (!origin.loose) c.grew = { id: String(origin.id), rev: +origin.rev || 0, sha: String(origin.pin) };
     const og = !origin.loose && origin.grew && typeof origin.grew === "object" ? origin.grew : null;

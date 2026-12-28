@@ -399,6 +399,14 @@ function followRenamedFile(old,name,at){
 function branchFileId(who,origin){ return who.id+"-"+branchHex(origin); }
 /* Eight hex of the grown-from catalog's id: the end of the desk file's own id and of its file name. */
 function branchHex(origin){ return sha256Hex(new TextEncoder().encode(String(origin.id))).slice(0,8); }
+/* A look the desk guessed for a category, and the built-in Quick facts, are nobody's proposal: the leader's file holds only what the
+   person set or the catalog declares. An export keeps them, being whole by itself. */
+function onlyChosen(c,origin){
+  [["icons","catIcons"],["colors","catColors"]].forEach(([name,own])=>Object.keys(c[name]).forEach(k=>{
+    if((pack[own]||{})[k]==null && (origin[name]||{})[k]==null) delete c[name][k];
+  }));
+  if(pack.facts==null){ if(typeof origin.facts==="string") c.facts=origin.facts; else delete c.facts; }
+}
 /* The desk file's catalog: an export's content with the id this desk and this edition always give
    it, the edition's own pin in `grew` and the desk's public halves in `desk`. The edition number is
    the host's to raise, so it is 1 here. */
@@ -406,6 +414,7 @@ function branchCatalog(who,origin){
   const c=currentCatalog({asIs:true}), name=String(agentName()||"").trim();
   c.id=who.id+"-"+branchHex(origin);
   c.rev=1;
+  onlyChosen(c,origin); /* plant:branch-only-chosen */
   c.version=todayEdition();
   if(!origin.loose) c.grew={id:String(origin.id), rev:+origin.rev||0, sha:String(origin.pin)};
   /* A copy of a copy carries the first catalog of its chain, so the desk judges it by that one with no hop between stored. */

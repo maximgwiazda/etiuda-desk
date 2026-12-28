@@ -1002,6 +1002,21 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     fs.rmSync(dir, { recursive: true, force: true });
     check("57p with the category's record left out of plant:cat-fields in a scratch copy it travels apart from its category, so 57 goes red", r === "true,false", r);
   }
+  /* A look the desk guessed and the built-in Quick facts are nobody's proposal: they leave in an export and never in the leader's file. */
+  const bareLook = facts => twoReq(1, d => { d.tags[0].icon = "card"; d.tags.unshift({ id: "t-plain", kind: "shelf", label: { en: "Returns" } }); if (facts !== undefined) d.facts = facts; });
+  const looks = f => f ? f.tags.filter(t => t.kind === "shelf").map(t => [t.id, t.icon || "", t.hue === undefined ? "" : t.hue].join(":")).join(" ") + " facts " + (f.facts === undefined ? "none" : f.facts.slice(0, 12)) : "no file";
+  const chosen = async from => { const out = [];
+    for (const [facts, own] of [[undefined, {}], ["", {}], ["Ours.", { catColors: { "t-plain": OFFERED_HUE } }], ["Ours.", { facts: "Mine." }]]) {
+      startsOn(bareLook(facts)); Object.assign(PK.pack, own); CMD.putOverride("c-a", { en: "Mine." }); RB.rebuildCards(); out.push(looks(await deskFile(from))); }
+    return out.join(" | "); };
+  const got58 = await chosen(); startsOn(bareLook()); written = null; await exportScoped();
+  const whole58 = looks(written && JSON.parse(written));
+  check("58 the leader's file holds a category's look and Quick facts only where the agent set them or the catalog has them; an export keeps them all",
+    got58 === ["t-plain:: t-op:card: facts none", "t-plain:: t-op:card: facts ", "t-plain::" + OFFERED_HUE + " t-op:card: facts Ours.", "t-plain:: t-op:card: facts Mine."].join(" | ")
+      && /^t-plain:\w+:\d t-op:card:\d facts Quick facts/.test(whole58), got58 + " // export " + whole58);
+  if (!PLANTS_ON) console.log("  SKIP 58p lifting plant:branch-only-chosen turns 58 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("catalog-file.js", "branch-only-chosen", "", chosen);
+    check("58p lifting plant:branch-only-chosen in a scratch copy sends the guesses, so 58 goes red", /^t-plain:\w+:\d /.test(r), r); }
   delete HK.hooks.keepEditsOver; ST.lsDel(CT.E_CATALOG_STORE); CB.applyBootCatalog(); PK.resetPack();
   /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
      text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq
