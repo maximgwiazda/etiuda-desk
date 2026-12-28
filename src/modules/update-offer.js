@@ -1,7 +1,9 @@
-/* The update, as the page shows it: one bubble, a mark on the Menu's button and on its About row, About's version row, the question
-   before a Restart, and the cover while the new version is prepared. The shell judges and acts (shell/updates/updates.cjs says what its
+/* The update, as the page shows it: one bubble, a mark on the Menu's button and on its About row, About's version row, a line at
+   the foot where no Menu is on show, the question before a Restart, and the cover while the new version is prepared. The shell judges and acts (shell/updates/updates.cjs says what its
    one state holds); the page shows what it answered, names no address, path or version of its own, and shows nothing in a browser. */
 import { $ } from "./dom.js";
+import { E_VERSION } from "./env.js";
+import { statusFoot, statusPlace } from "./status-text.js";
 import { eHost } from "./host.js";
 import { t, uiLang, dateWords, sayAfterLoad } from "./ui-lang.js";
 import { esc } from "./esc.js";
@@ -123,9 +125,10 @@ function sayOf(s){
 const sentence=x=>x && !/[.!?]$/.test(x) ? x+"." : x;
 
 /* ---- About's version row ---- */
-/* The line under the version and the buttons at the row's end; `key` moves only when a button does. */
-function aboutSays(){
-  const s=now, offer=updateOffered();
+/* The line under the version and the buttons at the row's end; `key` moves only when a button does. `act` is the state's one act,
+   [name, word] or null; `of` is another state to word, where the standing one is to be measured against it. */
+function aboutSays(of){
+  const s=of||now, offer=updateOffered();
   let line, acts=[];
   const say=sayOf(s);
   /* A folder the setup refused is spoken of as if that had been known from the start. */
@@ -144,7 +147,7 @@ function aboutSays(){
   const buttons=acts.map(a=>'<button type="button" class="btn" data-up="'+a[0]+'">'+esc(a[1])+'</button>').join("")
     +(see ? '<button type="button" class="btn about-see" id="setUpdateSee" data-up="see" data-e-open="update" title="'+esc(t("Opens the page of this release"))+'">'
       +esc(t("See what's new"))+'</button>' : "");
-  return {line, offer, buttons, key:uiLang()+"|"+acts.map(a=>a[0]+a[1]).join()+(see ? "|see" : "")};
+  return {line, offer, buttons, act:acts[0]||null, key:uiLang()+"|"+acts.map(a=>a[0]+a[1]).join()+(see ? "|see" : "")};
 }
 /* For Settings' About page under a host, null in a browser, where nothing is looked for. */
 function updateAbout(){ return updateHost() ? aboutSays() : null; }
@@ -166,6 +169,66 @@ function paintAbout(){
 function aboutFront(){
   const v=typeof document.querySelector==="function" ? document.querySelector(".about-ver") : null;
   return !!v && !!v.getClientRects && v.getClientRects().length>0;
+}
+
+/* ---- the foot's line, where no Menu is on show: About's sentence and the state's one act ---- */
+/* One test for every screen: the Menu's button is on the page and has no box. */
+function menuOnShow(){
+  const b=$("#settingsBtn");
+  if(b && typeof b.getClientRects==="function" && !b.getClientRects().length) return false; /* plant:update-no-menu */
+  return true;
+}
+let foot=null;
+/* The foot's credit in its parts: the maker, the program and its version, the licence. `who` is the maker's name, inflected in Polish,
+   the two words before the sign. */
+function creditParts(){
+  const by=t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}","2026"), who=/(\S+ \S+) ©/.exec(by);
+  return {by, who:who ? who[1] : "", app:t("Etiuda Desk"), version:E_VERSION, lic:t("Etiuda Source-Available Licence 1.0")};
+}
+function footHtml(c, act){
+  const name=c.who ? esc(c.by).replace(esc(c.who), "<b>"+esc(c.who)+"</b>") : esc(c.by);
+  return '<span class="sf-cred">'+name+' · </span><span class="sf-app">'+esc(c.app)+" <b>"+esc(c.version)+"</b> · </span>"
+    +'<span class="sf-say"><span class="sf-ghost" aria-hidden="true"></span><span class="sf-line"></span></span>'
+    +(act ? '<button type="button" class="sf-act" data-up="'+act[0]+'">'+esc(act[1])+"</button>" : "")
+    +'<span class="sf-lic"> · <b>'+esc(c.lic)+"</b></span>";
+}
+function paintFoot(){
+  if(typeof document==="undefined" || !document.body) return;
+  const box=updateHost() && updateOffered() && !menuOnShow() ? $("#stx") : null;
+  if(!box){ if(foot){ foot.remove(); foot=null; statusFoot(false); } return; }
+  const up=aboutSays(), key=uiLang()+"|"+(up.act ? up.act.join() : "");
+  if(!foot){
+    foot=document.createElement("div");
+    foot.id="stxUpdate";
+    foot.setAttribute("data-i18n-skip","");
+    box.appendChild(foot);
+    statusFoot(true);
+  }
+  if(foot.getAttribute("data-k")!==key){
+    const had=foot.contains(document.activeElement);
+    foot.setAttribute("data-k", key);
+    foot.innerHTML=footHtml(creditParts(), up.act);
+    if(had){ const b=foot.querySelector("button"); if(b) b.focus({preventScroll:true}); }
+  }
+  /* While a download's numbers move the sentence keeps the room of its longest, so the act stays where it is. */
+  const room=now.is==="downloading" ? aboutSays(Object.assign({}, now, {got:now.size})).line : up.line;
+  const line=foot.querySelector(".sf-line"), ghost=foot.querySelector(".sf-ghost");
+  if(line.textContent!==up.line) line.textContent=up.line;
+  if(ghost.textContent!==room) ghost.textContent=room;
+  fitFoot();
+}
+/* Short of width the maker and the licence leave first, then the sentence fades, whole in its tooltip; the act is never cut. */
+function fitFoot(){
+  if(!foot) return;
+  const say=foot.querySelector(".sf-say"), line=foot.querySelector(".sf-line");
+  statusPlace();
+  foot.classList.remove("tight");
+  if(say.scrollWidth>say.clientWidth) foot.classList.add("tight");
+  const cut=line.getBoundingClientRect().width>say.getBoundingClientRect().width+.5;
+  say.classList.toggle("is-cut", cut);
+  say.classList.toggle("cut-r", cut);
+  const tip=cut ? line.textContent : "";
+  if(say.title!==tip) say.title=tip;
 }
 
 /* ---- the mark: a dot while something waits, a ring that fills while it downloads ---- */
@@ -225,12 +288,17 @@ function removeBubble(){
   dismissNode(bub);
   bub=null;
 }
+/* The act as it stands in About's row or at the foot, or null. */
+function actAt(name){
+  return Array.prototype.find.call(document.querySelectorAll('.about-ver [data-up="'+name+'"], #stxUpdate [data-up="'+name+'"]'),
+    b=>b.getClientRects().length>0) || null;
+}
 /* Under the Menu's button while the Menu is shut, beside its About row while it is open; the question asked in About at its Restart. */
 const hang={width:344};
 function bubbleAnchor(){
   if(question && question.about){
-    const b=document.querySelector('.about-ver [data-up="restart"]');
-    if(b && b.getClientRects().length){ hang.prefer="below"; hang.gap=12; return b; }
+    const b=actAt("restart");
+    if(b){ hang.prefer=b.closest("#stxUpdate") ? "above" : "below"; hang.gap=12; return b; }
   }
   const menu=$("#settingsMenu"), row=menu && !menu.hidden ? menu.querySelector('[data-act="about"]') : null;
   if(row){
@@ -254,7 +322,7 @@ function draw(){
     if(!shows(now)) standing=null;
     else if(standing.by==="self" && closedStep(now)) standing=null;
   }
-  const behind=!question && aboutFront(); /* plant:update-not-under-about */
+  const behind=!question && (aboutFront() || !menuOnShow()); /* plant:update-not-under-about */
   if(cover || !(question || standing) || behind){ removeBubble(); return; }
   const w=bubbleWords();
   const key=JSON.stringify([w.title, !!w.ask, !!w.see, w.quiet, w.main, !!w.bar, w.bar ? "" : w.line]);
@@ -326,6 +394,8 @@ function restartPressed(fromAbout){
   restartNow(false, fromAbout);
 }
 function ask(about, lost, typed){
+  // A bubble the sign-in screen has put out of sight is not reused for its question.
+  if(bub && bub.classList.contains("e-under-door")) removeBubble();
   question={about, lost, typed};
   draw();
 }
@@ -333,7 +403,7 @@ function unask(){
   const about=question && question.about;
   question=null;
   draw();
-  if(about){ const b=document.querySelector('.about-ver [data-up="restart"]'); if(b) b.focus({preventScroll:true}); }
+  if(about){ const b=actAt("restart"); if(b) b.focus({preventScroll:true}); }
 }
 function restartNow(yes, fromAbout){
   const about=question ? question.about : !!fromAbout;
@@ -416,7 +486,7 @@ function othersFirst(){
   return desk.signinOpen();
 }
 function clear(){
-  return desk.atGap() && !othersFirst() && !aboutFront()
+  return desk.atGap() && !othersFirst() && !aboutFront() && menuOnShow()
     && !Array.prototype.some.call(document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil"), x=>x!==bub && x.getClientRects().length>0);
 }
 function tick(){
@@ -434,7 +504,7 @@ function later(){ clearTimeout(timer); timer=setTimeout(tick, TICK_MS); if(timer
 function fold(e){
   if(!bub || !standing || question || !e.isTrusted) return;
   const at=e.target && e.target.closest ? e.target : null;
-  if(at && at.closest("#eUpdBub, .up-ab, #settingsBtn, #settingsMenu [data-act=about]")) return;
+  if(at && at.closest("#eUpdBub, .up-ab, #stxUpdate, #settingsBtn, #settingsMenu [data-act=about]")) return;
   if(e.type==="keydown" && (/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key) || (at && at.closest("#settingsWrap")))) return;
   if(standing.by==="press" && !(e.type==="input" || (e.type==="keydown" && !e.ctrlKey && !e.metaKey && !e.altKey && /^(.|Backspace|Delete)$/.test(e.key)))) return;
   folded=keyOf(now);
@@ -455,6 +525,7 @@ function sayInstalled(version){
 function syncUpdateOffer(){
   paintMarks();
   paintAbout();
+  paintFoot();
   paintCover();
   draw();
   if(offerWatch) offerWatch();
@@ -469,7 +540,7 @@ function take(v){
     if(now.is==="preparing") pressed.cover=true;
     else if(now.is==="refused" || now.is==="stopped" || now.is==="withdrawn"){
       pressed=null;
-      if(!aboutFront() && shows(now)){ standing={by:"press"}; folded=""; } /* plant:update-answers-press */
+      if(!aboutFront() && menuOnShow() && shows(now)){ standing={by:"press"}; folded=""; } /* plant:update-answers-press */
     } else if(pressed.cover) pressed=null;
   }
   if(now.is==="installed") sayInstalled(now.version);
@@ -488,9 +559,10 @@ function wireUpdateOffer(){
     if(typeof addEventListener==="function") ["dragenter","dragover","drop"].forEach(n=>addEventListener(n, noDrop, true));
     ["input","pointerdown","keydown"].forEach(n=>document.addEventListener(n, fold, true));
     document.addEventListener("click", e=>{
-      const b=e.target && e.target.closest ? e.target.closest(".up-ab [data-up]") : null;
+      const b=e.target && e.target.closest ? e.target.closest(".up-ab [data-up], #stxUpdate [data-up]") : null;
       if(b) aboutPress(b.getAttribute("data-up"));
     });
+    if(typeof addEventListener==="function") addEventListener("resize", fitFoot);
     watchPage();
   }
   let v=null;
@@ -502,15 +574,16 @@ function wireUpdateOffer(){
 function watchPage(){
   if(typeof MutationObserver!=="function" || !document.body) return;
   let due=0;
-  const mine=n=>(bub && bub.contains(n)) || (cover && cover.contains(n));
+  const mine=n=>(bub && bub.contains(n)) || (cover && cover.contains(n)) || (foot && foot.contains(n));
   new MutationObserver(list=>{
     if(cover) list.forEach(m=>Array.prototype.forEach.call(m.addedNodes, n=>{ if(n.nodeType===1 && m.target===document.body) holdOne(n); }));
     if(due || list.every(m=>mine(m.target))) return;
-    due=requestAnimationFrame(()=>{ due=0; paintAbout(); draw(); });
+    due=requestAnimationFrame(()=>{ due=0; paintAbout(); paintFoot(); draw(); });
   }).observe(document.body,{subtree:true, childList:true, attributes:true, attributeFilter:["hidden","class"]});
 }
 
 export {
+  creditParts,
   openUpdatePage,
   syncUpdateOffer,
   updateAbout,

@@ -78,10 +78,10 @@ function wireCaptureKeydown(){
       let capLock=false;
       if(firstSigninOpenNow() && !openCover()) capLock=true; /* plant:door-capture-lock */
       if(capLock){
-        const fs=$("#firstSignin"), act=document.activeElement;
+        const fs=$("#firstSignin"), act=document.activeElement, link=$("#stxUpdate .sf-act");
         const targetOutside=!!(e.target && e.target!==window && e.target!==document && e.target!==document.body && e.target!==document.documentElement
-          && (!fs || typeof fs.contains!=="function" || !fs.contains(e.target)));
-        const inDoor=!targetOutside && !!(fs && act && typeof fs.contains==="function" && fs.contains(act));
+          && e.target!==link && (!fs || typeof fs.contains!=="function" || !fs.contains(e.target)));
+        const inDoor=!targetOutside && !!(fs && act && typeof fs.contains==="function" && (act===link || fs.contains(act)));
         const doorTab=e.key==="Tab" && !e.ctrlKey && !e.altKey && !e.metaKey;
         const doorPress=inDoor && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key==="Enter" || e.key===" ");
         const doorEsc=e.key==="Escape" || eventMatchesAction(e,"escape");
@@ -159,16 +159,18 @@ function wireGlobalKeydown(){
       ask=doorAsk(e.target||null); /* plant:door-ask-keys */
       if(e.key==="Tab" && !e.ctrlKey && !e.altKey && !e.metaKey){
         const door=$("#firstSignin"), next=ask ? null : doorAsk();
-        let to=tabTargetIn(ask||door, e.shiftKey);
-        if(to && next && door.contains(document.activeElement)) to=tabTargetIn(next, e.shiftKey)||to; /* plant:door-ask-reached */
+        /* The update's act at the foot is the sign-in screen's last stop. */
+        const link=ask ? null : $("#stxUpdate .sf-act"), at=document.activeElement;
+        let to=tabTargetIn(ask||door, e.shiftKey, link);
+        if(to && next && to!==link && (door.contains(at) || (at===link && !e.shiftKey))) to=tabTargetIn(next, e.shiftKey)||to; /* plant:door-ask-reached */
         if(to){ e.preventDefault(); try{ to.focus({preventScroll:true}); }catch(x){ to.focus(); } }
         return;
       }
       if(ask) return;
-      const fs=$("#firstSignin"), act=document.activeElement;
+      const fs=$("#firstSignin"), act=document.activeElement, link=$("#stxUpdate .sf-act");
       const targetOutside=!!(e.target && e.target!==window && e.target!==document && e.target!==document.body && e.target!==document.documentElement
-        && (!fs || typeof fs.contains!=="function" || !fs.contains(e.target)));
-      const inDoor=!targetOutside && !!(fs && act && typeof fs.contains==="function" && fs.contains(act));
+        && e.target!==link && (!fs || typeof fs.contains!=="function" || !fs.contains(e.target)));
+      const inDoor=!targetOutside && !!(fs && act && typeof fs.contains==="function" && (act===link || fs.contains(act)));
       const doorPress=inDoor && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key==="Enter" || e.key===" ");
       const doorCopy=inDoor && (e.ctrlKey||e.metaKey) && !e.altKey && !e.shiftKey && (act.tagName||"").toLowerCase()==="input" && (e.key==="c"||e.key==="C"||e.key==="a"||e.key==="A");
       const doorQuit=e.altKey && e.key==="F4";
