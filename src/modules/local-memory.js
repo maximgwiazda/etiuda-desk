@@ -182,7 +182,7 @@ function askClearLocal(){
     : "Your edits, own replies and scenarios, stars and order in every catalog are removed from this computer. Undo works until Etiuda Desk closes."))
     +(eHasBranch() ? " "+esc(t("The changes shared with the team leader are removed too, including any not yet reviewed.")) : "")+'</p>'
     +askDetails([t("Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well."),
-      kind ? t("Flags are cleared on this computer only.") : t("Flags are cleared too.")].concat(
+      kind ? t("Reported issues are cleared on this computer only.") : t("Reported issues are cleared too.")].concat(
       kind==="on" ? [t("A computer now offline clears them when it next connects.")] : []))
     +'<div class="tour-actions"><button type="button" class="btn" id="eClearGo">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eClearStay">'+esc(t("Cancel"))+'</button></div>';

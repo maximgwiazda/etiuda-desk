@@ -1175,7 +1175,7 @@ async function saveOwnWork(){
   const left=stays.length ? t("These cannot be saved as files: {LIST}.").split("{LIST}").join(stays.map(k=>t(k)).join(", "))
     +(forgets ? "" : " "+t("They stay on this computer and come back when Etiuda Desk works for this account again.")) : "";
   if(!files.length){
-    toast(left || t("There is nothing of yours here to save: no replies of your own, no edits and no flags."));
+    toast(left || t("There is nothing of yours here to save: no replies of your own, no edits and no reported issues."));
     return { ok:true, count:0, files:[] };
   }
   if(!eHasOwnSaver()){
