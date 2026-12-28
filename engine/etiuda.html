@@ -51342,7 +51342,7 @@ What is typed here stays in this browser.`;
       scheduleTabSave();
     };
     intentEl.addEventListener("beforeinput", (e) => {
-      if (screenOn || !cats.length) return;
+      if (screenOn || !cats.length && !editionView) return;
       if (e.inputType && e.inputType.indexOf("insert") !== 0) return;
       const q = String(intentEl.value || "");
       if (q.trim() && !(intentEl.selectionStart === 0 && intentEl.selectionEnd === q.length)) return;

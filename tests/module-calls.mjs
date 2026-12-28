@@ -10766,6 +10766,60 @@ const CARD_B = {
     + (unloadable.length ? " " + JSON.stringify(unloadable) : ""), () => wrong.length === 0 && pairs > 50 ? true : JSON.stringify(wrong));
 }
 
+/* ------------------------------------------------------------------ search-box.js, rail-list.js, search-meaning.js: the list a search gives.
+   The hooks are wired with nothing behind them, so the box's own settle runs; this block stands after every leg that needs them empty. */
+{
+  const HK = await import(MOD("hooks.js"));
+  const hooksSrc = (await import("node:fs")).readFileSync(join(MODDIR, "hooks.js"), "utf8");
+  const slots = hooksSrc.slice(hooksSrc.indexOf("const SLOTS"), hooksSrc.indexOf("];", hooksSrc.indexOf("const SLOTS"))).match(/"[A-Za-z]+"/g);
+  if (!Object.isFrozen(HK.hooks)) HK.wireHooks(Object.fromEntries(slots.map(s => [s.slice(1, -1), () => {}])));
+  const SB = await import(MOD("search-box.js"));
+  const RL = await import(MOD("rail-list.js"));
+  const SP = await import(MOD("spell.js"));
+  const SM = await import(MOD("search-meaning.js"));
+  const D = await import(MOD("desk-stats.js"));
+  const P = await import(MOD("pack.js"));
+  const AS = await import(MOD("app-state.js"));
+  const DM = await import(MOD("dom.js"));
+  const had = { cards: AS.cards, cats: AS.cats, doc: globalThis.document, host: globalThis.window.E_HOST, misses: P.pack.searchMisses, days: P.pack.days };
+  const on = {};
+  const box = { value: "", selectionStart: 0, selectionEnd: 0, classList: { toggle() {} }, addEventListener: (type, fn) => { on[type] = fn; }, blur() {} };
+  globalThis.document = { querySelector: s => (s === "#intent" ? box : null), querySelectorAll: () => [], getElementById: () => null, createElement: () => ({ getContext: () => null }),
+    createRange: () => null, documentElement: { classList: { toggle() {}, add() {}, remove() {} } }, body: { classList: { toggle() {}, add() {}, remove() {} } } };
+  DM.grabDom();
+  const reply = (id, c, en) => ({ id, c, t: "Reply " + id, en });
+  const catalog = list => { AS.setCards(list); SP.dropCatalogVocab(); };
+  /* What the settle does with the words now in the box. */
+  const settle = (q, rail = RL) => { box.value = q; rail.railSettle(); };
+  /* A new query typed into the box: the keystroke that starts it, then its settle. */
+  const fresh = (q, search = SB) => {
+    search.wireSearchBox();
+    box.selectionStart = 0; box.selectionEnd = box.value.length;
+    on.beforeinput({ inputType: "insertText" });
+    settle(q);
+  };
+  try {
+    // [17-1]
+    const past = search => {
+      catalog([reply("g", "x", "The glaze is safe.")]);
+      AS.setCats([]); AS.setEditionView(true); box.value = "";
+      fresh("glaze", search);
+      return eq(AS.editionView, false);
+    };
+    check("search-box.js", "a new search puts the revision pill down, as it does a category", () => past(SB));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP search-box.js: lifting plant:drop-armed turns the revision-pill leg red (ETIUDA_PLANTS=off)"); }
+    else await check("search-box.js", "lifting plant:drop-armed arms for a category alone, so the revision-pill leg goes red",
+      () => withPlanted("search-box.js", "drop-armed", "    if(screenOn || !cats.length) return;", search => past(search) !== true));
+    // [17-end]
+    box.value = "";
+  } finally {
+    globalThis.document = had.doc; if (had.doc === undefined) delete globalThis.document;
+    if (had.host === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = had.host;
+    AS.setCards(had.cards); AS.setCats(had.cats); AS.setEditionView(false); SP.dropCatalogVocab();
+    P.pack.searchMisses = had.misses; P.pack.days = had.days;
+  }
+}
+
 /* ------------------------------------------------------------------ the count, and this
    gate's own liveness. A gate whose covered set silently fell to a handful would still print
    a green line, so the floor is frozen here and a drop reddens the file. */

@@ -14,7 +14,7 @@ import { pickIntent } from "./intent-pick.js";
 import { copyEntrySel } from "./copy-entry.js";
 import { t, toast } from "./ui-lang.js";
 import { esc } from "./esc.js";
-import { setRailSel, railSortT, setRailSortT, setRailSettled, putEntrySel, setRailMarkUsed, setSemiKind, cats, setCatsDropArmed, semiKind, railOrder, entrySel, railSel, railMarkIdx, railMarkUsed, pickRun, intentIdxs, setPickRun, setIntentIdxs, setIntentText } from "./app-state.js";
+import { setRailSel, railSortT, setRailSortT, setRailSettled, putEntrySel, setRailMarkUsed, setSemiKind, cats, editionView, setCatsDropArmed, semiKind, railOrder, entrySel, railSel, railMarkIdx, railMarkUsed, pickRun, intentIdxs, setPickRun, setIntentIdxs, setIntentText } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { noteSearchTyping } from "./search-meaning.js";
 
@@ -89,14 +89,14 @@ function wireSearchBox(){
     queueSearchSettle();
     scheduleTabSave();
   };
-  /* A QUERY MEANS "SHOW ME THIS, WHEREVER IT IS", so the category filter drops - it can hide
+  /* A QUERY MEANS "SHOW ME THIS, WHEREVER IT IS", so the category and revision filters drop - they can hide
      every match, and strand you in a category the arrow walk will not even stop at. ARMED here,
      DROPPED at the settle with the cards and the numbers: the bar moving to All while the list
      under it still showed the category was two answers to one question. Only the keystroke that
      STARTS a query arms it - a pill clicked mid-search has to stick - and typing over the whole
      box starts one, since select-all-and-retype is how a second search is made. */
   intentEl.addEventListener("beforeinput",e=>{
-    if(screenOn || !cats.length) return;
+    if(screenOn || (!cats.length && !editionView)) return; /* plant:drop-armed */
     if(e.inputType && e.inputType.indexOf("insert")!==0) return;
     const q=String(intentEl.value||"");
     if(q.trim() && !(intentEl.selectionStart===0 && intentEl.selectionEnd===q.length)) return;
