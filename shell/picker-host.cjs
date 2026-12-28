@@ -126,6 +126,7 @@ function pickPage() {
   const split = document.getElementById("sp");
   const who = document.getElementById("who"), count = document.getElementById("count"), keys = document.getElementById("keys"), langBtn = document.getElementById("lang");
   let rows = [], last = null, words = {}, chords = {}, at = 0, asked = 0, said = "", note = "", sent = null, closing = false;
+  let footNote = "", footKey = "", footRest = 0; /* the chosen reply's note, shown in the foot once the choice has rested */
   let suggest = [], sgAt = -1, picked = [];
   /* THE WORDS SELECTED on the screen stand in the box on one line, and the box counts as at rest while they do: the strip of
      what the shell suggests for them shows, and the rows are the resting list. Typing over them
@@ -404,6 +405,8 @@ function pickPage() {
   const replyWords = x => esc(x).split("\u0003").join('<span class="miss">').split("\u0004").join("</span>");
   const ICON_AGAIN = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"'
     + ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5v3h-3"/></svg>';
+  const ICON_NOTE = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
+    + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="4.3" r="1.5"/><path d="M8 8.7h2.6v5.8M8.2 14.5h4.6"/></svg>';
   const ICON_STAMP = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
     + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 12.5l.6-4.2a2.6 2.6 0 1 1 3.4 0l.6 4.2"/>'
     + '<path d="M5 17v-2.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V17z" fill="currentColor"/><path d="M6 20.5h13"/></svg>';
@@ -870,11 +873,23 @@ function pickPage() {
     q.setAttribute("aria-activedescendant", sgAt >= 0 ? "s" + sgAt : (all.length && at >= 0 ? "r" + at : ""));
     paintStrip();
     cutMarks();
+    const held = sgAt < 0 ? all[at] : null;
+    const key = held && held.note ? held.id + "\n" + held.vi + "\n" + held.note : "";
+    if (key !== footKey) {
+      footKey = key; footNote = ""; clearTimeout(footRest);
+      if (key) footRest = setTimeout(() => { footNote = held.note; paint(true); }, 300); /* plant:pick-note-rest */
+    }
     /* The count gives way where the foot is short, fading at its right and gone under 40 px; the key hints always stand whole. */
     if (count) {
-      count.textContent = note || (all.length ? said : "");
-      if (keys && keys.style) keys.style.display = note ? "none" : ""; /* the sentence takes the foot whole */
-      const clipped = count.scrollWidth > count.clientWidth + 1;
+      const shownNote = note ? "" : footNote; /* a sentence about a copy goes before a note */
+      if (shownNote) count.innerHTML = ICON_NOTE + '<span>' + esc(shownNote).replace(/\{([A-Z_]+)\}/g, '<span class="miss">$1</span>') + '</span>';
+      else count.textContent = note || (all.length ? said : "");
+      if (keys && keys.style) keys.style.display = note || shownNote ? "none" : ""; /* the sentence takes the foot whole */
+      const foot = count.parentNode;
+      if (foot && foot.classList) foot.classList.toggle("fnote", !!shownNote);
+      const body = shownNote && count.lastElementChild;
+      if (body) body.classList.toggle("cutv", body.scrollHeight > body.clientHeight + 1);
+      const clipped = !shownNote && count.scrollWidth > count.clientWidth + 1;
       if (count.classList) count.classList.toggle("cut", clipped);
       if (count.style) count.style.visibility = clipped && count.clientWidth < 40 ? "hidden" : ""; /* plant:pick-count-gone */
     }
@@ -978,7 +993,7 @@ function pickPage() {
     }
     rows = Array.isArray(o.rows) ? o.rows : [];
     said = o.count || "";
-    note = "";
+    note = ""; footKey = ""; footNote = "";
     takeIndex(o, true);
     if (!Array.isArray(o.rest)) { restRows = rows.slice(); restSaid = said; }
     last = o.last || null;
@@ -1406,6 +1421,12 @@ function pickerDoc() {
     + 'footer{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px 0;border-top:1px solid var(--line);'
     + 'color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden}\n'
     + '#count{margin-right:auto;flex:0 1 auto;min-width:0;overflow:hidden}\n#keys{display:flex;flex:0 0 auto;gap:9px}\n#keys kbd{margin-right:4px}\n#keys kbd.c{margin-right:0}\n'
+    /* A note takes the foot, on up to three lines; the foot grows over the list's last rows and the window keeps its size. */
+    + 'footer.fnote{white-space:normal;align-items:flex-start}\nfooter.fnote #count{display:flex;gap:6px;margin:0}\n'
+    + 'footer.fnote #count>svg{flex:0 0 auto;margin-top:1px}\nfooter.fnote #count>span{max-height:4.05em;line-height:1.35;overflow:hidden}\n'
+    + 'footer.fnote #count>span.cutv{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 1.35em),transparent);'
+    + 'mask-image:linear-gradient(to bottom,#000 calc(100% - 1.35em),transparent)}\n'
+    + '.fnote .miss{color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 3px}\n'
     + ':root{--bub:#2563eb;--bub-ink:#fff;--bub-dim:rgba(255,255,255,.92);--bub-shadow:rgba(37,99,235,.32);--sans-display:var(--sans)}\n'
     + '.bub{position:fixed;box-sizing:border-box;overflow:visible;padding:12px 14px;background:var(--bub);color:var(--bub-ink);'
     + 'border-radius:14px;filter:drop-shadow(0 10px 22px var(--bub-shadow))}\n'

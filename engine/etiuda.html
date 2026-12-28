@@ -34270,6 +34270,7 @@ What is typed here stays in this browser.`;
     return !!notePaneEl;
   }
   function closeNotePane() {
+    noteKeyed = false;
     if (notePaneEl) {
       dismissNode(notePaneEl);
       notePaneEl = null;
@@ -34325,6 +34326,40 @@ What is typed here stays in this browser.`;
     noteHoverCard = null;
     if (notePaneEl && !notePaneBtn) closeNotePane();
   }
+  var noteKeyT = 0;
+  var noteKeyed = false;
+  var noteKeyGo = null;
+  function noteKeyBlock() {
+    if (entrySel) return { id: entrySel.id, vi: entrySel.vi };
+    const a = document.activeElement;
+    if (screenOn || !intentEl || !String(intentEl.value || "").trim() || a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) return null;
+    if (semiKind === "intent" && railMarkIdx >= 0 && !railMarkUsed) return null;
+    const el = listEntryEls()[0], card = el && el.closest(".card[data-id]");
+    return card ? { id: card.dataset.id, vi: +el.dataset.v } : null;
+  }
+  var noteKeyName = (b) => b ? b.id + " " + b.vi : "";
+  function noteKeyRest() {
+    clearTimeout(noteKeyT);
+    noteKeyT = setTimeout(() => {
+      noteKeyT = 0;
+      noteKeyGo();
+    }, 300);
+  }
+  function noteKey(e) {
+    if (/^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
+    if (notePaneEl && !notePaneBtn && (noteKeyed || e.key === "Escape")) closeNotePane();
+    const was = noteKeyName(noteKeyBlock());
+    noteKeyGo = () => {
+      const at = noteKeyBlock();
+      if (!at || noteKeyName(at) === was || !document.body.classList.contains("e-kbdnav")) return;
+      const card = document.querySelector('#list .card[data-id="' + cssEsc(at.id) + '"]');
+      if (card && card.querySelector('[data-act="note"]')) {
+        openNotePane(card, at.id, null);
+        noteKeyed = notePaneOpen();
+      }
+    };
+    noteKeyRest();
+  }
   function wireNotePane() {
     document.addEventListener("mouseover", (e) => {
       if (!noteHoverOn()) return;
@@ -34353,8 +34388,10 @@ What is typed here stays in this browser.`;
     document.addEventListener("click", (e) => {
       if (notePaneEl && !notePaneEl.contains(e.target) && !(notePaneBtn && notePaneBtn.contains(e.target))) closeNotePane();
     }, true);
+    addEventListener("keydown", noteKey, true);
     addEventListener("scroll", () => {
       if (notePaneEl) closeNotePane();
+      if (noteKeyT) noteKeyRest();
     }, true);
     addEventListener("resize", () => {
       if (notePaneEl) closeNotePane();
@@ -54721,6 +54758,8 @@ What is typed here stays in this browser.`;
     const row2 = { id: String(m.id), vi, t: cardTitle(m), x: pickExcerpt(ps[vi], pickWordsOf(m, l, ps[vi])), tag, mark: pickMark(l, ps[vi]) };
     if (cardCommits(m)) row2.commits = 1;
     if (isFavourite(m.id)) row2.fav = 1;
+    const note = noteFor(m);
+    if (note) row2.note = note;
     return row2;
   }
   function pickByUse(hits) {

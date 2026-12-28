@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 244 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 245 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 19);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -3591,6 +3591,34 @@ try {
     && lone[0] === "<span><kbd>Enter</kbd> copies</span>" && lone[1] === true,
     "7f under the list the count follows what is found and the keys are shown as they work (Esc no longer among them, so the count has the room; was: Esc closes last), Shift+Enter only where there is another"
     + " language; the chip names the conversation the reply is filled for, and hides where there is none: " + JSON.stringify([foot, afterFind, afterNone, lone]));
+
+  /* The note of the chosen reply takes the foot once the choice has rested, and leaves it when another reply is chosen. */
+  const noteRun = async scriptText => {
+    const at = {};
+    const q = { value: "", placeholder: "", focus() {}, setAttribute() {}, addEventListener: (t, fn) => { at[t] = fn; } };
+    const box = { innerHTML: "", setAttribute() {}, addEventListener() {}, querySelectorAll: () => [] };
+    const cEl = { textContent: "", innerHTML: "", classList: { toggle() {} }, style: {}, scrollWidth: 0, clientWidth: 0 };
+    const kEl = { innerHTML: "", style: {} };
+    let open = null;
+    new Function("window", "document", scriptText)({ E_PICK: { find: () => Promise.resolve("{}"), copy() {}, close() {}, ready() {}, onOpen: fn => { open = fn; } } },
+      { getElementById: id => ({ q, rows: box, count: cEl, keys: kEl })[id] || null, documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } });
+    open(JSON.stringify({ rows: [row("a", 0, { note: "Ask {NAME} <first>" }), row("c", 0)], words: W7, count: "2 replies" }));
+    const before = cEl.textContent + "/" + cEl.innerHTML;
+    await tick(380);
+    const rested = [cEl.innerHTML.replace(/<svg.*<\/svg>/, "ICON "), kEl.style.display];
+    cEl.textContent = ""; cEl.innerHTML = "";
+    at.keydown({ key: "ArrowDown", code: "ArrowDown", preventDefault() {} });
+    await tick(380);
+    return JSON.stringify([before, rested, cEl.textContent, cEl.innerHTML, kEl.style.display]);
+  };
+  const noteWant = JSON.stringify(["2 replies/", ['ICON <span>Ask <span class="miss">NAME</span> &lt;first&gt;</span>', "none"], "2 replies", "", ""]);
+  const noteGot = await noteRun(script);
+  check(noteGot === noteWant, "7f2 the chosen reply's note takes the foot after a rest of a third of a second, with its icon, in place of the count and the key hints, and leaves with the choice: " + noteGot);
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  NOT RUN 7f2p plant:pick-note-rest (ETIUDA_PLANTS=off)");
+  else {
+    const planted = await noteRun(script.split("\n").map(l => (l.indexOf("plant:pick-note-rest") >= 0 ? "" : l)).join("\n"));
+    check(planted !== noteWant, "7f2p with the rest's line lifted the note never reaches the foot: " + planted);
+  }
 
   const twenty = Array.from({ length: 20 }, (_, i) => row("p" + i, 0));
   openWith(twenty);

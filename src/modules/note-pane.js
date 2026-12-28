@@ -5,6 +5,11 @@ import { plBindHtml } from "./pl-bind.js";
 import { esc } from "./esc.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { deckReach } from "./deck.js";
+import { cssEsc } from "./css-esc.js";
+import { intentEl } from "./dom.js";
+import { entrySel, semiKind, railMarkIdx, railMarkUsed } from "./app-state.js";
+import { listEntryEls } from "./entry-walk.js";
+import { screenOn } from "./screen-tabs.js";
 // The note beside a card: the family's bubble, and the hover that opens it.
 
 /* THE NOTE IS A CALLOUT, NOT A BOX ON THE CARD: the family's bubble, placed by the family's
@@ -20,6 +25,7 @@ import { deckReach } from "./deck.js";
 let notePaneEl=null, notePaneBtn=null;
 function notePaneOpen(){ return !!notePaneEl; }
 function closeNotePane(){
+  noteKeyed=false;
   if(notePaneEl){ dismissNode(notePaneEl); notePaneEl=null; }
   if(notePaneBtn){ notePaneBtn.setAttribute("aria-expanded","false"); notePaneBtn=null; }
 }
@@ -61,6 +67,32 @@ function noteHoverLeave(to){
   noteHoverCard=null;
   if(notePaneEl && !notePaneBtn) closeNotePane();
 }
+/* THE KEYS OPEN IT TOO, a third of a second after the last one, on the reply they have come to. The next key closes it before that key's own
+   work, so Escape does its usual work at once; only a note opened by its button takes an Escape of its own. */
+let noteKeyT=0, noteKeyed=false, noteKeyGo=null;
+/* The block Enter would copy: the marked one, or else, over a search's results with no scenario waiting to be taken, their first. */
+function noteKeyBlock(){
+  if(entrySel) return {id:entrySel.id, vi:entrySel.vi};
+  const a=document.activeElement;
+  if(screenOn || !intentEl || !String(intentEl.value||"").trim() || (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)))) return null;
+  if(semiKind==="intent" && railMarkIdx>=0 && !railMarkUsed) return null;
+  const el=listEntryEls()[0], card=el && el.closest(".card[data-id]");
+  return card ? {id:card.dataset.id, vi:+el.dataset.v} : null;
+}
+const noteKeyName=b=>b ? b.id+" "+b.vi : "";
+function noteKeyRest(){ clearTimeout(noteKeyT); noteKeyT=setTimeout(()=>{ noteKeyT=0; noteKeyGo(); },300); }
+function noteKey(e){
+  if(/^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
+  if(notePaneEl && !notePaneBtn && (noteKeyed || e.key==="Escape")) closeNotePane(); /* plant:note-keys-close */
+  const was=noteKeyName(noteKeyBlock());
+  noteKeyGo=()=>{
+    const at=noteKeyBlock();
+    if(!at || noteKeyName(at)===was || !document.body.classList.contains("e-kbdnav")) return;
+    const card=document.querySelector('#list .card[data-id="'+cssEsc(at.id)+'"]');
+    if(card && card.querySelector('[data-act="note"]')){ openNotePane(card, at.id, null); noteKeyed=notePaneOpen(); }
+  };
+  noteKeyRest();
+}
 /* Everything that moves the ground under the pane closes it, so it can never be stale.
    A module may not register a listener at load: boot calls this at the old position. */
 function wireNotePane(){
@@ -85,7 +117,10 @@ function wireNotePane(){
   document.addEventListener("click",e=>{
     if(notePaneEl && !notePaneEl.contains(e.target) && !(notePaneBtn&&notePaneBtn.contains(e.target))) closeNotePane();
   },true);
-  addEventListener("scroll",()=>{ if(notePaneEl) closeNotePane(); },true);
+  // On the window and capturing, so it runs before any key's own work.
+  addEventListener("keydown",noteKey,true);
+  /* A walk's own scroll is still running when the rest ends, so the rest starts again from it. */
+  addEventListener("scroll",()=>{ if(notePaneEl) closeNotePane(); if(noteKeyT) noteKeyRest(); },true);
   addEventListener("resize",()=>{ if(notePaneEl) closeNotePane(); });
 }
 export {

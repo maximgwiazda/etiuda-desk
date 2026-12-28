@@ -3572,6 +3572,53 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ note-pane.js, the note the keys open */
+{
+  const NP = await import(MOD("note-pane.js")), AS = await import(MOD("app-state.js")), Dom = await import(MOD("dom.js"));
+  const had = ["document", "addEventListener", "innerWidth", "innerHeight", "getComputedStyle", "requestAnimationFrame", "matchMedia"].map(k => [k, globalThis[k]]);
+  const mk = () => ({ style: {}, dataset: {}, className: "", id: "", innerHTML: "", offsetWidth: 100, offsetHeight: 50, scrollWidth: 0, clientWidth: 0, scrollHeight: 0, clientHeight: 0,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null,
+    appendChild() {}, querySelector: () => null, querySelectorAll: () => [], remove() {}, contains: () => false, getContext: () => ({}),
+    getBoundingClientRect: () => ({ top: 10, left: 10, width: 300, height: 100, right: 310, bottom: 110 }) });
+  const card = Object.assign(mk(), { dataset: { id: "c-np1" }, querySelector: s => (s === '[data-act="note"]' ? {} : null) });
+  const block = { dataset: { v: "0" }, closest: () => card };
+  card.querySelectorAll = () => [block];
+  const listEl = Object.assign(mk(), { querySelectorAll: () => [card] }), box = Object.assign(mk(), { tagName: "INPUT", value: "parcel" });
+  const hadCards = AS.cards;
+  const doc = { activeElement: null, documentElement: mk(), addEventListener() {}, createElement: mk, getElementById: () => null, querySelectorAll: () => [],
+    body: Object.assign(mk(), { classList: { add() {}, remove() {}, toggle() {}, contains: c => c === "e-kbdnav" } }), createRange: () => ({}),
+    querySelector: s => (s === "#list" ? listEl : s === "#intent" ? box : /c-np1/.test(s) ? card : null) };
+  const wait = () => new Promise(r => setTimeout(r, 380));
+  const run = async M => {
+    let key = null;
+    Object.assign(globalThis, { document: doc, addEventListener: (t, fn) => { if (t === "keydown") key = fn; }, innerWidth: 1200, innerHeight: 800,
+      getComputedStyle: () => ({ getPropertyValue: () => "" }), requestAnimationFrame: () => 0, matchMedia: () => ({ matches: false }) });
+    Dom.grabDom();
+    AS.setCards([{ id: "c-np1", t: "Parcel", en: "On its way.", note: "Check the address first." }]);
+    AS.putEntrySel(null); box.value = "";
+    M.closeNotePane();
+    M.wireNotePane();
+    const press = k => key({ key: k }), got = [];
+    press("ArrowDown"); AS.putEntrySel({ id: "c-np1", vi: 0 }); await wait(); got.push(M.notePaneOpen());
+    press("Escape"); got.push(M.notePaneOpen()); await wait(); got.push(M.notePaneOpen());
+    M.toggleNotePane({ closest: () => card, setAttribute() {} }, "c-np1"); press("Escape"); got.push(M.notePaneOpen());
+    M.closeNotePane(); AS.putEntrySel(null); box.value = "parcel"; doc.activeElement = box;
+    press("Enter"); doc.activeElement = null; await wait(); got.push(M.notePaneOpen());
+    M.closeNotePane();
+    return got.join();
+  };
+  try {
+    const got = await run(NP);
+    check("note-pane.js", "1007np1 a third of a second after the keys come to a reply with a note, or release a search onto its first result, its note opens; the next key closes it, where a note its button opened waits for Escape",
+      () => eq(got, "true,false,false,true,true"));
+    if (PLANTS_ON) await check("note-pane.js", "1007np1p with the closing lifted Escape finds the keys' own note still standing",
+      () => withPlanted("note-pane.js", "note-keys-close", "  ", async M => (await run(M)) !== "true,false,false,true,true"));
+  } finally {
+    AS.setCards(hadCards); AS.putEntrySel(null);
+    had.forEach(([k, v]) => { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; });
+  }
+}
+
 /* ------------------------------------------------------------------ tabs.js, the path of a conversation
    Board 814: each conversation tab keeps the replies sent in it (ruled 2026-10-01 10:34), and a
    card copied straight after another in the same tab is what the desk learns from. The tabs are
