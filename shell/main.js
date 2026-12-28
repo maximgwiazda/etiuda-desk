@@ -8607,21 +8607,12 @@ ipcMain.on("etiuda:session", (e, op, key, value) => {
     else if (op === "clear") { m.clear(); out = true; }
     if (op !== "get" && (key === "eSessionTabs" || op === "clear") && typeof typingSoon === "function") typingSoon();
     if (op === "set" && key === "eSessionTabs") {
-      if (tabsOwed) tabsSaidBack();
+      if (tabsOwed) { typingWrite(); if (typingOver || typingKept === typingHeld()) tabsSpend(); } /* plant:tabs-typing-first */
       if (setupClosing.has(id)) { typingWrite(); writeSavedTabs(); } /* plant:update-last */
     }
   }
   e.returnValue = out;
 });
-/* tabs.json held typing when it was read: it goes at the first word of a page that finds that typing in typing.json. */
-function tabsSaidBack() {
-  const typed = typingHeld();
-  if (typed && !typingOver) {
-    typingWrite();
-    if (typingKept !== typed) return; /* plant:tabs-typing-first */
-  }
-  tabsSpend();
-}
 /* Left by a build that let Chromium keep the tabs, or by a page that was cut off before it could clear. */
 function dropSessionStorage() {
   try { fs.rmSync(path.join(app.getPath("userData"), "Session Storage"), { recursive: true, force: true }); }

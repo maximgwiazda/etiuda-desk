@@ -1160,7 +1160,7 @@ async function plantLegs() {
     ["tabs-late-typed", "tabs", "typing ? { typing } : {}", "typingOf(late)", "typing read late from the tabs' file is not sealed out of it"],
     ["typed-now-first", "tabs", "typingJoin(now ? JSON.parse(now) : null, late.typing)", "typingJoin(late.typing, now ? JSON.parse(now) : null)", "a newer draft typed while the tabs' file was held"],
     ["update-last", "tabs", "setupClosing.has(id)", "false", "what a page says while closing for the installer"],
-    ["tabs-typing-first", "tabs", "if (typingKept !== typed) return;", "", "the tabs' file goes once typing.json holds"],
+    ["tabs-typing-first", "tabs", "typingKept === typingHeld()", "true", "the tabs' file goes once typing.json holds"],
     ["update-quitting", "tabs", " || quitting", "", "a setup's request while the program is leaving"],
     ["tabs-unmark", "tabs", "if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false;", "", "a quit keeps what is open over conversations read and not removed"],
     ["tabs-note-stays", "tabs", "if (!tabsSpend()) return;", "tabsSpend();", "the note saying whose copy it is goes only once"],
