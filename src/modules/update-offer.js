@@ -68,15 +68,18 @@ function dayOf(iso){
 }
 const platformNow=()=>{ const h=eHost(); return h ? h.platform : ""; };
 /* Where the program is installed by running the installer on Windows, or by someone else, About alone says it: no mark, and no bubble
-   but the one row that answers a setup refusing the folder. */
-const byHand=s=>s.act==="folder" && platformNow()==="win32";
-const quiet=s=>s.is==="admin" || byHand(s);
+   but the one that says a setup refused the folder. */
 const refusedFolder=s=>s.is==="refused" && s.cause==="folder";
+const byHand=s=>s.act==="folder" && platformNow()==="win32";
+const quiet=s=>s.is==="admin" || byHand(s) || refusedFolder(s);
 /* One step for the shell's Close: a download that stopped is closed as the offer it was. */
 const stepOf=s=>s.is==="stopped" ? "out" : s.is;
 const keyOf=s=>stepOf(s)+"|"+s.version;
 
+/* A file gone when Restart wanted it: nothing was installed, and it is downloaded again. */
+const goneAtRestart=s=>s.is==="stopped" && s.cause==="gone";
 function stoppedWords(s){
+  if(goneAtRestart(s)) return t("The downloaded file is gone; an antivirus may have removed it. Nothing was changed.");
   if(s.cause==="space") return put(t("About {GB} GB of free space is needed."),{GB:gbOf(s.need)});
   if(s.cause==="check") return t("The file failed its check and was not used.");
   return t("The download did not finish.");
@@ -102,7 +105,9 @@ function sayOf(s){
       line:s.got ? put(t("{GOT} of {SIZE} MB downloaded"),{GOT:mbOf(s.got), SIZE:sizeMb(s)}) : put(t("{DATE}, {SIZE} MB"),{DATE:dayOf(s.released), SIZE:sizeMb(s)}), acts:[get()]};
     case "downloading": return {title:put(t("Downloading version {VERSION}"),V),
       line:put(t("{GOT} of {SIZE} MB"),{GOT:mbOf(s.got), SIZE:sizeMb(s)}), acts:[["cancel", t("Cancel")]], bar:true};
-    case "stopped": return {title:put(t("Version {VERSION} was not downloaded"),V), line:stoppedWords(s), acts:[["download", t("Try again")]]};
+    case "stopped": return goneAtRestart(s)
+      ? {title:put(t("Version {VERSION} was not installed"),V), line:stoppedWords(s), acts:[get()]}
+      : {title:put(t("Version {VERSION} was not downloaded"),V), line:stoppedWords(s), acts:[["download", t("Try again")]]};
     case "ready": return {title:put(t("Version {VERSION} is ready"),V),
       line:s.allUsers ? t("Restart installs it.")+" "+t("Windows may ask for permission.") : t("Restart installs it."),
       about:s.allUsers ? t("Windows may ask for permission.") : "", acts:[["restart", t("Restart")]]};
@@ -123,8 +128,10 @@ function aboutSays(){
   const s=now, offer=updateOffered();
   let line, acts=[];
   const say=sayOf(s);
-  if(s.is==="admin") line=put(t("Newest available: {VERSION}. An administrator installs it on this computer."),{VERSION:s.version});
-  else if(byHand(s) && s.is==="out" && !s.got){
+  /* A folder the setup refused is spoken of as if that had been known from the start. */
+  const known=refusedFolder(s); /* plant:update-about-folder */
+  if(s.is==="admin" || (known && s.act!=="folder")) line=put(t("Newest available: {VERSION}. An administrator installs it on this computer."),{VERSION:s.version});
+  else if(known || (byHand(s) && s.is==="out" && !s.got)){
     line=put(t("Newest available: {VERSION}. On this computer it is installed by running its installer."),{VERSION:s.version});
     acts=say.acts;
   } else if(say){

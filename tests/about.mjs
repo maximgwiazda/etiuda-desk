@@ -37,7 +37,7 @@ function check(ok, line) {
 const ROWS = {
   en: {
     name: "Etiuda Desk", x: "Close",
-    cap: "the version on this computer", built: "Built on {DATE}",
+    cap: "the version on this computer", one: "the version on this computer, built on {DATE}",
     head: "New in this version",
     items: [
       ["The team's catalog in revisions.", "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed."],
@@ -59,7 +59,7 @@ const ROWS = {
   },
   pl: {
     name: "Etiuda Desk", x: "Zamknij",
-    cap: "wersja na tym komputerze", built: "z {DATE}",
+    cap: "wersja na tym komputerze", one: "wersja na tym komputerze, z {DATE}",
     head: "Co nowego w tej wersji",
     items: [
       ["Nowe wersje katalogu.", "Gdy lider zespołu opublikuje nową wersję, wczytuje się ona między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło."],
@@ -166,7 +166,7 @@ if (ready) {
     const foldOf = (html, id) => { const m = new RegExp('<details class="acc" data-acc="' + id + '"[\\s\\S]*?</details>').exec(html); return m ? m[0] : ""; };
     const topIn = lang => {
       const html = pageIn(lang), r = ROWS[lang], day = dayOf(builtIso, lang);
-      const want = [r.name, String(ctx.E_VERSION), r.cap].concat(day ? [r.built.split("{DATE}").join(day)] : [])
+      const want = [r.name, String(ctx.E_VERSION), day ? r.one.split("{DATE}").join(day) : r.cap]
         .concat([r.head]).concat(...r.items.map(it => [keyed(it[0]), it[1]])).join(" ");
       const got = words(html.slice(0, html.indexOf("<details")));
       return { ok: got === want, got, want };
