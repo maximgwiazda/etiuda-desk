@@ -234,16 +234,16 @@ const PS = {
     "[Tk]::Read($Id)"],
   /* A program started as the account the way Windows signs a person in, in this session: an administrator's token is then the filtered one,
      which a task's password logon is not sure to give. Nothing of this run's environment goes with it. */
-  runlogon: ["param([string]$Name, [string]$Exe)",
+  runlogon: ["param([string]$Name, [string]$Exe, [string]$Line)",
     "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Lg {",
     "  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct SI { public int cb; public string r, d, t; public int x, y, w, h, cx, cy, fill, flags; public short show, n; public IntPtr b, i, o, e; }",
     "  [StructLayout(LayoutKind.Sequential)] public struct PI { public IntPtr p, t; public int pid, tid; }",
     "  [DllImport(\"kernel32.dll\")] static extern bool CloseHandle(IntPtr h);",
     "  [DllImport(\"advapi32.dll\", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcessWithLogonW(string u, string d, string p, int how, string app, System.Text.StringBuilder line, int flags, IntPtr env, string dir, ref SI s, out PI i);",
-    "  public static string Go(string u, string p, string exe) { SI s = new SI(); s.cb = Marshal.SizeOf(typeof(SI)); PI i;",
-    "    if (!CreateProcessWithLogonW(u, \".\", p, 1, exe, new System.Text.StringBuilder(\"\\\"\" + exe + \"\\\"\"), 0, IntPtr.Zero, System.IO.Path.GetDirectoryName(exe), ref s, out i)) return \"refused: Windows error \" + Marshal.GetLastWin32Error();",
+    "  public static string Go(string u, string p, string exe, string line) { SI s = new SI(); s.cb = Marshal.SizeOf(typeof(SI)); PI i;",
+    "    if (!CreateProcessWithLogonW(u, \".\", p, 1, exe, new System.Text.StringBuilder(\"\\\"\" + exe + \"\\\" \" + line), 0, IntPtr.Zero, System.IO.Path.GetDirectoryName(exe), ref s, out i)) return \"refused: Windows error \" + Marshal.GetLastWin32Error();",
     "    CloseHandle(i.t); CloseHandle(i.p); return \"started\"; } }'",
-    "[Lg]::Go($Name, $env:LEG_PW, $Exe)"],
+    "[Lg]::Go($Name, $env:LEG_PW, $Exe, $Line)"],
   rmuser: ["param([string]$Name)",
     "try { Remove-LocalUser -Name $Name -ErrorAction Stop; 'removed' } catch { 'not removed: ' + $_.Exception.Message }"],
   runas: ["param([string]$Task, [string]$Name, [string]$Exe, [string]$Ud)",
@@ -2988,7 +2988,7 @@ async function reinstallNoReboot(rec, ask, other) {
    newer setup and a note signed by a stand-in key are put where a finished download leaves them; nothing is served or fetched.
      update-inside      a setup changed after its check is not run and the desk stays open; a program file held by another process
                         gives the older desk open again with the words typed, saying held-files; then the update itself.
-     update-inside-all  the update itself.
+     update-inside-all  the update itself; then the uninstall started by that account clears its updates folder.
    The update holds where the newer desk runs as that account without administrator rights, one copy of it, with the editor's words
    back, says it was updated, and nothing waits on the update any more.
    LIMITS. The two builds' shell/main.js is changed in the checkout while they are packed and put back after: it opens a debugging
@@ -3278,7 +3278,24 @@ async function updateInside(rec, all) {
     fail(s.is === "installed" || s.is === "newest", "the newer desk says " + JSON.stringify(s));
     fail(kept.opened === UI_VERSION.b && !kept.asked && !!over.opened, "what is kept: opened " + JSON.stringify(kept.opened || "") + ", a Restart still waiting " + yes(!!kept.asked) + ", the helper told " + yes(!!over.opened));
     if (all) fail(samePath(machineDir(), dir) && valueOf(regKey(KM.uninstall), "DisplayVersion") === UI_VERSION.b, "the all-users entry says " + JSON.stringify(valueOf(regKey(KM.uninstall), "DisplayVersion")) + " at " + JSON.stringify(machineDir()));
-    rec.end(!bad.length, bad.length ? bad.join("; ") : (all ? "" : "a changed setup was not run, a held file gave the older desk back with its words, and ") + "the update pressed in the desk opened " + UI_VERSION.b
+    /* The all-users uninstall as that person starts it: what an update left in their own local folder goes with it. The file is planted beside
+       the versions' folders, where the desk's own clearing takes nothing. */
+    if (all && !bad.length) {
+      const planted = path.join(path.dirname(folder), "planted.txt"), e = exeOf(valueOf(regKey(KM.uninstall), "UninstallString"));
+      const un = e && fs.existsSync(e) ? e : path.join(dir, UNINSTALLER);
+      at.leave();
+      for (const p of roots()) E.killTree(p.pid);
+      await sleep(3000);
+      fs.writeFileSync(planted, "planted by the leg");
+      const said = ps("runlogon", ["-Name", acct.name, "-Exe", un, "-Line", P.uninstallArgs("machine").join(" ")], { LEG_PW: acct.secret });
+      if (said !== "started") throw new NoVerdict("the update held, but the uninstaller could not be started as the account: " + said);
+      const went = await goneWithin(dir, 180);
+      for (let i = 0; i < 30 && fs.existsSync(planted); i++) await sleep(1000);
+      rec.f("their-uninstall", went > 0 ? "gone in " + went + " s" : "still there"); rec.f("updates-folder", fs.existsSync(path.dirname(folder)) ? "left" : "gone");
+      fail(went > 0, "the uninstall the account started left the program's folder");
+      fail(!fs.existsSync(planted), "an all-users uninstall left the updates folder of the person who ran it");
+    }
+    rec.end(!bad.length, bad.length ? bad.join("; ") : (all ? "the all-users uninstall cleared the person's updates folder after it, and " : "a changed setup was not run, a held file gave the older desk back with its words, and ") + "the update pressed in the desk opened " + UI_VERSION.b
       + " once, as the account, without administrator rights, with the editor's words back");
   } catch (e) {
     rec.f("stood", await insideStood(at.page));
