@@ -7115,14 +7115,37 @@ function teamKeyAt(team, epoch) {
   return key && key.length === 32 ? key : null;
 }
 /* The relay's calls through Chromium's network stack where Electron has it, so the system's proxy and certificate store
-   apply, else node's; an address that is not https is refused before anything is sent. */
+   apply, else node's; an address that is not https is refused before anything is sent. NO CALL CAN HANG: one is bounded by
+   its idleness, never its total, and before the answer the wait adds the body it sends at a floor rate. */
 async function relayRequest(method, url, headers, body) {
   if (!/^https:\/\//.test(String(url))) throw new Error("the relay is reached over https only");
   const init = { method: method, headers: headers, body: body || undefined, redirect: "error", cache: "no-store" };
   init.credentials = "omit"; /* plant:relay-credentials */
-  const res = await (net && typeof net.fetch === "function" ? deskFetch(url, init) : fetch(url, init)); /* plant:relay-fetch-proxy */
-  const bytes = Buffer.from(await res.arrayBuffer());
-  return { status: res.status, header: n => res.headers.get(n), bytes: bytes };
+  const IDLE_MS = 30000, FLOOR_BYTES_PER_S = 32768;
+  const stop = new AbortController();
+  let timer = null, late = null;
+  const overdue = new Promise((resolve, reject) => { late = reject; });
+  overdue.catch(() => {});
+  const bound = step => Promise.race([step, overdue]);
+  const arm = ms => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { late(new Error("no answer within " + Math.round(ms / 1000) + " s")); stop.abort(); }, ms); /* plant:relay-bounded */
+  };
+  init.signal = stop.signal;
+  arm(IDLE_MS + Math.ceil(((body ? body.length : 0) * 1000) / FLOOR_BYTES_PER_S));
+  try {
+    const res = await bound(net && typeof net.fetch === "function" ? deskFetch(url, init) : fetch(url, init)); /* plant:relay-fetch-proxy */
+    const chunks = [];
+    const reader = res.body ? res.body.getReader() : null;
+    arm(IDLE_MS);
+    while (reader) {
+      const step = await bound(reader.read());
+      if (step.done) break;
+      chunks.push(Buffer.from(step.value));
+      arm(IDLE_MS);
+    }
+    return { status: res.status, header: n => res.headers.get(n), bytes: Buffer.concat(chunks) };
+  } finally { clearTimeout(timer); }
 }
 /* The socket the relay announces new blobs on, with the session in its header; null where this runtime has none, and the
    layer then asks on a timer. `opens` says the layer is told when it opens, so a close before that reads as refused. */

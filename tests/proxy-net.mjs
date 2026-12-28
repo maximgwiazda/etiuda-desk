@@ -537,6 +537,22 @@ async function p7() {
     await run({ request: () => ({}), fetch: async () => { sent = "net.fetch"; return new Response("ok"); } }, async () => { sent = "deskFetch"; return new Response("ok"); }, async () => { sent = "node"; return new Response("ok"); });
   } catch (e) { sent = "threw " + e.message; }
   check(sent === "deskFetch", "p7e the relay's calls go through deskFetch: " + sent);
+  /* The shell's own timers run a hundred times fast. A call never answered, a body that stops, and a body that keeps moving
+     for longer than the idle wait in all. */
+  const waits = [];
+  const fast = (fn, ms) => { waits.push(ms); return setTimeout(fn, ms / 100); };
+  const bounded = (deskFetch, body) => Promise.race([
+    new Function("net", "deskFetch", "fetch", "setTimeout", "clearTimeout", relayRequestText + "\nreturn relayRequest;")({ fetch() {} }, deskFetch, null, fast, clearTimeout)(
+      "PUT", "https://etiuda.dev/relay/v1/x", {}, body).then(r => "answered " + r.bytes.length, e => "ended: " + e.message),
+    sleep(3000).then(() => "still waiting")]);
+  let signal = null;
+  const silent = await bounded((u, init) => { signal = init.signal; return new Promise(() => {}); }, Buffer.alloc(65536));
+  const first = waits[0];
+  const stalled = await bounded(async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(1)); } })));
+  const moving = await bounded(async () => new Response(new ReadableStream({ async start(c) { for (let i = 0; i < 6; i++) { await sleep(100); c.enqueue(new Uint8Array(1)); } c.close(); } })));
+  check(silent.startsWith("ended: ") && first === 32000 && !!signal && signal.aborted && stalled.startsWith("ended: ") && moving === "answered 6",
+    "p7f a relay call is given up after 30 s without progress, with time added for what is sent, and a body that keeps moving is read to its end: never answered "
+    + silent + " (first wait " + first + " ms), stalled " + stalled + ", moving " + moving);
 }
 
 /* ---- the plants: each line lifted from a copy in the lab, its own case run there, and red expected -------------------- */
@@ -563,6 +579,7 @@ const PLANTS = [
   ["shell/main.js", "plant:desk-fetch-login", "p7"],
   ["shell/main.js", "plant:relay-socket-proxy", "p7"],
   ["shell/main.js", "plant:relay-fetch-proxy", "p7"],
+  ["shell/main.js", "plant:relay-bounded", "p7"],
 ];
 async function p8() {
   if (PLANTS_OFF) { console.log("  SKIP  p8: ETIUDA_PLANTS=off"); return; }
