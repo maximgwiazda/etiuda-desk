@@ -10803,7 +10803,7 @@ const CARD_B = {
     const past = search => {
       catalog([reply("g", "x", "The glaze is safe.")]);
       AS.setCats([]); AS.setEditionView(true); box.value = "";
-      fresh("glaze", search);
+      fresh("zzqx", search);   // words nothing holds, so only the keystroke can put it down
       return eq(AS.editionView, false);
     };
     check("search-box.js", "a new search puts the revision pill down, as it does a category", () => past(SB));
