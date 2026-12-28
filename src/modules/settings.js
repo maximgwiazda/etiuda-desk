@@ -31,7 +31,7 @@ import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, heldOffTea
 import { pack, BASE_CATS } from "./pack.js";
 import { openScreenTab, registerScreen, screenFindChanged, screenOn, screens } from "./screen-tabs.js";
 import { aboutPageHtml } from "./about.js";
-import { openUpdatePage, updateAbout } from "./update-offer.js";
+import { updateAbout } from "./update-offer.js";
 import { accOpen } from "./dialog.js";
 import { E_VERSION } from "./env.js";
 import { sxIcon } from "./sx-icons.js";
@@ -972,8 +972,8 @@ function resetGroups(){
   ]}];
 }
 function aboutGroups(){
-  /* Under a host, the running release over what the latest look found, and the release page's button while an offer stands. */
-  return [{rows:[{key:"about", html:aboutPageHtml(updateAbout(E_VERSION))}]}]; /* plant:about-in-settings */
+  /* Under a host, what the update says of itself, with its acts. */
+  return [{rows:[{key:"about", html:aboutPageHtml(updateAbout())}]}]; /* plant:about-in-settings */
 }
 function notificationsGroups(){
   const h=eHost();
@@ -1302,7 +1302,6 @@ function wirePage(box){
   if(nameBox) nameBox.oninput=()=>{ rowSaved("name",true); typeAgentName(nameBox.value); };
   const act=(id,fn)=>{ const b=box.querySelector(id); if(b) b.onclick=fn; };
   act("#setReset",resetAllSettings);
-  act("#setUpdateSee",()=>openUpdatePage());
   box.querySelectorAll("details.acc[data-acc^=about-]").forEach(d=>d.addEventListener("toggle",()=>{
     const k=d.getAttribute("data-acc");
     if(d.open) accOpen.add(k); else accOpen.delete(k);

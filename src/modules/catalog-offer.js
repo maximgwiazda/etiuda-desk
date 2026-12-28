@@ -15,7 +15,7 @@ import { settleSaid } from "./card-flag.js";
 import { ejectCatalog, putCatalogDown } from "./local-memory.js";
 import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
-import { doorHolds, whenDoorLowers } from "./signin.js";
+import { doorHolds, whenDoorLowers, signinOpenNow } from "./signin.js";
 import { placeBubble, hangBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
@@ -36,14 +36,15 @@ import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./editio
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
 import { leadNoteFound, leadNoteLoads, leadNotesAsked } from "./lead-notes.js";
 import { newsFrom, joinNews, keepNews, putNewsBack, newsFor } from "./revision-news.js";
-import { wireRevision, paintRevisionName, revisionBlocked, revisionLanded, offerNewsHtml, wireScrolls, paintScrolls } from "./revision.js";
+import { wireRevision, paintRevisionName, revisionBlocked, revisionDue, revisionLanded, offerNewsHtml, wireScrolls, paintScrolls } from "./revision.js";
 import { closeModal } from "./dialog.js";
 import { teamTextTaken } from "./card-carry.js";
 import { focusRingOn, originOf } from "./dom.js";
 import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./desk-look.js";
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
-import { tabs, snapshotActiveTab, tabHasWork } from "./tabs.js";
+import { tabs, snapshotActiveTab, tabHasWork, paraphrasesAwaited } from "./tabs.js";
+import { wireUpdateGap } from "./update-offer.js";
 import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldFromLead, signedAsHeld, signedByLead, heldChangedHands, signedByWriter, leadsAsked, AUTHOR_PRINT, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
@@ -1733,13 +1734,15 @@ function takeHostCatalogFile(args){
   if(!c){ if(asked) refuseAskedFile(name,why||"parse",code); return; }
   eOfferCatalog(c,name,where,!!asked,!!asked,builtIn,notOnTeam==="off-roster");
 }
-/* What the revision's bubble needs of this module, handed over at boot. */
+/* What the revision's bubble and the update's need of this module, handed over at boot. */
 function wireCatalogRevision(){
+  const openCount=()=>{ snapshotActiveTab(); return tabs.filter(tabHasWork).length; };
   wireRevision({atGap:atGap, offerUp:offerUp, reopen:reopenWaiting, paint:paintCatWaiting,
     loadNow:()=>loadLeadNow(true), /* plant:lead-press */
     waiting:waitingNow, offered:()=>edWaiting ? edWaiting.c : null,
-    openCount:()=>{ snapshotActiveTab(); return tabs.filter(tabHasWork).length; },
+    openCount:openCount,
     leadName:()=>{ const l=teamLeads().find(x=>!x.removed && x.lead); return l ? leadFull(l.lead) : ""; }});
+  wireUpdateGap({atGap:atGap, revisionDue:revisionDue, signinOpen:signinOpenNow, openCount:openCount, paraphrases:paraphrasesAwaited});
 }
 function wireHostCatalogWatch(){
   wireCatalogRevision();
