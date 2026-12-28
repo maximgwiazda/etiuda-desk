@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 180;
+const EXPECTED = 181;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -110,6 +110,8 @@ RecWin.fromWebContents = () => inert;
 RecWin.getAllWindows = () => madeWins;
 const onHandlers = {}, invokeHandlers = {}, appOn = {};
 let appQuits = 0, loginApplied = null, dialogOpen = null;
+/* The displays main.js reads, stood in only while a leg sets them. */
+let deskAreas = null;
 const madeNotes = [], madeTrays = [];
 const electron = {
   app: { getPath: () => UD, setPath: noop, requestSingleInstanceLock: () => false, quit: () => { appQuits++; }, on: (k, fn) => { appOn[k] = fn; }, getVersion: () => "0.0.0",
@@ -119,7 +121,8 @@ const electron = {
   BrowserWindow: RecWin, Menu: inert,
   dialog: { showOpenDialog: (...a) => (dialogOpen ? dialogOpen(...a) : Promise.resolve({ canceled: true, filePaths: [] })), showSaveDialog: () => Promise.resolve({ canceled: true }) },
   net: seatLab.net(), protocol: inert, session: inert,
-  screen: inert, shell: seatLab.labShell(), systemPreferences: inert, nativeTheme: { themeSource: "system" },
+  screen: new Proxy({}, { get: (t, k) => (deskAreas && k === "getAllDisplays" ? () => deskAreas.map(a => ({ workArea: a }))
+    : deskAreas && k === "getPrimaryDisplay" ? () => ({ workArea: deskAreas[0] }) : inert[k]) }), shell: seatLab.labShell(), systemPreferences: inert, nativeTheme: { themeSource: "system" },
 };
 /* safeStorage as far as main.js asks of it: a reversible sealing that shows nothing of what it holds. */
 let sealOk = true, decryptFails = null, keyring = "gnome_libsecret";
@@ -2100,6 +2103,33 @@ try {
   } catch (e) { d6HiddenWhy = String(e && e.message || e).split("\n")[0]; }
   finally { fs.watch = realWatchD6; process.argv.pop(); }
   check(d6Hidden, "D6-hidden a launch with --hidden does not show the window, a second hidden launch does not either, and an ordinary second launch does (" + d6HiddenWhy + ")");
+
+  /* A hidden start of a window saved maximised: nothing is saved as unmaximised, and the first opening maximises it. */
+  let d6Max = false, d6MaxWhy = "";
+  const placeAt = path.join(UD, "window.json"), placeWas = fs.existsSync(placeAt) ? fs.readFileSync(placeAt, "utf8") : "{}";
+  const realWatchMax = fs.watch;
+  fs.watch = watchStub;
+  process.argv.push("--hidden");
+  try {
+    deskAreas = [{ x: 0, y: 0, width: 1920, height: 1040 }];
+    fs.writeFileSync(placeAt, JSON.stringify(Object.assign(JSON.parse(placeWas), { x: 100, y: 100, width: 1000, height: 700, maximized: true })));
+    mainTest.createWindow();
+    const w = madeWins[madeWins.length - 1];
+    let grown = 0;
+    w.maximize = () => { grown++; };
+    w.isMaximized = () => grown > 0;
+    (w.listeners["ready-to-show"] || []).forEach(fn => fn());
+    const saved = () => JSON.parse(fs.readFileSync(placeAt, "utf8")).maximized;
+    (w.listeners.moved || []).forEach(fn => fn());
+    await tick(800);
+    const waiting = saved(), early = grown;
+    mainTest.onSecondInstance(["Etiuda"]);
+    mainTest.onSecondInstance(["Etiuda"]);
+    d6Max = early === 0 && waiting === true && grown === 1;
+    if (!d6Max) d6MaxWhy = JSON.stringify({ early, waiting, grown });
+  } catch (e) { d6MaxWhy = String(e && e.message || e).split("\n")[0]; }
+  finally { fs.watch = realWatchMax; process.argv.pop(); deskAreas = null; fs.writeFileSync(placeAt, placeWas); }
+  check(d6Max, "D6-hidden-maximised a hidden start of a window saved maximised keeps it saved so, and the first opening maximises it (" + d6MaxWhy + ")");
 
   let d6Menu = false, d6MenuWhy = "";
   const realWatchMenu = fs.watch;

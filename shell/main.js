@@ -17271,7 +17271,8 @@ function createWindow() {
     win.etiudaShown = true;
     if (OFFSCREEN_SHOWN) win.showInactive();
     else if (OFFSCREEN) { win.webContents.send("etiuda:shown"); return; }
-    else if (launchHidden()) { win.webContents.send("etiuda:shown"); return; }
+    /* A hidden start of a window saved maximised owes the maximise to its first showing (showDesk). */
+    else if (launchHidden()) { win.etiudaMaximise = !!(place && place.maximized); win.webContents.send("etiuda:shown"); return; } /* plant:hidden-maximise */
     else if (place && place.maximized) { win.maximize(); win.focus(); }
     else win.show();
     console.log("etiuda: window shown on " + shownOn);
@@ -17285,7 +17286,7 @@ function createWindow() {
   let maximized = !!(place && place.maximized), placeSave = null;
   const keepPlace = () => {
     if (PLACED_ASIDE || win.isDestroyed()) return;
-    if (!win.isMinimized()) maximized = win.isMaximized();
+    if (!win.isMinimized() && !win.etiudaMaximise) maximized = win.isMaximized(); /* plant:hidden-keeps-place */
     clearTimeout(placeSave);
     placeSave = setTimeout(() => saveWindowPlace(win, maximized, restoreTo), 500);
   };
@@ -17313,7 +17314,7 @@ function createWindow() {
   wireHold(win, () => {
     if (PLACED_ASIDE) return;
     clearTimeout(placeSave);
-    if (!win.isMinimized()) maximized = win.isMaximized();
+    if (!win.isMinimized() && !win.etiudaMaximise) maximized = win.isMaximized(); /* plant:hidden-keeps-place */
     saveWindowPlace(win, maximized, restoreTo);
   });
 
@@ -17551,6 +17552,7 @@ function showDesk(win) {
   const w = live(win) ? win : (live(theWindow) ? theWindow : null);
   if (!w) return;
   try { if (typeof w.isMinimized === "function" && w.isMinimized() && typeof w.restore === "function") w.restore(); } catch { /* left as it is */ }
+  try { if (w.etiudaMaximise && typeof w.maximize === "function") { w.etiudaMaximise = false; w.maximize(); } } catch { /* shown as built */ }
   try { if (typeof w.show === "function") w.show(); } catch { /* already on screen */ }
   try { if (typeof w.focus === "function") w.focus(); } catch { /* focus stayed */ }
 }
