@@ -983,7 +983,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     tags: { "t-rep": { r: 1, was: { "clause.en": "repair 14" } }, "t-op": { r: 1, was: { "label.en": "Orders 14" } } } });
   check("56 an edit names to the leader the text it was written over once the team's has moved, and still after Keep mine; none while it has not, null where it is not known; a reset takes the record and its Undo brings it back",
     JSON.stringify(over56) === JSON.stringify(["null", want56, want56]) && asked56 && !PK.pack.unanswered["c-a"] && !reset56 && JSON.stringify(PK.pack.editOver["c-a"]) === kept56
-      && kept56 === JSON.stringify({ r: 1, was: { en: "It costs 14." }, seen: { en: EO.teamTextHash("It costs 18.") } }) && bad56.length === 0,
+      && kept56 === JSON.stringify({ r: 1, was: { en: "It costs 14." }, seen: { en: EO.teamTextHash("It costs 18.") }, kept: 2 }) && bad56.length === 0,
     over56.join(" // ") + " | " + kept56 + " | " + JSON.stringify([asked56, reset56, bad56]));
   if (!PLANTS_ON) console.log("  SKIP 56p lifting plant:over-sent turns 56 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("catalog-file.js", "over-sent", "", M => overOf(M));
