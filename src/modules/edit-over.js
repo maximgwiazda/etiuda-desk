@@ -1,4 +1,4 @@
-import { BASE_CATS, BASE_M, pack } from "./pack.js";
+import { BASE_CATS, BASE_M, behindEdit, pack, revOf } from "./pack.js";
 import { BASE_N, BASE_STORE, intentIdxFromId } from "./intent-id.js";
 import { CONTENT_LANGS, INTENT_TEXT_FIELDS, intentFieldKey } from "./content-model.js";
 import { CARD_SHARED_FIELDS, CARD_TEXT_FIELDS, cardFieldKey } from "./card-fields.js";
@@ -15,14 +15,7 @@ import { v2Mark } from "./catalog-v2.js";
    of the team's text answered, and `kept` the newest revision one was answered in. In the layer by reply (editOver), scenario (intentOver) and category (catOver). */
 const text=v=>String(v==null?"":v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const revOf=c=>c && c.rev!=null && Number.isFinite(+c.rev) ? +c.rev : null;
 function teamTextHash(v){ return flagSha256(new TextEncoder().encode(text(v))); }
-/* Whether a catalog at `rev` is older than one this desk's edit of reply `id` was written over, kept over or asked about in, on another
-   computer. Such a computer neither settles the edit nor makes it an own reply. */
-function behindEdit(id,rev){
-  const o=(pack.editOver||{})[id]||{}, q=(pack.unanswered||{})[id]||{};
-  return rev!=null && [o.r,o.kept,q.r].some(r=>r!=null && r>rev);
-}
 
 /* The fields a record follows, by their name in the layer, each with its path in the file a leader reads. */
 function cardPaths(){

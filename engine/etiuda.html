@@ -12474,6 +12474,7 @@ What is typed here stays in this browser.`;
   __export(pack_exports, {
     BASE_CATS: () => BASE_CATS,
     BASE_M: () => BASE_M,
+    behindEdit: () => behindEdit,
     catalogCardId: () => catalogCardId,
     countsAt: () => countsAt,
     dropNotice: () => dropNotice,
@@ -12491,6 +12492,7 @@ What is typed here stays in this browser.`;
     rebuildBaseCards: () => rebuildBaseCards,
     resetPack: () => resetPack,
     retiredCards: () => retiredCards,
+    revOf: () => revOf,
     savePack: () => savePack,
     saveStats: () => saveStats,
     setStatsFlush: () => setStatsFlush,
@@ -13425,6 +13427,11 @@ What is typed here stays in this browser.`;
   }
   function keepOver() {
     if (typeof hooks.keepEditsOver === "function") hooks.keepEditsOver();
+  }
+  var revOf = (c) => c && c.rev != null && Number.isFinite(+c.rev) ? +c.rev : null;
+  function behindEdit(id, rev) {
+    const o = (pack.editOver || {})[id] || {}, q = (pack.unanswered || {})[id] || {};
+    return rev != null && [o.r, o.kept, q.r].some((r) => r != null && r > rev);
   }
   function savePack(dirtyIds) {
     const was = ePackEpoch;
@@ -14712,6 +14719,11 @@ What is typed here stays in this browser.`;
     }
     if (!intentsEqualStored(full.intents, base.intents)) o.intents = full.intents;
     if ("next" in full && !nextEqualStored(full.next, base.next)) o.next = Array.isArray(full.next) ? full.next : [];
+    const inUse2 = typeof hooks.storedCatalog === "function" ? revOf(hooks.storedCatalog()) : null;
+    const held3 = behindEdit(base.id, inUse2) ? Object.keys((pack.overrides || {})[base.id] || {}) : [];
+    held3.forEach((f) => {
+      if (f !== "changedAt" && !(f in o) && f in full) o[f] = CARD_BOOL_FLAGS.indexOf(f) > -1 ? full[f] ? 1 : 0 : full[f];
+    });
     if (o.next && Array.isArray(full.nextWas)) o.nextWas = full.nextWas.map(String);
     return o;
   }
@@ -22188,13 +22200,8 @@ What is typed here stays in this browser.`;
   // src/modules/edit-over.js
   var text = (v) => String(v == null ? "" : v);
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  var revOf = (c) => c && c.rev != null && Number.isFinite(+c.rev) ? +c.rev : null;
   function teamTextHash(v) {
     return flagSha256(new TextEncoder().encode(text(v)));
-  }
-  function behindEdit(id, rev) {
-    const o = (pack.editOver || {})[id] || {}, q = (pack.unanswered || {})[id] || {};
-    return rev != null && [o.r, o.kept, q.r].some((r) => r != null && r > rev);
   }
   function cardPaths() {
     const out = { c: "shelf", alt: "bodyShape", seq: "bodyShape", lockLang: "lockLang", intents: "requests", next: "next" }, name = { t: "title" };

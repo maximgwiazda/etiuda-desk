@@ -1219,6 +1219,22 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     const r = await withPlanted("catalog-scope.js", "unheld-stays", "  const stays=id=>alive.has(id);", M => markScene(M.carryCatalogState));
     const o = await withPlanted("card-order.js", "order-keeps-card", "  const kept=pack.cardOrder.filter(id=>(cards||[]).some(m=>m&&m.id===id));", M => markScene(CS.carryCatalogState, M));
     check("67p lifting plant:unheld-stays and plant:order-keeps-card each turn 67 red", r !== got67 && o !== got67, r + " // " + o); }
+  /* Revision 1's English put back over revision 2's, and the Polish then reworded on the computer still on 1. */
+  const backScene = M => {
+    const [a, b] = seats(r2, r1);
+    at(a, () => reword(CMD, { en: "It costs 14." }));
+    over(a, b);
+    at(b, () => reword(M, { pl: "Moje." }));
+    over(b, a);
+    let got; at(a, () => { got = JSON.stringify(editOf()); });
+    return got;
+  };
+  const got68 = backScene(CMD);
+  check("68 older wording put back over the team's stays in the edit when a computer behind rewords the other language",
+    got68 === JSON.stringify({ en: "It costs 14.", pl: "Moje." }), got68);
+  if (!PLANTS_ON) console.log("  SKIP 68p lifting plant:behind-keeps-held turns 68 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-model.js", "behind-keeps-held", "", M => backScene(M));
+    check("68p lifting plant:behind-keeps-held drops the English, so 68 goes red", r !== got68, String(r)); }
   delete HK.hooks.storedCatalog;
   /* A reply made here, filed under a scenario and given a next reply after it was sent, before the revision that takes it. */
   const sentThen = async (carry, own, theirs) => {
