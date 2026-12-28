@@ -1251,6 +1251,21 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   if (!PLANTS_ON) console.log("  SKIP 69p lifting plant:ahead-offers-nothing turns 69 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("choices.js", "ahead-offers-nothing", "", M => offerScene(M));
     check("69p lifting plant:ahead-offers-nothing offers revision 2's text as revision 3's, so 69 goes red", r !== got69, String(r)); }
+  /* The new text taken in one language, on a desk whose copy beside the edit an older computer's save put back. */
+  const takeScene = take => {
+    startsOn(shaped(1));
+    reword(CMD, { en: "[alt]\nMine.\n\n[alt]\nOr mine.", pl: "[alt]\nMoje.\n\n[alt]\nAlbo moje." });
+    takes(twoReq(2, d => { d.cards[0].body = { en: "It costs 18.\n\nPer day.", pl: "Kosztuje 18.\n\nDziennie." }; }), x => CS.carryCatalogState(x, true));
+    const asked = Object.keys((((PK.pack.unanswered || {})["c-a"]) || { was: {} }).was).sort().join();
+    PK.pack.editBases = { "c-a": Object.assign({}, CMD.baseCard("c-a"), { alt: 1, en: "[alt]\nOne.\n\n[alt]\nTwo.", pl: "[alt]\nRaz.\n\n[alt]\nDwa." }) };
+    take("c-a", "en");
+    return asked + " " + JSON.stringify(editOf());
+  };
+  const got70 = takeScene((id, key) => CH.answerChoice(id, key, true)), rec70 = M => (id, key) => M.takeAsked(id, key, PK.pack.unanswered[id]);
+  check("70 the new text taken in one language is the text in use, whatever revision the copy beside the edit is of", got70 === "en,pl " + JSON.stringify({ alt: 1, pl: "[alt]\nMoje.\n\n[alt]\nAlbo moje.", seq: 0 }), got70);
+  if (!PLANTS_ON) console.log("  SKIP 70p the shape read from the copy beside the edit turns 70 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-carry.js", "take-by-revision", "  const b=(pack.editBases||{})[id]||m, all=CONTENT_LANGS.map(l=>cardFieldKey(\"body\",l)).filter(Boolean);", M => takeScene(rec70(M)));
+    check("70p the shape read from the copy beside the edit brings the older text back, so 70 goes red", r !== got70, String(r)); }
   delete HK.hooks.storedCatalog;
   /* A reply made here, filed under a scenario and given a next reply after it was sent, before the revision that takes it. */
   const sentThen = async (carry, own, theirs) => {
