@@ -16,7 +16,7 @@ if (process.platform !== "win32") { console.log("update-helper: Windows only, no
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), SRC = fs.readFileSync(path.join(ROOT, "shell", "updates", "update-helper.cs"), "utf8");
 const CSC = path.join(process.env.WINDIR || "C:/Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
 if (!fs.existsSync(CSC)) { console.log("update-helper: no C# compiler here, so no verdict"); process.exit(78); }
-const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off", EXPECTED = 16 + (PLANTS_OFF ? 0 : 4);
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off", EXPECTED = 17 + (PLANTS_OFF ? 0 : 5);
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-update-helper-"));
 let asserted = 0, failed = 0;
 function check(ok, line) { asserted++; if (!ok) failed++; console.log((ok ? "  ok   " : "  FAIL ") + line); }
@@ -90,6 +90,16 @@ try {
   check(w1.code === 0 && w1.ran && w2.code === 2 && !w2.ran && w2.there && w2.out.stage === "start" && w2.out.code === 32, "uh16 a setup another program holds is waited for and then run; held past the wait it is told with Windows' own code, and is kept: " + JSON.stringify(w2.out));
   const x = lab({ notExe: true }).start(), xc = await x.ended();
   check(xc === 2 && x.outcome().stage === "start" && x.outcome().code > 0 && x.lines() === "checked", "uh6 one Windows will not start is told with Windows' own code: " + JSON.stringify(x.outcome()));
+  /* The version's folder is a link, turned to another program between the check and the start. The helper's source is given a stop there. */
+  const PAUSED = to => compile("paused" + ++n, to(SRC).replace('Say("checked");', 'Say("checked"); for (int i = 0; i < 500 && !File.Exists(record + ".go"); i++) Thread.Sleep(20);'));
+  const turned = async helper => {
+    const g = lab(), other = lab(), link = path.join(LAB, "link" + n), plan = JSON.parse(fs.readFileSync(path.join(g.dir, "plan.json"), "utf8")); let out = "";
+    fs.symlinkSync(g.dir, link, "junction"); plan.setup = path.join(link, "setup.exe"); fs.writeFileSync(path.join(g.dir, "plan.json"), JSON.stringify(plan));
+    const c = spawn(helper, ["run", path.join(g.dir, "plan.json")], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }), end = new Promise(r => c.on("exit", code => { started.delete(c.pid); r(code); })); started.add(c.pid); c.stdout.on("data", d => { out += d; });
+    await until(() => /checked/.test(out)); fs.rmdirSync(link); fs.symlinkSync(other.dir, link, "junction"); fs.writeFileSync(g.record + ".go", ""); const code = await Promise.race([end, rest(25000).then(() => "still running")]); fs.rmdirSync(link);
+    return { code, ran: g.ran(), other: other.ran() };
+  };
+  const t1 = await turned(PAUSED(s => s)); check(t1.code === 0 && t1.ran && !t1.other, "uh17 the file that was checked is the one started, though the folder it was reached by leads elsewhere by then: " + JSON.stringify(t1));
   const open = lab({ code: 31, does: "open " }), rec = open.record; fs.writeFileSync(path.join(open.inst, "do.txt"), "open " + rec); open.alone(); await until(() => open.runs().length === 1); const oc = await open.start().ended();
   check(oc === 0 && open.lines() === "checked,started,ended 31" && open.runs().length === 1, "uh7 a program that stayed open is not opened a second time, and once it says so the helper ends: " + open.runs().length);
   const old = lab({ does: "die 700" }); old.alone(); await until(() => old.runs().length === 1); fs.writeFileSync(path.join(old.inst, "do.txt"), "open " + old.record); const olc = await old.start().ended();
@@ -141,6 +151,7 @@ try {
     const p1 = await heldBy(lifted("helper-holds", "try { refused = 0; return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }"));
     check(p1.got.some(y => y === "done"), "uh-plant helper-holds turned leaves the setup open to others while it runs: " + p1.got.join(" "));
     const p2 = await changed(lifted("helper-checks", "")); check(p2.ran, "uh-plant helper-checks lifted runs a changed file");
+    const p5 = await turned(PAUSED(s => s.replace("string itself = Final(held);", "string itself = setup;"))); check(p5.other && !p5.ran, "uh-plant helper-final turned starts another program by the same path");
     const p4 = await heldFor(700, lifted("helper-waits", "return null;"), 6000); check(!p4.ran, "uh-plant helper-waits turned gives up on a held file at once");
     const p3 = lab({ does: "live", helper: lifted("helper-ends", "") }).start(), pc = await p3.ended(8000); check(pc === "still running", "uh-plant helper-ends lifted waits on");
     try { process.kill(p3.child.pid); } catch { /* ended */ } p3.runs().forEach(r => { try { process.kill(+r.split(" ")[0]); } catch { /* ended */ } });

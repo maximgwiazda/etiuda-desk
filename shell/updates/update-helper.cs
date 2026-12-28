@@ -28,6 +28,7 @@ static class UpdateHelper {
   [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr h);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder name, ref int size);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern int GetFinalPathNameByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle h, StringBuilder name, int size, uint flags);
 
   const int ELEVATION_TYPE = 18, ELEVATION_FULL = 2, ELEVATION_LIMITED = 3;
   const uint QUERY_LIMITED = 0x1000;
@@ -113,9 +114,10 @@ static class UpdateHelper {
       if (!Right(held, size, Text(plan, "sha256"))) { Write(record, 0, "check"); return 1; } // plant:helper-checks
       Say("checked");
       try {
-        ProcessStartInfo start = new ProcessStartInfo(setup, Quoted(List(plan, "args")));
+        string itself = Final(held); // plant:helper-final
+        ProcessStartInfo start = new ProcessStartInfo(itself, Quoted(List(plan, "args")));
         start.UseShellExecute = false;
-        start.WorkingDirectory = Path.GetDirectoryName(setup);
+        start.WorkingDirectory = Path.GetDirectoryName(itself);
         using (Process p = Process.Start(start)) { Say("started"); p.WaitForExit(); code = p.ExitCode; }
       } catch (Win32Exception e) { Write(record, e.NativeErrorCode, "start"); return 2; }
     } finally { if (held != null) held.Dispose(); }
@@ -134,6 +136,14 @@ static class UpdateHelper {
         if (e is FileNotFoundException || e is DirectoryNotFoundException || t.ElapsedMilliseconds > ms) return null; // plant:helper-waits
       }
     }
+  }
+  // Where the held file is itself, past any link: the path it was opened by may lead elsewhere by the time it is started.
+  static string Final(FileStream s) {
+    StringBuilder at = new StringBuilder(32768);
+    int n = GetFinalPathNameByHandle(s.SafeFileHandle, at, at.Capacity, 0);
+    if (n <= 0 || n >= at.Capacity) throw new Win32Exception(Marshal.GetLastWin32Error());
+    string p = at.ToString();
+    return p.StartsWith(@"\\?\UNC\") ? @"\\" + p.Substring(8) : p.StartsWith(@"\\?\") ? p.Substring(4) : p;
   }
   static bool Right(FileStream s, long size, string sum) { return s.Length == size && Sum(s) == sum; }
   static string Sum(Stream s) {
