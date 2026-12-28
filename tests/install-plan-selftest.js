@@ -737,24 +737,24 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     /* WAS: /C "$SYSDIR\tasklist.exe" ..., which cmd.exe strips of its first and last quote and cannot then parse. NOW: the whole
        line after /C in one more pair (installer-mends im8 runs it). */
     const look = m.match(/nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\tasklist\.exe" [^`]*""`/g) || [];
-    const scope = /StrCpy \$R5 `\/FI "USERNAME eq %USERNAME%" `\s+\$\{If\} \$installMode == "all"\s+StrCpy \$R5 ""\s+\$\{EndIf\}/.test(m);
+    const scope = /StrCpy \$R5 `\/FI "USERNAME eq \$etiudaAccount" `\s+\$\{If\} \$installMode == "all"\s+\$\{OrIf\} \$etiudaAccount == ""\s+StrCpy \$R5 ""\s+\$\{EndIf\}/.test(m);
     /* WAS: two tasklist lines, any session's and this account's own. NOW: three, the second another account's (13i), the third
        this account's own. */
     const sees = look.length === 3 && look[0].indexOf('"$SYSDIR\\tasklist.exe" $R5/FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1
-      && look[1].indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME ne %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1
-      && look[2].indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1;
+      && look[1].indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME ne $etiudaAccount" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1
+      && look[2].indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME eq $etiudaAccount" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1;
     const ownAt = look[2] ? m.indexOf(look[2]) : -1, close = m.indexOf("--update-close"), kill = m.indexOf('"$SYSDIR\\taskkill.exe"');
     const onlyOwn = ownAt > -1 && close > ownAt && kill > close
       && /Pop \$R8\s+\$\{If\} \$R8 == 0\s+\$\{If\} \$\{FileExists\}/.test(m.slice(ownAt))
-      && /"\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq %USERNAME%"/.test(m) && (m.match(/taskkill/g) || []).length === 1;
+      && /"\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq \$etiudaAccount"/.test(m) && (m.match(/taskkill/g) || []).length === 1;
     const skips = /\$\{Else\}\s+StrCpy \$R7 20\s+\$\{If\} \$installMode == "all"\s+StrCpy \$R4 "other"\s+\$\{EndIf\}\s+\$\{EndIf\}/.test(m.slice(kill));
     const regs = /^\s*Push \$R5\r?\n/.test(m) && /Pop \$R5\s*$/.test(m);
     return scope && sees && onlyOwn && skips && regs;
   };
   ok(closeCheck(NSH), "13c the close check sees a copy open in any session of an all-users install and ends another person's"
     + " never: the close request goes to this account's copy alone, and with none of its own open a silent run ends at once");
-  ok(!closeCheck(NSH.replace(/(\$\{If\} \$installMode == "all"\s+)StrCpy \$R5 ""/, "$1StrCpy $R5 $R5")), "13c control: the all-users install still looking in one account reads red");
-  ok(!closeCheck(NSH.replace('"$SYSDIR\\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq %USERNAME%"', '"$SYSDIR\\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}"')),
+  ok(!closeCheck(NSH.replace(/(\$\{If\} \$installMode == "all"\s+\$\{OrIf\} \$etiudaAccount == ""\s+)StrCpy \$R5 ""/, "$1StrCpy $R5 $R5")), "13c control: the all-users install still looking in one account reads red");
+  ok(!closeCheck(NSH.replace('"$SYSDIR\\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq $etiudaAccount"', '"$SYSDIR\\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}"')),
     "13c control: the close request sent to every account's copy reads red");
   ok(!closeCheck(NSH.replace(/\$\{Else\}(\s+)StrCpy \$R7 20(\s+\$\{If\})/, "${Else}$1Nop$2")), "13c control: waiting on another person's copy reads red");
 
@@ -764,20 +764,20 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      goes straight to the box or the 30, with the person's own copy still open; the sentence the box says is unchanged (1152b). */
   const otherFirst = text => {
     const m = macro(text, "customCheckAppRunning").split(/\r?\n/).map(l => l.trim().replace(/\s+[#;] ?plant:\S+$/, "")).filter(l => l && !/^[#;]/.test(l)).join("\n");
-    const block = /\$\{If\} \$R7 == 0\n\$\{If\} \$installMode == "all"\nnsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\tasklist\.exe" \/FI "USERNAME ne %USERNAME%" \/FI "IMAGENAME eq \$\{APP_EXECUTABLE_FILENAME\}" \/FO CSV \/NH \| "\$SYSDIR\\findstr\.exe" \/B \/I \/C:"\\"\$\{APP_EXECUTABLE_FILENAME\}\\"""`\nPop \$R8\n\$\{If\} \$R8 == 0\nStrCpy \$R7 20\nStrCpy \$R4 "other"\n\$\{EndIf\}\n\$\{EndIf\}\n\$\{EndIf\}\n\$\{If\} \$R7 == 0\nDetailPrint "\$R6"\n/.exec(m);
+    const block = /\$\{If\} \$R7 == 0\n\$\{If\} \$installMode == "all"\nnsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\tasklist\.exe" \/FI "USERNAME ne \$etiudaAccount" \/FI "IMAGENAME eq \$\{APP_EXECUTABLE_FILENAME\}" \/FO CSV \/NH \| "\$SYSDIR\\findstr\.exe" \/B \/I \/C:"\\"\$\{APP_EXECUTABLE_FILENAME\}\\"""`\nPop \$R8\n\$\{If\} \$R8 == 0\nStrCpy \$R7 20\nStrCpy \$R4 "other"\n\$\{EndIf\}\n\$\{EndIf\}\n\$\{EndIf\}\n\$\{If\} \$R7 == 0\nDetailPrint "\$R6"\n/.exec(m);
     if (!block) return false;
-    const at = block.index, closing = [m.indexOf("--update-close"), m.indexOf('"$SYSDIR\\taskkill.exe"'), m.indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME eq %USERNAME%"')];
-    return closing.every(i => i > at) && (m.match(/USERNAME ne %USERNAME%/g) || []).length === 1;
+    const at = block.index, closing = [m.indexOf("--update-close"), m.indexOf('"$SYSDIR\\taskkill.exe"'), m.indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME eq $etiudaAccount"')];
+    return closing.every(i => i > at) && (m.match(/USERNAME ne \$etiudaAccount/g) || []).length === 1;
   };
   ok(otherFirst(NSH), "13i an all-users install looks for another account's copy before it asks or closes anything, and one found ends the run at the box or"
     + " the 30 with this account's own copy still open");
-  const lines13i = NSH.split("\n"), ne13i = lines13i.findIndex(l => l.indexOf("USERNAME ne %USERNAME%") > -1), plant13i = lines13i.findIndex(l => l.indexOf("plant:other-account-first") > -1);
+  const lines13i = NSH.split("\n"), ne13i = lines13i.findIndex(l => l.indexOf("USERNAME ne $etiudaAccount") > -1), plant13i = lines13i.findIndex(l => l.indexOf("plant:other-account-first") > -1);
   ok(ne13i > -1 && plant13i === ne13i && !otherFirst(lines13i.filter((l, i) => i !== plant13i).join("\n")), "13i control: plant:other-account-first lifted reads red");
-  ok(!otherFirst(NSH.replace(/(USERNAME )ne( %USERNAME%" \/FI "IMAGENAME eq)/, "$1eq$2")), "13i control: the look for this account's own copy in its place reads red");
+  ok(!otherFirst(NSH.replace(/(USERNAME )ne( \$etiudaAccount" \/FI "IMAGENAME eq)/, "$1eq$2")), "13i control: the look for this account's own copy in its place reads red");
   ok(!otherFirst(NSH.replace(/(USERNAME ne [^\n]*\n\s*Pop \$R8\n\s*\$\{If\} \$R8 == 0\n\s*)StrCpy \$R7 20/, "$1Nop")), "13i control: a copy found and nothing ended reads red");
   {
     /* The look moved to the foot of the loop, after the close, reads red: the base's order. */
-    const nsx = NSH.split("\n"), a = nsx.findIndex(l => l.indexOf("USERNAME ne %USERNAME%") > -1);
+    const nsx = NSH.split("\n"), a = nsx.findIndex(l => l.indexOf("USERNAME ne $etiudaAccount") > -1);
     const head = a - 2, tail = a + 7;
     const moved = nsx.slice(0, head).concat(nsx.slice(tail + 1)), at = moved.findIndex(l => /^\s*IntOp \$R7 \$R7 \+ 1$/.test(l));
     ok(a > -1 && at > -1 && !otherFirst(moved.slice(0, at).concat(nsx.slice(head, tail + 1), moved.slice(at)).join("\n")),
@@ -1816,7 +1816,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      program, and the taskkill after it closes the copy by its process; a script without UAC.nsh, or without the stage's names, is unchanged. */
   const closeSeg = nsh => {
     const m = code(macro(nsh, "customCheckAppRunning"));
-    const own = at(m, "/FI \"USERNAME eq %USERNAME%\" /FI \"IMAGENAME eq");
+    const own = at(m, "/FI \"USERNAME eq $etiudaAccount\" /FI \"IMAGENAME eq");
     const from = own < 0 ? -1 : m.indexOf("${If} ${FileExists} \"$INSTDIR\\${APP_EXECUTABLE_FILENAME}\"", own);
     /* WAS: /C "$SYSDIR\taskkill.exe". NOW: /C ""$SYSDIR\taskkill.exe" ...", the pair cmd.exe takes away (installer-mends im8). */
     const to2 = m.indexOf("nsExec::Exec `\"$SYSDIR\\cmd.exe\" /D /C \"\"$SYSDIR\\taskkill.exe\"", from);

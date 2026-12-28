@@ -82,6 +82,8 @@
  *   im23 THE USER-NAME FILTER IS MADE AFRESH AT EACH LOOK, never read back from the part without rights
  *   im24 THE SETUP LEAVES NO COPY OF ITSELF in the person's folder, and the script cleans after none
  *   im25 ONE SETUP AT A TIME ON THE WHOLE COMPUTER: the mutex is Global\, and another account's refusal reads as running
+ *   im26 THE ACCOUNT'S NAME COMES FROM WINDOWS, never from %USERNAME%, which the person's own environment may set; a name cmd.exe would read
+ *       otherwise, or none told, is in no line: nothing is asked to close and the run ends at the box, 1618 when silent
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -614,11 +616,13 @@ let notRun = 0;
 const SYS = path.join(process.env.SystemRoot || "C:\\Windows", "System32");
 const closeLines = text => code(macro(text, "customCheckAppRunning")).map(l => (/^nsExec::Exec(?: \/TIMEOUT=\d+)? `(.*)`/.exec(l) || [])[1])
   .filter(l => l && l.indexOf("$SYSDIR\\cmd.exe") > -1);
-const runLine = (line, image, perUser) => {
-  const full = line.split("$SYSDIR").join(SYS).split("${APP_EXECUTABLE_FILENAME}").join(image)
-    .split("$R5").join(perUser ? "/FI \"USERNAME eq %USERNAME%\" " : "");
+/* The environment names another account here, as a person's own may: only the name Windows gives (os.userInfo asks it) decides. */
+const runLine = (line, image, perUser, account) => {
+  const full = line.split("$R5").join(perUser ? "/FI \"USERNAME eq $etiudaAccount\" " : "").split("$SYSDIR").join(SYS)
+    .split("${APP_EXECUTABLE_FILENAME}").join(image).split("$etiudaAccount").join(account || os.userInfo().username);
   const exe = full.slice(1, full.indexOf("\"", 1)), rest = full.slice(full.indexOf("\"", 1) + 2);
-  const r = spawnSync(exe, [rest], { windowsVerbatimArguments: true, encoding: "utf8", windowsHide: true, timeout: 30000 });
+  const r = spawnSync(exe, [rest], { windowsVerbatimArguments: true, encoding: "utf8", windowsHide: true, timeout: 30000,
+    env: { ...process.env, USERNAME: "etiuda-im8-someone-else" } });
   return { exit: r.status, out: String(r.stdout || "") + String(r.stderr || "") };
 };
 const sees = text => {
@@ -627,7 +631,7 @@ const sees = text => {
   /* WAS: two tasklist lines, each finding this node and no missing image. NOW: three; the new one, another account's copy (looked
      for first, install-plan-selftest 13i), is the line the others are not: with the account's own name in the other's place it
      finds this node, and it finds the service control manager's services.exe, one process that always runs (svchost.exe, a hundred of them, took 30 seconds to answer and hit the 30 second cap), and never this node itself. */
-  const ne = finds.filter(l => l.indexOf("USERNAME ne %USERNAME%") > -1), rest = finds.filter(l => l.indexOf("USERNAME ne %USERNAME%") < 0);
+  const ne = finds.filter(l => l.indexOf("USERNAME ne $etiudaAccount") > -1), rest = finds.filter(l => l.indexOf("USERNAME ne $etiudaAccount") < 0);
   const found = rest.map(l => [runLine(l, me, true).exit, runLine(l, me, false).exit, runLine(l, none, true).exit]);
   const others = ne.map(l => [runLine(l, "services.exe", true).exit, runLine(l, me, true).exit, runLine(l.replace("USERNAME ne ", "USERNAME eq "), me, true).exit,
     runLine(l, none, true).exit]);
@@ -638,7 +642,7 @@ const sees = text => {
       && others.every(o => o[0] === 0 && o[1] === 1 && o[2] === 0 && o[3] === 1) && killed.every(Boolean),
     finds: finds.length, kills: kills.length, found, others, killed };
 };
-if (process.platform !== "win32") { notRun += 2; console.log("  --   im8 not run: cmd.exe and tasklist are Windows's"); }
+if (process.platform !== "win32") { notRun += 4; console.log("  --   im8 not run: cmd.exe and tasklist are Windows's"); }
 else {
   const s8 = sees(NSH);
   check(s8.ok && s8.found.every(f => f[0] === 0 && f[1] === 0 && f[2] === 1), "im8a each tasklist line of customCheckAppRunning, run through cmd.exe"
@@ -647,6 +651,14 @@ else {
   check(s8.ok && s8.killed.every(Boolean) && s8.kills === 1, "im8b the close line reaches taskkill itself", JSON.stringify(s8));
   const unwrapped = NSH.replace(/`"\$SYSDIR\\cmd\.exe" \/D \/C ""(.*)""`/g, "`\"$SYSDIR\\cmd.exe\" /D /C \"$1\"`");
   check(unwrapped !== NSH && !sees(unwrapped).ok, "im8 control: the lines without the outer pair of quotes cmd.exe takes away read red");
+  const byEnv = NSH.replace(/(USERNAME (?:eq|ne) )\$etiudaAccount/g, "$1%USERNAME%");
+  check(byEnv !== NSH && !sees(byEnv).ok, "im8 control: the account's name read from the environment again reads red");
+  /* What Windows allows in a name and cmd.exe reads outside quotes: the line stays one command, answers for that name and runs nothing more. */
+  const ODD = "o'dd & exit 7 & ^(x) ~!", me8 = path.basename(process.execPath);
+  const odd = closeLines(NSH).filter(l => l.indexOf("$etiudaAccount") > -1).map(l => { const r = runLine(l, me8, false, ODD);
+    return { ne: /USERNAME ne /.test(l), kill: /taskkill/.test(l), exit: r.exit }; });
+  check(odd.length === 3 && odd.every(o => o.exit === (o.ne ? 0 : o.kill ? o.exit : 1) && o.exit !== 7), "im8c a name holding an ampersand, a caret, brackets and an"
+    + " apostrophe stays inside its quotes", JSON.stringify(odd));
 }
 
 /* ---- im10: tools/patch-nsis.cjs fix 5's account test, run as nsExec runs it ----
@@ -2462,13 +2474,13 @@ check(!stills(NSH, BUILD && { ...BUILD, nsis: { ...BUILD.nsis, installerHeader: 
 /* ---- THE CLOSE CHECK RUN LINE BY LINE (im21, im23) over a computer in memory: `own` and `other` say whose copies are open, `ownCloses`
    that this account's ends when asked, `moved` that the install goes to a folder without the program, `retry` what the person does at the box before choosing Retry. A command's answer is read from
    its own user filter. etiudaAskClose stands for the hand-off to the part without rights, which may write every register back: each
-   that is not the macro's own to keep comes back as `poison`. */
+   that is not the macro's own to keep comes back as `poison`. `account` is the name Windows gives, null where it gives none. */
 const runClose = (nsh, world) => {
-  const w = Object.assign({ mode: "all", own: false, other: false, ownCloses: false, moved: false, retry: [], poison: "" }, world);
+  const w = Object.assign({ mode: "all", own: false, other: false, ownCloses: false, moved: false, retry: [], poison: "", account: "Ola" }, world);
   const lines = code(macro(nsh, "customCheckAppRunning")).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
-  const V = { $LANGUAGE: "1033", $installMode: w.mode, $INSTDIR: "N", $R4: "r4", $R5: "r5", $R6: "r6", $R7: "r7", $R8: "r8", $R9: "r9" };
+  const V = { $LANGUAGE: "1033", $installMode: w.mode, $INSTDIR: "N", $R4: "r4", $R5: "r5", $R6: "r6", $R7: "r7", $R8: "r8", $R9: "r9", $etiudaAccount: "" };
   const stack = [], frames = [], out = { cmds: [], asked: 0, boxes: [], logged: [], stageBack: 0, sleeps: 0, level: "", quit: false, V };
-  const val = s => String(s).replace(/^"([\s\S]*)"$|^`([\s\S]*)`$/, (m, a, b) => (a !== undefined ? a : b)).replace(/\$(LANGUAGE|installMode|INSTDIR|R\d)/g, (m, v) => V["$" + v]);
+  const val = s => String(s).replace(/^"([\s\S]*)"$|^`([\s\S]*)`$/, (m, a, b) => (a !== undefined ? a : b)).replace(/\$(LANGUAGE|installMode|INSTDIR|etiudaAccount|R\d)/g, (m, v) => V["$" + v]);
   const top = lines.indexOf("${Do}"), foot = lines.indexOf("${Loop}");
   let steps = 0, depth = 0;
   for (let pc = 0; pc < lines.length; pc++) {
@@ -2483,6 +2495,7 @@ const runClose = (nsh, world) => {
       else if (on) { const a = val(t[1]), b = val(t[3]); v = t[2] === "==" ? a === b : t[2] === "!=" ? a !== b : t[2] === ">" ? parseInt(a, 10) > parseInt(b, 10) : null; if (v === null) throw new Error("the reader does not know " + l); }
       frames.push(v); continue;
     }
+    if (op === "${OrIf}") { const a = val(t[1]), b = val(t[3]), had = frames.pop(); if (t[2] !== "==") throw new Error("the reader does not know " + l); frames.push(had || (frames.every(Boolean) && a === b)); continue; }
     if (op === "${Else}" || op === "!else") { frames.push(!frames.pop()); continue; }
     if (op === "${EndIf}" || op === "!endif") { frames.pop(); continue; }
     if (!on) continue;
@@ -2493,6 +2506,8 @@ const runClose = (nsh, world) => {
     else if (op === "Pop") V[t[1]] = stack.pop();
     else if (op === "StrCpy") V[t[1]] = val(t[2]);
     else if (op === "IntOp") V[t[1]] = String((parseInt(val(t[2]), 10) || 0) + Number(t[4]));
+    else if (/^System::Call 'advapi32::GetUserNameW\(w \.R8, \*i \$\{NSIS_MAX_STRLEN\}\) i \.R5'$/.test(l)) { V.$R8 = w.account || ""; V.$R5 = w.account === null ? "0" : "1"; }
+    else if (/^System::Call 'shlwapi::StrPBrkW\(w R8, w R5\) p \.R5'$/.test(l)) V.$R5 = [...V.$R8].some(c => V.$R5.includes(c)) ? "4096" : "0";
     else if (op === "Sleep") out.sleeps++;
     else if (op === "DetailPrint") { /* shown, not run */ }
     else if (op === "nsExec::Exec") {
@@ -2599,7 +2614,7 @@ const fa1 = filterAfresh(NSH);
 check(fa1.ok, "im23 the user-name filter is made afresh at each look: with every register handed back from the part without rights changed, the lines"
   + " run with rights are the same, letter for letter", JSON.stringify(fa1));
 {
-  const block = (/\n    StrCpy \$R5 `[^\n]*\n    \$\{If\} \$installMode == "all"\n      StrCpy \$R5 ""\n    \$\{EndIf\}/.exec(NSH) || [""])[0];
+  const block = (/\n    StrCpy \$R5 `[^\n]*\n    \$\{If\} \$installMode == "all"\n    \$\{OrIf\} \$etiudaAccount == ""\n      StrCpy \$R5 ""\n    \$\{EndIf\}/.exec(NSH) || [""])[0];
   const once = NSH.replace(block, "").replace("\n  StrCpy $R7 0\n", block + "\n  StrCpy $R7 0\n");
   check(block !== "" && once !== NSH && !filterAfresh(once).ok, "im23 control: the filter made once, before the first look, reads red");
 }
@@ -2639,6 +2654,32 @@ check(oc.ok, "im25 the guard against a second setup names its mutex for the whol
   + " (error 5) as running; electron-builder's own guard stands as it is", JSON.stringify(oc));
 check(!oneOnComputer(NSH.replace("t \"Global\\${APP_GUID}.etiuda-setup\"", "t \"${APP_GUID}.etiuda-setup\""), ALONE).ok, "im25 control: a mutex of one session reads red");
 check(!oneOnComputer(NSH.replace(/\n[^\n]*# plant:one-setup-denied/, ""), ALONE).ok, "im25 control: error 5 let through reads red");
+
+/* ---- im26: the name in the lines run with rights is Windows's own, and one cmd.exe would read otherwise is in none ---- */
+const nameFromWindows = nsh => {
+  const m = code(macro(nsh, "customCheckAppRunning")).join("\n"), named = "Ola & Jan";
+  const go = (mode, account, more) => runs(nsh, Object.assign({ mode, account, own: true }, more));
+  const says = r => !!r && r.cmds.length > 0 && r.cmds.every(c => c.indexOf("%") < 0) && r.cmds.some(c => c.indexOf("USERNAME eq " + named + "\"") > -1);
+  const cases = { env: !/%USERNAME%/.test(m), once: (m.match(/GetUserName/g) || []).length === 1,
+    all: says(go("all", named)), user: says(go("CurrentUser", named)), other: (runs(nsh, { account: named, other: true }) || { cmds: [] }).cmds.some(c => c.indexOf("USERNAME ne " + named + "\"") > -1) };
+  for (const [k, bad] of [["percent", "a%PATH%"], ["quote", "a\" & b"], ["none", null], ["empty", ""]])
+    for (const mode of ["all", "CurrentUser"]) {
+      const r = go(mode, bad), on = go(mode, bad, { own: false }), again = go(mode, bad, { retry: [w => { w.own = false; }] });
+      cases[k + " " + mode] = !!r && r.quit && r.level === "1618" && r.asked === 0 && r.sleeps === 0 && r.stageBack === 1 && r.cmds.length === 1 && r.cmds[0].indexOf("USERNAME") < 0
+        && !!on && !on.quit && on.kept && !!again && !again.quit && again.boxes.length === 1;
+    }
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: off.length === 0, off };
+};
+const nw = nameFromWindows(NSH);
+check(nw.ok, "im26 the setup's lines name the account as Windows gives it, asked once, never as the environment does; a name with a percent sign or a quote,"
+  + " or none told, is in no line: an open copy then ends the run at the box, 1618 when silent, with nothing asked to close", JSON.stringify(nw));
+{
+  const ctl = (from, to, what) => { const x = NSH.replace(from, to); check(x !== NSH && !nameFromWindows(x).ok, "im26 control: " + what + " reads red"); };
+  ctl(/(taskkill\.exe" [^\n]*USERNAME eq )\$etiudaAccount/, "$1%USERNAME%", "one line naming the account from the environment");
+  ctl(/\n[^\n]*# plant:account-refused/, "", "a name with a percent sign let into the lines");
+  ctl(/\n[^\n]*# plant:account-untold/, "", "a copy asked for by a name that could not be told");
+}
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

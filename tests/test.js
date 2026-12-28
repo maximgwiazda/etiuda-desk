@@ -4507,7 +4507,7 @@ function installerUpdateTests() {
     const m = macro(text, "customCheckAppRunning");
     /* WAS: /C "$SYSDIR\taskkill.exe" ... "USERNAME eq %USERNAME%", which cmd.exe strips of its first and last quote and cannot
        parse, so taskkill never ran. NOW: the line after /C in one more pair (installer-mends im8 runs it). */
-    return [!!m, /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq %USERNAME%""`/.test(m),
+    return [!!m, /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq \$etiudaAccount""`/.test(m),
       !/\/F\b|Stop-Process|KILL_PROCESS|-Force/.test(m), /DetailPrint "\$R6"/.test(m),
       /MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "\$R9" \/SD IDCANCEL IDRETRY`/.test(m), /SetErrorLevel 1618\r?\n\s*Quit\b/.test(m)];
   };

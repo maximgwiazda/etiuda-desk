@@ -698,6 +698,9 @@
   !endif
 !macroend
 
+# The account this process runs as, "" where it could not be told (customCheckAppRunning).
+Var etiudaAccount
+
 # ETIUDA IS ASKED TO CLOSE, NEVER STOPPED. The installer signals the running desk to seal its tabs and close, followed
 # by taskkill without /F; the desk keeps in-progress tabs sealed on disk without a modal, or asks where it cannot, and
 # the installer waits and says so. Still open after that, it asks for Retry; a silent install gives up there with 1618,
@@ -721,6 +724,20 @@
     StrCpy $R6 "${PRODUCT_NAME} is running, and the installer will close it before going on."
     StrCpy $R9 "${PRODUCT_NAME} is running. Close it, then choose Retry."
   ${EndIf}
+  # THE ACCOUNT'S NAME IS WINDOWS'S ANSWER, asked once in the process that runs the lines below: %USERNAME% is the person's own environment's
+  # to set. Kept out of the registers, which etiudaAskClose hands back. Between quotes cmd.exe reads only a quote, which Windows allows in
+  # no account name, and a percent sign: a name with either reads as one that could not be told.
+  StrCpy $R8 ""
+  System::Call 'advapi32::GetUserNameW(w .R8, *i ${NSIS_MAX_STRLEN}) i .R5'
+  StrCpy $etiudaAccount $R8
+  ${If} $R5 == 0
+    StrCpy $etiudaAccount ""
+  ${EndIf}
+  StrCpy $R5 `"%`
+  System::Call 'shlwapi::StrPBrkW(w R8, w R5) p .R5'
+  ${If} $R5 != 0
+    StrCpy $etiudaAccount "" # plant:account-refused
+  ${EndIf}
   # $R4 reads "other" where the copy that stops the run is another person's.
   StrCpy $R4 ""
   StrCpy $R7 0
@@ -731,8 +748,9 @@
     # An all-users install looks in every session, since every account runs its files; a per-user install looks in this
     # account's alone, since another account's copy runs from that account's own folder.
     # Made afresh at each look: etiudaAskClose hands every register back from the part without rights.
-    StrCpy $R5 `/FI "USERNAME eq %USERNAME%" `
+    StrCpy $R5 `/FI "USERNAME eq $etiudaAccount" `
     ${If} $installMode == "all"
+    ${OrIf} $etiudaAccount == ""
       StrCpy $R5 ""
     ${EndIf}
     nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\tasklist.exe" $R5/FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""` ; plant:close-sees-program
@@ -740,11 +758,15 @@
     ${If} $R8 != 0
       ${ExitDo}
     ${EndIf}
+    # Whose copy is open could not be told: nothing is asked to close, and the run goes straight to Retry, or ends when silent.
+    ${If} $etiudaAccount == ""
+      StrCpy $R7 20 # plant:account-untold
+    ${EndIf}
     # Another account's copy is looked for before anything is closed: found, the run goes straight to Retry, or to 30 when
     # silent, with the person's own copy still open. A per-user install never sees another account's, so it does not look.
     ${If} $R7 == 0
       ${If} $installMode == "all"
-        nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\tasklist.exe" /FI "USERNAME ne %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""` ; plant:other-account-first
+        nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\tasklist.exe" /FI "USERNAME ne $etiudaAccount" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""` ; plant:other-account-first
         Pop $R8
         ${If} $R8 == 0
           StrCpy $R7 20
@@ -756,7 +778,7 @@
       DetailPrint "$R6"
       # Only this account's own copy is asked to close; another person's is never ended. With none of its own open there
       # is nothing to wait for, so the run goes straight to Retry, or ends when silent.
-      nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\tasklist.exe" /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""`
+      nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\tasklist.exe" /FI "USERNAME eq $etiudaAccount" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""`
       Pop $R8
       ${If} $R8 == 0
         ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
@@ -784,7 +806,7 @@
             Pop $R8
           ${EndIf}
         !endif
-        nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq %USERNAME%""` ; plant:installer-asks-close
+        nsExec::Exec `"$SYSDIR\cmd.exe" /D /C ""$SYSDIR\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq $etiudaAccount""` ; plant:installer-asks-close
         Pop $R8
       ${Else}
         StrCpy $R7 20
