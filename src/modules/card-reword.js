@@ -72,7 +72,7 @@ function rewordWhy(r){
   const w=r && r.why;
   return w==="toolong" ? ["Too long to paraphrase: the limit is 4000 characters.",false]
     : w==="paused" || w==="busy" ? ["The paraphrasing service is busy. Try again in a moment.",true]
-    : w==="lost" ? ["The result lost a name or a part of the reply, so it is not shown.",true]
+    : w==="lost" ? ["The result does not have the same names and parts as the reply, so it is not shown.",true]
     : w==="switch" || w==="model" || w==="unavailable" || w==="refused" || w==="off" ? ["Paraphrasing is not available now.",false]
     : ["The paraphrasing service did not answer.",true];
 }
@@ -91,9 +91,9 @@ function rewordLineHtml(m){
 function rewordNumbersHtml(m){
   const rw=rewordShown(m), n=rw && rw.numbers;
   if(!n) return "";
-  const a=n.missing.join(", "), b=n.extra.join(", ");
-  const said=a && b ? t("Numbers differ: {A} in the original, {B} here.").split("{A}").join(a).split("{B}").join(b)
-    : a ? t("Numbers missing here: {A}.").split("{A}").join(a) : t("Numbers not in the original: {B}.").split("{B}").join(b);
+  const a=n.missing.join("; "), b=n.extra.join("; ");
+  const said=a && b ? t("Numbers differ. In the original: {A}. Here: {B}.").split("{A}").join(a).split("{B}").join(b)
+    : a ? t("Numbers only in the original: {A}.").split("{A}").join(a) : t("Numbers only here: {B}.").split("{B}").join(b);
   return replyLine("e-line-fail e-line-nums", ICON_LINT_WARNING+esc(said), ""); /* plant:reword-numbers-line */
 }
 /* The words a paraphrase brought, tinted by phrase as the revision marks its own; what they took the place of is not shown. */

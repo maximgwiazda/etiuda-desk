@@ -476,8 +476,8 @@ const B3U = {
   pl: "Lider zespołu może zaprosić to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
 };
 const B3 = {
-  en: "No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.",
-  pl: "To konto nie zostało jeszcze przyjęte do żadnego zespołu. Katalog otworzy się automatycznie po przyjęciu przez lidera zespołu.",
+  en: "No team has accepted this account yet.",
+  pl: "To konto nie zostało jeszcze przyjęte do żadnego zespołu.",
 };
 CASES.noTeamManaged = async (s, set, pg) => {
   for (const lang of ["en", "pl"]) {
@@ -508,8 +508,8 @@ CASES.askLeadManaged = async (s, set, pg) => {
 /* mm-p17 (section B8 row 5): on a managed computer, askLead uses the copywriter's line, English and Polish. */
 CASES.askLeadManagedWords = async (s, set, pg) => {
   const want = {
-    en: "Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.",
-    pl: "Zalogowano. To konto nie zostało jeszcze przyjęte do żadnego zespołu. Katalog otworzy się automatycznie po przyjęciu przez lidera zespołu.",
+    en: "Signed in. No team has accepted this account yet.",
+    pl: "Zalogowano. To konto nie zostało jeszcze przyjęte do żadnego zespołu.",
   };
   for (const seat of ["held", "none"]) {
     const v = Object.assign({}, PROFILES.signed, { seat, askLead: true });
@@ -765,7 +765,7 @@ if (!PLANTS_OFF && S) {
     check(red, "mmp33 plant SupportContact dropped from the no-role line turns noRoleWords red");
   }
   /* was: the "No team yet" row's ternary; the Team tile's line says it now. */
-  await plantPage("mmp43", ["if(signinManaged(v)) return row(\"team\",\"people\",t(\"Team\"),doorSaid||t(\"No team has accepted", "if(false) return row(\"team\",\"people\",t(\"Team\"),doorSaid||t(\"No team has accepted"], "noTeamManaged", "settings");
+  await plantPage("mmp43", ["if(signinManaged(v) && !signinUnread(v)) return row(\"team\",", "if(false) return row(\"team\","], "noTeamManaged", "settings");
   await plantPage("mmp45", ["own:signinManaged(v)?null:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v) : null}; /* plant:asklead-trial-managed */",
     "own:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v) : null};"], "askLeadManaged", "signin");
   await plantPage("mmp46", ["    case \"seat-removed\": /* plant:seat-removed-contact */\n      { const c=v && v.managed ? v.managed.contact : \"\";",
@@ -787,7 +787,7 @@ if (!PLANTS_OFF && S) {
   await plantPage("mmp79", ["  if(waits) acts=\"\"; /* plant:door-later-waits */\n  else if(asks)", "  if(asks)"], "unreadSigned", "signin");
   await plantPage("mmp54", ["    l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */",
     "    l.otherLead?\"other\""], "managedFloorWords", "settings");
-  await plantPage("mmp55", ["        signinManaged(v) ? t(\"Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.\") /* plant:asklead-line-managed */",
+  await plantPage("mmp55", ["        signinManaged(v) ? t(\"Signed in. No team has accepted this account yet.\") /* plant:asklead-line-managed */",
     "        false ? \"\""], "askLeadManagedWords", "signin");
 }
 

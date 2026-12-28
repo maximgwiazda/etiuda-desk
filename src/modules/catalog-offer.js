@@ -1165,7 +1165,7 @@ function openManyBubble(l){
   const answered=()=>{ lsDel(CATALOGS_OWED); clearTimeout(manyTimer); manyTimer=0; manyDown(); };
   const title=teamFill(t("This desk is on {TEAM}"),teamNameOf(l),l.lead) || t("This desk is on a team");
   const b=openTeamBubble({id:"eTeamCatalogs", labelId:"etcTitle", cls:"e-several-bub", role:"status", hang:true, origin:()=>document.getElementById("catNow"),
-    html:'<h3 id="etcTitle">'+esc(title)+'</h3><p class="ec-sub">'+esc(t("Its catalogs are in the Library."))+'</p>'
+    html:'<h3 id="etcTitle">'+esc(title)+'</h3><p class="ec-sub">'+esc(t("The team's catalogs are in the Library."))+'</p>'
       +'<div class="tour-actions"><button type="button" class="btn" id="eTeamCatalogsClose">'+esc(t("Close"))+'</button>'
       +'<button type="button" class="btn primary" id="eTeamCatalogsOpen">'+esc(t("Open the Library"))+'</button></div>',
     onEscape:answered});

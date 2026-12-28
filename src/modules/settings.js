@@ -430,8 +430,7 @@ function accountTeamTile(v, p){
   if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."),signinDoorsHtml(v.doors));
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
   /* A managed computer is told how its organisation admits it, whether or not it holds a seat. */
-  if(signinManaged(v) && !signinUnread(v)) return row("team","people",t("Team"),doorSaid||(keepsOwnCatalog() ? t("No team has accepted this account yet. Once a team leader accepts it, Etiuda Desk asks whether to load the team's catalog.")
-    : t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.")) /* plant:no-team-managed */,"");
+  if(signinManaged(v) && !signinUnread(v)) return row("team","people",t("Team"),doorSaid||t("No team has accepted this account yet.") /* plant:no-team-managed */,"");
   if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("No team yet. Etiuda Desk works with the catalogs on this computer."),""); /* plant:account-desk-only */
   return row("team","people",t("Team"),doorSaid||t("A team leader can invite this account by its email address. The invitation appears here."),"");
 }

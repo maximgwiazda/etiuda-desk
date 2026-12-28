@@ -318,8 +318,8 @@ function teamCatalogIds(){ return teamListed.slice(); }
 function teamFirstLine(){
   const l=teamMember();
   if(!l || !l.awaitsEdition || teamListed.length) return "";
-  return teamFill(t("This desk is on {TEAM}. Its first catalog opens here automatically."),teamNameOf(l),l.lead)
-    || t("This desk is on a team. Its first catalog opens here automatically.");
+  return teamFill(t("This desk is on {TEAM}. The team's first catalog opens here once it is published."),teamNameOf(l),l.lead)
+    || t("This desk is on a team. The team's first catalog opens here once it is published.");
 }
 /* Set at admission, until the desk has said where a team's several catalogs are. */
 const CATALOGS_OWED="eTeamCatalogsSay";
@@ -819,8 +819,7 @@ function joinParts(){
     return {title:title, line:again, body:"", acts:acts};
   }
   /* A sealed catalog this desk holds no key for is joined through the team's lead: an invitation to the person's address, never a request of the desk's own. */
-  const line=keepsOwnCatalog() ? t("This catalog belongs to a team. Once this desk joins at the team leader's invitation, Etiuda Desk asks whether to load it.")
-    : t("This catalog belongs to a team. It opens here automatically once this desk joins at the team leader's invitation.");
+  const line=t("This catalog belongs to a team. Only desks on that team can open it, and joining takes the team leader's invitation.");
   return {title:t("{FILE} is sealed for its team").split("{FILE}").join(s?s.file:""),
     line:line, body:"", acts:acts};
 }

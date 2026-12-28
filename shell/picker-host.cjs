@@ -607,7 +607,7 @@ function pickPage() {
   const rwNumLine = () => {
     const n = rwOut ? rwNumbers : null;
     if (!n) return "";
-    const a = n.missing.join(", "), b = n.extra.join(", ");
+    const a = n.missing.join("; "), b = n.extra.join("; ");
     return String((a && b ? words.rwNumDiff : a ? words.rwNumMissing : words.rwNumExtra) || "").split("{A}").join(a).split("{B}").join(b);
   };
   /* One request: an act's, or for "own" the person's words of how; the shell refuses any other act. */

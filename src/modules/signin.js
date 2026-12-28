@@ -10,7 +10,7 @@ import { esc } from "./esc.js";
 import { logo } from "./the-logo.js";
 import { t, uiLang, dateWords, hugDottedGround, counted } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, closeTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid, keepsOwnCatalog } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, closeTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -469,8 +469,7 @@ function signinSay(reason, v, p){
         : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
     case "asklead":
       return [t("The organisation's Etiuda licence gives a seat to each person its team leaders add."),
-        signinManaged(v) && keepsOwnCatalog() ? t("Signed in. No team has accepted this account yet. Once a team leader accepts it, Etiuda Desk asks whether to load the team's catalog.") :
-        signinManaged(v) ? t("Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:asklead-line-managed */
+        signinManaged(v) ? t("Signed in. No team has accepted this account yet.") /* plant:asklead-line-managed */
           : t("The team leader invites this account by its email address. The invitation appears here.")];
     case "nolicence":
       return [t("No Etiuda licence has a seat for this account."), buyOffered() ? t("Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.")
@@ -737,8 +736,7 @@ function doorPoints(v){
   return [t("The sign-in is checked at etiuda.dev."),
     t("The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name, email address and picture. Other team leaders and people on the same team see the name only."),
     t("If the account has no licence, signing in starts a 14-day trial."),
-    keepsOwnCatalog() ? t("A team leader's invitation appears here. If the account is already on a team, Etiuda Desk asks whether to load its catalog.")
-      : t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")];
+    t("A team leader's invitation appears here.")];
 }
 function doorMoreLabel(open){ return esc(open ? t("Show less") : t("What signing in does"))+(open ? DOOR_LESS_GLYPH : DOOR_MORE_GLYPH); }
 function doorLeftFirst(v){

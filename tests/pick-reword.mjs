@@ -371,7 +371,7 @@ try {
     await p.click("#rw .rw-acts button:nth-child(1)");
     await sleep(80);
     const lost = await face(p);
-    check(got.said === "Numbers differ: 250 in the original, 200 here." && got.above && lost.resLine === "The result lost a name or a part of the reply, so it is not shown." && !lost.out,
+    check(got.said === "Numbers differ. In the original: 250. Here: 200." && got.above && lost.resLine === "The result does not have the same names and parts as the reply, so it is not shown." && !lost.out,
       "pr6e Quick replies says which numbers differ above the result, and a result that lost a name is not shown", { got, lost: lost.resLine });
     await p.close();
   }

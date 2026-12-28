@@ -607,8 +607,8 @@ legs.op19 = async () => {
     seen[lang].text = seen[lang].text.replace(/\u00a0/g, " ");
     await page.close();
   }
-  check(seen.en.text.indexOf("This desk is on Claims Porto. Its first catalog opens here automatically.") >= 0 && !seen.en.panel && seen.en.load
-    && seen.pl.text.indexOf("To stanowisko należy do zespołu Claims Porto. Pierwszy katalog otworzy się tu automatycznie.") >= 0 && !seen.pl.panel,
+  check(seen.en.text.indexOf("This desk is on Claims Porto. The team's first catalog opens here once it is published.") >= 0 && !seen.en.panel && seen.en.load
+    && seen.pl.text.indexOf("To stanowisko należy do zespołu Claims Porto. Pierwszy katalog zespołu otworzy się tutaj po opublikowaniu.") >= 0 && !seen.pl.panel,
     "op19 on a team with no catalog yet the empty desk says so in one sentence, with no join panel, in English and in Polish", seen);
 };
 legs.op20 = async () => {
@@ -660,7 +660,7 @@ legs.op21 = async () => {
   await sleep(800);
   const opened = await yes.evaluate(() => !!document.querySelector("#screenHost #mgCatList")), gone = await read(yes);
   await yes.close();
-  const said = "This desk is on Claims Porto|Its catalogs are in the Library.|Close|Open the Library*";
+  const said = "This desk is on Claims Porto|The team's catalogs are in the Library.|Close|Open the Library*";
   check(!during && shown === said && !inSettings && back === said && !after && use === "claims-lodz"
     && polish === "To stanowisko należy do zespołu Claims Porto|Katalogi zespołu są w Bibliotece.|Zamknij|Otwórz Bibliotekę*" && opened && !gone,
     "op21 admitted to a team of two catalogs with one in use: one bubble, between conversations and never over Settings, gone once answered", { during, shown, inSettings, back, after, use, polish, opened, gone });

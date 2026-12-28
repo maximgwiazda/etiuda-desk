@@ -65,10 +65,10 @@ const WAITS = { en: { shorter: "Making it shorter…", compassionate: "Making it
 const WORDS = {
   en: { silent: "The paraphrasing service did not answer.", busy: "The paraphrasing service is busy. Try again in a moment.",
     toolong: "Too long to paraphrase: the limit is 4000 characters.", off: "Paraphrasing is not available now.",
-    lost: "The result lost a name or a part of the reply, so it is not shown.", again: "Try again", cancel: "Cancel" },
+    lost: "The result does not have the same names and parts as the reply, so it is not shown.", again: "Try again", cancel: "Cancel" },
   pl: { silent: "Usługa parafrazowania nie odpowiedziała.", busy: "Usługa parafrazowania jest zajęta. Można spróbować za chwilę.",
     toolong: "Tekst jest za długi do sparafrazowania. Limit to 4000 znaków.", off: "Parafrazowanie jest teraz niedostępne.",
-    lost: "Wynik zgubił imię albo część odpowiedzi, więc nie jest pokazany.", again: "Spróbuj ponownie", cancel: "Anuluj" } };
+    lost: "Wynik nie ma tych samych imion i\u00a0części co odpowiedź, więc nie jest pokazany.", again: "Spróbuj ponownie", cancel: "Anuluj" } };
 const NAME = "Wiktoria Planted";
 const MARK = "Zephyrquill";
 const PLAIN = "c-orders-thank-you-for-a-first-order", PLAIN2 = "c-damaged-a-new-one-on-its-way", STEPS = "c-returns-packing-the-piece", ALTS = "c-availability-when-it-will-arrive";
@@ -460,7 +460,7 @@ try {
     const one = await numbersSaid(p, { missing: [], extra: ["24", "200"] });
     await lineClick(p, PLAIN2, "back");
     const gone = await p.$eval(cardSel(PLAIN2), c => !c.querySelector(":scope > .e-line-nums"));
-    check(both === "Numbers differ: 14 in the original, two here." && one === "Numbers not in the original: 24, 200." && gone,
+    check(both === "Numbers differ. In the original: 14. Here: two." && one === "Numbers only here: 24; 200." && gone,
       "cr8d a paraphrase whose numbers differ says so above it, and Put back takes the line away", { both, one, gone });
 
     /* cr8b the same, and the refusal, in Polish */
