@@ -1691,6 +1691,8 @@ function tellNewCatalogs(){
   if(first || known.size!==size){ told[l.team]=Array.from(known); lsSet(TOLD_KEY,JSON.stringify(told)); } /* plant:told-kept */
   /* The catalog an order brings loads by itself and has its own bubble. */
   if(first || lsGet("eNotifyCatalogOff")==="1" || teamOrder() || arriving) return;
+  /* A new team's first catalog on an empty desk opens by itself. */
+  if(wholeThingEmpty() && (l.awaitsEdition || !size)) return;
   for(const f of fresh){
     const lead=l.lead||"";
     const title=lead?t("A new catalog from {LEAD}").split("{LEAD}").join(lead):t("A new catalog from the team leader");

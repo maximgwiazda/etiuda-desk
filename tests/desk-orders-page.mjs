@@ -30,6 +30,7 @@
  *   op20 on a team of two catalogs, the empty desk offers no join and the Library opens on them by itself, once
  *   op21 admitted to a team of two with a catalog in use: one bubble at the catalog's name, between conversations, until answered
  *   op22 a team catalog is announced once, those of the first listing not at all, and with the window in front by a toast
+ *   op23 a new team's first catalog, arriving on an empty desk, is not announced as ready to open
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -682,6 +683,17 @@ legs.op22 = async () => {
     "op22 the first listing's catalogs are not announced, a new one once across restarts, and with the window in front by a toast", { first, second, restarted, front, toast });
   await page.close();
 };
+/* op23: it opens there by itself, so nothing says it waits in the Library. */
+legs.op23 = async () => {
+  const page = await desk(EMPTY({ view: { sealed: null, join: null, joined: null, leads: [row(NEW, { awaitsEdition: true })] } }), { empty: true });
+  await page.evaluate(() => { document.hasFocus = () => false; });
+  await set(page, {});
+  await set(page, { files: [CAT_NEW.row] });
+  await sleep(1500);
+  const notes = (await asked(page)).filter(x => x.indexOf("notify ") === 0), toast = await page.evaluate(() => (document.querySelector("#toast") || {}).textContent || "");
+  check(!notes.length && toast.indexOf("ready to open") < 0, "op23 a new team's first catalog on an empty desk is not announced as ready to open", { notes, toast });
+  await page.close();
+};
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   for (const k of Object.keys(legs)) if (!process.argv[2] || process.argv.slice(2).indexOf(k) >= 0) {
@@ -691,7 +703,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 34;
+const EXPECTED = 35;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");
