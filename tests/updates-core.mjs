@@ -268,12 +268,13 @@ const CASES = {
     return a.is === "refused" && a.cause === "folder" && b.is === "out" && b.act === "folder" && c.act === "folder" && c.is === "out";
   }],
   /* ---- the next start ---- */
-  installed: ["the new version's first start says so once, tells the helper it opened, and clears the setup once the helper lets go", async L => {
+  installed: ["the new version's first start says so once and is the newest, its page still to be opened, tells the helper it opened, and clears the setup once the helper lets go", async L => {
     const g = rig(L); if (!await g.ready()) return false; await g.u.start(); await g.u.act("restart"); g.outcome({ code: 0, stage: "ended" }); const dir = path.join(g.up, "2.0.1"); let held = true;
     g.again(Object.assign(next("2.0.1"), { fs: Object.assign({}, fs, { promises: Object.assign({}, fs.promises, { unlink: async f => { if (held && f.endsWith("helper.exe")) throw Object.assign(new Error("held"), { code: "EPERM" }); return fs.promises.unlink(f); } }) }) }));
     await g.u.start(); const s = g.u.state(), quiet = !g.recorded().opened; g.u.opened(); const said = !!g.recorded().opened; await rest(150); const kept = fs.existsSync(path.join(dir, "outcome.json")) && fs.existsSync(path.join(dir, "setup.exe")); held = false; const gone = await until(() => !fs.existsSync(dir), 3000);
-    await g.u.act("closed", "installed"); const after = g.is(); g.again(next("2.0.1")); await g.u.start(); return s.is === "installed" && s.version === "2.0.1" && quiet && said && kept && gone && after !== "installed" && g.is() !== "installed";
-  }, [["update-installed", "    installed = false;"], ["update-sweep-helper", "      await dropFile(path.join(dirOf(name), path.basename(o.helper)));"]]],
+    await g.u.act("closed", "installed"); const after = g.is(), page = g.u.pageUrl("en"); g.again(next("2.0.1")); await g.u.start(); return s.is === "installed" && s.version === "2.0.1" && quiet && said && kept && gone && after === "newest" && page === "https://etiuda.dev/new/2.0.1/?lang=en" && g.is() !== "installed";
+  }, [["update-installed", "    installed = false;"], ["update-installed-newest", ""],
+    ["update-page-newest", "      return noteHeld && s.version === noteHeld.version ? N.pageAddress(noteHeld, lang) : \"\";"], ["update-sweep-helper", "      await dropFile(path.join(dirOf(name), path.basename(o.helper)));"]]],
   heldfiles: ["the version they had opens again: held files where the setup says so after the close, else what the record says, and it is ready", async L => {
     const got = []; for (const out of [{ code: 1618, stage: "ended" }, { code: 31, stage: "ended" }, { code: 25, stage: "ended" }, null]) { const g = rig(L); if (!await g.ready()) return false; await g.u.act("restart"); if (out) g.outcome(out); else fs.unlinkSync(path.join(g.up, "2.0.1", "helper.exe")); g.again(); await g.u.start(); g.u.opened(); await until(() => g.is() === "refused", 3000); got.push(g.cause() + (fs.existsSync(g.file()) ? "" : "!") + (!out || g.recorded().opened ? "" : "?")); }
     return got.join() === "held-files,not-closed,failed,failed";

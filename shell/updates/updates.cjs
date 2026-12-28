@@ -432,6 +432,8 @@ function createUpdates(o) {
     let r;
     try { r = kept(true); } catch { later(start, HELPER_POLL_MS * 5); return; }
     installed = !!r.opened && N.versionAbove(running, r.opened); /* plant:update-installed */
+    /* The note was read again at the press on Restart, moments ago, so what it named is the newest until a look says otherwise. */
+    if (installed && noteHeld && noteHeld.version === running && !look) look = "read"; /* plant:update-installed-newest */
     const asked = r.asked;
     if (asked) owed = asked.version;
     if (asked && !N.versionAbove(asked.version, running)) saveQuietly({ asked: null, outcome: null, opened: running });
@@ -481,7 +483,10 @@ function createUpdates(o) {
     /* The page is up: what the helper waits for is said, once. */
     opened() { pageUp = true; sayOpened(); },
     /* The page about the offered release, or the running one just installed, in `lang`; "" where there is none. */
-    pageUrl(lang) { const s = state(); return noteHeld && s.version && s.is !== "withdrawn" && s.version === noteHeld.version ? N.pageAddress(noteHeld, lang) : ""; },
+    pageUrl(lang) {
+      const s = state(), about = s.is === "newest" ? o.version() : s.version;
+      return noteHeld && about && s.is !== "withdrawn" && about === noteHeld.version ? N.pageAddress(noteHeld, lang) : ""; /* plant:update-page-newest */
+    },
   };
 }
 
