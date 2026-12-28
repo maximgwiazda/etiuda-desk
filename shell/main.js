@@ -7136,8 +7136,9 @@ async function relayRequest(method, url, headers, body) {
   try {
     const res = await bound(net && typeof net.fetch === "function" ? deskFetch(url, init) : fetch(url, init)); /* plant:relay-fetch-proxy */
     const chunks = [];
-    const reader = res.body ? res.body.getReader() : null;
+    const reader = res.body && typeof res.body.getReader === "function" ? res.body.getReader() : null;
     arm(IDLE_MS);
+    if (!reader && typeof res.arrayBuffer === "function") chunks.push(Buffer.from(await bound(res.arrayBuffer())));
     while (reader) {
       const step = await bound(reader.read());
       if (step.done) break;
