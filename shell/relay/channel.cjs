@@ -3472,7 +3472,12 @@ function createChannel(opts) {
     let s = null;
     const handlers = {
       message: onAnnounce,
-      open: () => { if (sock === s && s) { sockLive = true; sockDown = false; sockWaitFrom = 0; sockFails = 0; noteSocket(); } },
+      open: () => {
+        if (sock !== s || !s) return;
+        sockLive = true; sockDown = false; sockWaitFrom = 0; sockFails = 0; noteSocket();
+        /* What was sent between the list read and this opening was announced to nobody. */
+        kick(); /* plant:socket-open-ask */
+      },
       close: () => {
         if (sock !== s) return;
         const opened = sockLive;

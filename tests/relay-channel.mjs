@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 556; /* 554 and 960b with its plant; 534 and kl1 to kl12 with nine plants and old1 to old3, less rmo1d, rmo2d, rmo4b and rmo4c; 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 558; /* 554 and 960b, 960c with their plants; 534 and kl1 to kl12 with nine plants and old1 to old3, less rmo1d, rmo2d, rmo4b and rmo4c; 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -9572,7 +9572,8 @@ async function missedOnce(mod, how) {
   return !!caught;
 }
 if (partOn("p960")) {
-  for (const [id, how, plant, what] of [["960b", "refused", "plant:passing-retry", "a desk answered 503 once after a publish asks again by itself and has the revision"]]) {
+  for (const [id, how, plant, what] of [["960b", "refused", "plant:passing-retry", "a desk answered 503 once after a publish asks again by itself and has the revision"],
+    ["960c", "open", "plant:socket-open-ask", "a publish that lands while the desk's socket is opening arrives once it opens"]]) {
     try {
       const got = await missedOnce(C, how);
       check(got, id + " " + what + ": arrived " + got);
