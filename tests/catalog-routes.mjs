@@ -910,10 +910,10 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   const twoReq = (rev, f) => { const d = next(x => { x.rev = rev; x.langs = [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }];
     x.tags = [{ id: "t-op", kind: "shelf", label: { en: "Openers" } }, { id: "t-rep", kind: "request", clause: { en: "lamp repair" } }]; });
     if (f) f(d); return d; };
-  const takes = (d, had) => {
+  const takes = (d, carry) => {
     const cat = Object.assign(CT.parseCatalogFile(JSON.stringify(d)), { pin: "sha256:" + String(d.rev).repeat(64).slice(0, 64) });
     ST.lsSet(CT.E_CATALOG_STORE, JSON.stringify(cat), true);
-    if (had) (had.CS || CS).carryCatalogState(cat, true);
+    if (carry) carry(cat);
     CT.eApplyCatalog(cat); II.resetIntentIds(); II.snapshotBaseIntents();
     PK.pack.baseCards = null; RB.rebuildCards();
   };
@@ -935,6 +935,26 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   if (!PLANTS_ON) console.log("  SKIP 54p lifting plant:own-scenario-id turns 54 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("catalog-file.js", "own-scenario-id", "  const keptIds=keep.map(oldIdx=>String(wasIds[oldIdx]||\"\"));", twoDesks);
     check("54p lifting plant:own-scenario-id in a scratch copy gives both the id of one place in the list, so 54 goes red", r === "t-r1,t-r1", String(r)); }
+  /* The scenario accepted and published: the edition holds it under the id it left with, beside one the agent made since. */
+  const TK = (await import(MOD("tabs.js"))).TAB_KEY, CMO = await import(MOD("content-model.js"));
+  const adopting55 = (words, carry) => {
+    startsOn(twoReq(1));
+    Object.assign(PK.pack, { intentCustom: [{ id: "ui:late", en: "late delivery" }, { id: "ui:more", en: "one more" }], custom: [{ id: "u:m", c: "t-op", t: "Mine", en: "Mine.", intents: ["ui:late"] }],
+      overrides: { "c-a": { intents: ["ui:late", "t:t-rep"] } }, intentFavourites: ["ui:late"], intentHidden: ["ui:late"], intentCounts: { "ui:late": 3 }, dayIds: ["ui:late"] });
+    ST.lySet("IntentOrder", JSON.stringify(["ui:late", "t:t-rep", "ui:more"])); ST.ssSet(TK, JSON.stringify({ tabs: [{ intentIdxs: [1, 2] }] }));
+    RB.rebuildCards();
+    takes(twoReq(2, d => d.tags.push({ id: "ui:late", kind: "request", clause: { en: words } })), carry || (c => CS.carryCatalogState(c, true)));
+    const p = PK.pack;
+    return JSON.stringify([CMO.SW_EN, p.intentCustom.map(x => x.id), p.custom[0].intents, p.overrides["c-a"].intents, p.intentFavourites, p.intentHidden, p.intentCounts, p.dayIds,
+      JSON.parse(ST.lyGet("IntentOrder")), JSON.parse(ST.ssGet(TK)).tabs[0].intentIdxs, p.intentOverrides]);
+  };
+  const L55 = "t:ui:late", want55 = (names, over) => JSON.stringify([names, ["ui:more"], [L55], [L55, "t:t-rep"], [L55], [L55], { [L55]: 3 }, [L55], [L55, "t:t-rep", "ui:more"], [1, 2], over]);
+  const got55 = [adopting55("late delivery"), adopting55("a late parcel")];
+  check("55 a scenario made here that the edition now holds stands once, with its links, star, hidden mark, count, order and open conversations, and words that still differ stay as the agent's edit of it",
+    got55[0] === want55(["lamp repair", "late delivery", "one more"], {}) && got55[1] === want55(["lamp repair", "late delivery", "one more"], { [L55]: { en: "late delivery" } }), got55.join(" // "));
+  if (!PLANTS_ON) console.log("  SKIP 55p lifting plant:own-scenario-settles turns 55 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-carry.js", "own-scenario-settles", "", M => adopting55("late delivery", c => M.carryCardLayer(c)));
+    check("55p lifting plant:own-scenario-settles in a scratch copy leaves the scenario twice, so 55 goes red", JSON.parse(r)[0].join() === "lamp repair,late delivery,late delivery,one more", String(r)); }
   /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
      text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq
      drives host.js with a `from` the test supplies. Here the real exportCatalog() reaches a host, from a catalog stored

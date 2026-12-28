@@ -22444,6 +22444,44 @@ What is typed here stays in this browser.`;
     pack.overrides = ov;
     return moved > 0;
   }
+  var SCENARIO_LISTS = ["intentHidden", "intentFavourites", "intentRemoved"];
+  function renameScenario(from, to) {
+    const follow = (l) => l.map((x) => x === from ? to : x).filter((x, i, a) => a.indexOf(x) === i);
+    SCENARIO_LISTS.forEach((n2) => {
+      if (Array.isArray(pack[n2])) pack[n2] = follow(pack[n2]);
+    });
+    (pack.custom || []).concat(Object.values(pack.overrides || {})).forEach((m) => {
+      if (m && Array.isArray(m.intents)) m.intents = follow(m.intents);
+    });
+    const n = pack.intentCounts || {};
+    if (n[from] != null) {
+      n[to] = (n[to] | 0) + (n[from] | 0);
+      delete n[from];
+    }
+    const d = pack.dayIds, at = Array.isArray(d) ? d.indexOf(from) : -1;
+    if (at > -1 && d.indexOf(to) < 0) d[at] = to;
+    try {
+      const order = JSON.parse(lyGet("IntentOrder") || "null");
+      if (Array.isArray(order) && order.indexOf(from) > -1) lySet("IntentOrder", JSON.stringify(follow(order)));
+    } catch (e) {
+    }
+  }
+  function settleScenarios(c) {
+    const ids = c && c.intentIds || [], had = (pack.intentCustom || []).length;
+    const theirs = (k, i) => String(((c.intents || {})[k] || [])[i] || "").trim();
+    pack.intentCustom = (pack.intentCustom || []).filter((own) => {
+      const i = own && own.id ? ids.indexOf(own.id) : -1;
+      if (i < 0) return true;
+      const to = "t:" + own.id, left = {};
+      Object.keys(own).forEach((k) => {
+        if (k !== "id" && own[k] && String(own[k]).trim() !== theirs(k, i)) left[k] = own[k];
+      });
+      if (Object.keys(left).length && !(pack.intentOverrides || {})[to]) (pack.intentOverrides || (pack.intentOverrides = {}))[to] = left;
+      renameScenario(own.id, to);
+      return false;
+    });
+    return pack.intentCustom.length < had;
+  }
   function carryCardLayer(c) {
     const list2 = c && c.cards || [];
     const alive = new Set(list2.map(catalogCardId));
@@ -22453,6 +22491,7 @@ What is typed here stays in this browser.`;
     rekeyOldCards(list2, alive);
     rekeyOldShelves(c && c.categories || {});
     settleEdits(c, list2, BASE_M);
+    settleScenarios(c);
     const find = linkFinder(c), lost = {};
     const pin = (id, l) => {
       const gone = [], out = pinLinks(l, find, gone);
@@ -22487,7 +22526,7 @@ What is typed here stays in this browser.`;
         if (m && m.id) alive.add(m.id);
       });
       const moved = rekeyOldCards(BASE_M, alive) + rekeyOldShelves(BASE_CATS);
-      const settled = settleEdits(null, BASE_M, []);
+      const settled = [settleEdits(null, BASE_M, []), settleScenarios(storedCatalog())].some(Boolean);
       bootKept = rescueEdits(alive, (id, l) => l, {});
       if (bootKept) keepOwnShelves(BASE_CATS);
       if (moved + bootKept || settled) savePack();
@@ -41225,6 +41264,8 @@ What is typed here stays in this browser.`;
       clearTimeout(tabSaveTimer);
       saveTabSession();
     }
+    const idAt = [];
+    for (let i = 0; i < intentCount(); i++) idAt.push(intentIdAt(i));
     const alive = carryCardLayer(c);
     pack.baseCards = null;
     pack.hidden = (pack.hidden || []).filter((id) => alive.has(id));
@@ -41234,12 +41275,10 @@ What is typed here stays in this browser.`;
     savePack();
     keepBasesFrom(c && c.cards || []);
     const mapIntent = (oldIdx) => {
-      const id = intentIdAt(oldIdx);
+      const id = idAt[oldIdx];
       if (!id) return -1;
-      if (id.startsWith("t:")) {
-        const tag = id.slice(2);
-        return c && Array.isArray(c.intentIds) ? c.intentIds.indexOf(tag) : -1;
-      }
+      const at = c && Array.isArray(c.intentIds) ? c.intentIds.indexOf(id.replace(/^t:/, "")) : -1;
+      if (at > -1 || id.startsWith("t:")) return at;
       const custom = pack.intentCustom || [];
       const ix = custom.findIndex((x) => x && (x.id === id || "ui:" + oldIdx === id));
       if (ix >= 0) {

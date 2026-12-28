@@ -363,6 +363,36 @@ function settleEdits(c,list,was){
   pack.overrides=ov;
   return moved>0;
 }
+/* A SCENARIO MADE HERE THAT THE EDITION NOW HOLDS becomes the edition's, under the id it has there: what the layer keeps of it
+   follows, and words of the person's that still differ stay as their edit of it. Returns whether one did. */
+const SCENARIO_LISTS=["intentHidden","intentFavourites","intentRemoved"];
+function renameScenario(from,to){
+  const follow=l=>l.map(x=>x===from ? to : x).filter((x,i,a)=>a.indexOf(x)===i);
+  SCENARIO_LISTS.forEach(n=>{ if(Array.isArray(pack[n])) pack[n]=follow(pack[n]); });
+  (pack.custom||[]).concat(Object.values(pack.overrides||{})).forEach(m=>{ if(m && Array.isArray(m.intents)) m.intents=follow(m.intents); });
+  const n=pack.intentCounts||{};
+  if(n[from]!=null){ n[to]=(n[to]|0)+(n[from]|0); delete n[from]; }
+  const d=pack.dayIds, at=Array.isArray(d)?d.indexOf(from):-1;
+  if(at>-1 && d.indexOf(to)<0) d[at]=to;
+  try{
+    const order=JSON.parse(lyGet("IntentOrder")||"null");
+    if(Array.isArray(order) && order.indexOf(from)>-1) lySet("IntentOrder",JSON.stringify(follow(order)));
+  }catch(e){}
+}
+function settleScenarios(c){
+  const ids=(c&&c.intentIds)||[], had=(pack.intentCustom||[]).length;
+  const theirs=(k,i)=>String((((c.intents||{})[k])||[])[i]||"").trim();
+  pack.intentCustom=(pack.intentCustom||[]).filter(own=>{
+    const i=own && own.id ? ids.indexOf(own.id) : -1;
+    if(i<0) return true;
+    const to="t:"+own.id, left={};
+    Object.keys(own).forEach(k=>{ if(k!=="id" && own[k] && String(own[k]).trim()!==theirs(k,i)) left[k]=own[k]; });
+    if(Object.keys(left).length && !(pack.intentOverrides||{})[to]) (pack.intentOverrides||(pack.intentOverrides={}))[to]=left;
+    renameScenario(own.id,to);
+    return false;
+  });
+  return pack.intentCustom.length<had;
+}
 /** Before a catalog is put down: every personal layer re-read against the one arriving. Returns
  *  the ids that live on, for the prune that follows. The count rides the reload in the session. */
 function carryCardLayer(c){
@@ -372,6 +402,7 @@ function carryCardLayer(c){
   rekeyOldCards(list,alive);
   rekeyOldShelves((c&&c.categories)||{});
   settleEdits(c,list,BASE_M);
+  settleScenarios(c); /* plant:own-scenario-settles */
   const find=linkFinder(c), lost={};
   const pin=(id,l)=>{
     const gone=[], out=pinLinks(l,find,gone);
@@ -401,7 +432,7 @@ function carryAtBoot(){
     (pack.custom||[]).forEach(m=>{ if(m&&m.id) alive.add(m.id); });
     const moved=rekeyOldCards(BASE_M,alive)+rekeyOldShelves(BASE_CATS);
     // The edition this build replaced is not here to read, so no own card counts as one it already held.
-    const settled=settleEdits(null,BASE_M,[]);
+    const settled=[settleEdits(null,BASE_M,[]), settleScenarios(storedCatalog())].some(Boolean);
     // No catalog is put down here, so the links stay as written: the boot re-pins nothing.
     bootKept=rescueEdits(alive,(id,l)=>l,{});
     if(bootKept) keepOwnShelves(BASE_CATS);
