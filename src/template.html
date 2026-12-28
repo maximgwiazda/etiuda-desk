@@ -1235,15 +1235,39 @@ body.shed-segfold #seg::before{width:100%;transform:none}
 .menu.e-ctx:focus{outline:none}
 .menu.e-ctx button{display:flex;align-items:center;justify-content:space-between;width:100%}
 .menu.e-ctx button small{margin-left:auto;padding-left:14px;font:11.5px var(--sans);color:var(--dim)}
-/* The update offer (update-offer.js): a dot on the Menu button's corner, and the Menu's first row, its words over its
-   two actions. The dot takes no room, so the button and the row beside it never move. */
+/* The update (update-offer.js): a dot on the Menu button's corner and on the Menu's About row while something waits, a ring that fills
+   while it downloads. The mark takes no room on the button, so neither it nor the row beside it moves. */
 #settingsBtn{position:relative}
-.upd-dot{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
-.menu-upd{display:flex;flex-direction:column}
-.menu-upd-t{padding:4px 10px 1px;font:600 13px/20px var(--sans);color:var(--ink)}
-.menu .menu-upd-acts{display:flex;gap:2px}
-.menu .menu-upd-acts button{width:auto}
-.menu #menuUpdateSee{color:var(--accent)}
+.upd-dot{position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.upd-dot.ring{top:2px;right:2px;width:11px;height:11px;background:conic-gradient(var(--accent) calc(var(--got,0)*1turn),color-mix(in srgb,var(--accent) 24%,transparent) 0);-webkit-mask:radial-gradient(closest-side,transparent 56%,#000 62%);mask:radial-gradient(closest-side,transparent 56%,#000 62%)}
+.upd-dot[hidden]{display:none}
+.menu .upd-dot.in-row{position:static;flex:none;margin-left:2px}
+/* The update's bubble, in the family's own: one width in every state, the room for the line that fills always kept, and the last button at
+   the right, so the three of them stand in one place. */
+.bub-ask.up-bub{--bub-fit:0;width:min(344px,calc(100vw - 24px));max-width:none;box-sizing:border-box}
+.bub-ask.up-bub h3{margin:0 0 3px;font:600 15px/21px var(--sans);letter-spacing:0}
+.bub-ask.up-bub p{margin:0 0 9px;font:13.5px/20px var(--sans);color:var(--bub-ink);font-variant-numeric:tabular-nums;text-wrap:pretty}
+.upb-bar{display:block;height:3px;margin:0 0 10px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.upb-bar[data-off]{visibility:hidden} /* plant:update-bar-room */
+.upb-bar>i{display:block;height:100%;border-radius:2px;background:#fff;transition:width var(--m-tone) linear}
+.upq-a{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.upq{height:30px;padding:0 13px;border-radius:8px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font:600 13px var(--sans);cursor:default;white-space:nowrap}
+.upq:hover{background:rgba(255,255,255,.14)}
+.upq.main,.upq.main:hover{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
+.upq.main:hover{filter:brightness(.94)}
+.upq-see{margin:0 auto 0 0;padding:4px 0;border:0;background:none;color:#fff;font:13px/20px var(--sans);text-decoration:underline;text-decoration-color:rgba(255,255,255,.5);text-underline-offset:3px;cursor:default;white-space:nowrap}
+.upq-see:hover{text-decoration-color:#fff}
+.upq:focus-visible,.upq-see:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px;border-radius:8px}
+/* From the press on Restart until the program closes: the page under the window's own bar is covered, and the line runs. */
+.up-cover{position:fixed;left:0;right:0;bottom:0;z-index:9000;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 5%,var(--bg));animation:up-fade var(--m-surface) ease both}
+.up-cover>div{width:300px;text-align:center}
+.up-cover b{display:block;font:600 18px/26px var(--sans);color:var(--ink)}
+.up-cover p{margin:4px 0 18px;font:14px/21px var(--sans);color:var(--dim)}
+.up-cover i{display:block;height:3px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.up-cover i>i{width:34%;background:var(--accent);animation:up-run var(--m-nudge) ease-in-out infinite alternate}
+@keyframes up-fade{from{opacity:0}to{opacity:1}}
+@keyframes up-run{from{transform:translateX(0)}to{transform:translateX(194%)}}
+:root.e-still .up-cover i{display:none}
 body.pills-off .pills-slot{display:none}
 /* Ctrl/Cmd peeks the hidden pills. ONE declaration, because the peeked bar must be a
    plain flat bar BY CONSTRUCTION: syncPillsCollapse() clears pills-overflow whenever the
@@ -2854,12 +2878,27 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
 .stx-bad .ic{width:15px;height:15px;flex:none}
 @keyframes stxIn{from{color:transparent;text-shadow:0 0 2px transparent,0 0 4px transparent}}
 @keyframes stxVeil{from{opacity:0}}
-#stxEvent:not(:empty)::before,.stx-bad::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
+#stxEvent:not(:empty)::before,.stx-bad::before,#stxUpdate::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
   background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
   mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),
     linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 7px,#000 10px,#000 calc(100% - 10px),rgba(0,0,0,.75) calc(100% - 7px),rgba(0,0,0,.25) calc(100% - 3px),transparent);
   mask-composite:intersect}
-body.glass-off #stxEvent::before,body.glass-off .stx-bad::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+body.glass-off #stxEvent::before,body.glass-off .stx-bad::before,body.glass-off #stxUpdate::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* The update's line at the foot where no Menu is on show (update-offer.js): the signature's ink and patch, one line, only the act and
+   a cut sentence taking the pointer. The ghost holds the room of the longest the sentence gets while a download runs. */
+#stxUpdate{position:relative;display:flex;align-items:baseline;width:max-content;max-width:var(--stx-max,calc(100vw - 32px));white-space:pre;
+  color:color-mix(in srgb,var(--ink) 78%,transparent);text-shadow:0 0 2px var(--bg),0 0 4px var(--bg);font-variant-numeric:tabular-nums}
+#stx>:not(:empty)~#stxUpdate{margin-top:7px}
+#stxUpdate>*{flex:none}
+#stxUpdate>.sf-say{flex:0 1 auto;min-width:0;display:grid;grid-template-columns:max-content;overflow:hidden}
+.sf-say>span{grid-area:1/1}
+.sf-say>.sf-ghost{visibility:hidden}
+.sf-say.is-cut{pointer-events:auto}
+.sf-act{pointer-events:auto;margin:0 0 0 .45em;padding:0;border:0;background:none;font:inherit;color:inherit;text-shadow:inherit;
+  text-decoration:underline;text-underline-offset:3px;cursor:default}
+.sf-act:hover,.sf-act:focus-visible{color:var(--accent)}
+.sf-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+#stxUpdate.tight>.sf-cred,#stxUpdate.tight>.sf-lic{display:none}
 /* CUT TEXT FADES, IT DOES NOT END IN DOTS. An ellipsis is a character: it arrives in the
    reader's ink, mid-sentence, and says "cut" in the same voice as the words; one TYPED into a
    label is untouched. markCutText() decides, and it decides per SIDE - an unconditional mask
@@ -3500,9 +3539,10 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .about-mark{width:40px;height:40px;flex:0 0 auto;display:block;position:relative;top:3px}
 /* The version at display size, its caption beside it on the number's baseline. */
 .about-ver{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 14px;margin:4px 0 14px}
-.about-ver .about-see{margin-left:auto;align-self:center;white-space:nowrap} /* plant:about-see-right */
+.about-ver .up-ab{margin-left:auto;align-self:center;display:inline-flex;gap:8px;white-space:nowrap} /* plant:about-see-right */
 .about-num{font-size:54px;font-weight:300;line-height:1;letter-spacing:.5px;color:var(--ink)}
-.about-cap{font-size:13px;line-height:1.55;color:var(--dim)}
+/* A long sentence wraps beside the number, not under it. */
+.about-cap{flex:1 1 220px;min-width:0;font-size:13px;line-height:1.55;color:var(--dim)}
 .about-h{margin:0 0 8px}
 .about-new{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:10px}
 .about-new li{position:relative;padding-left:30px;font-size:13.5px;line-height:1.5;color:var(--dim)}
@@ -3927,8 +3967,6 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 .set-label small{display:block;margin-top:2px;font:12.5px var(--sans);color:var(--dim);
   line-height:1.45;text-wrap:balance}
 .set-ctl{flex:0 0 auto}
-/* About's release lines, one above the other (update-offer.js). */
-.set-row[data-row=about] .set-label small{white-space:pre-line}
 /* EQUAL COLUMNS the general way: "Light | Dark | System" cannot be halved by width:42px
    like EN/PL, so 1fr columns state the rule whatever the labels are - the thumb's 1/n
    lands on a button by construction. Grid, not flex:1: equal flex-basis still lets padding
@@ -5829,9 +5867,6 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
      not by reading the numbers. -->
         <button class="btn icbtn" id="settingsBtn" type="button" title="Replies, the scenario panel and the category bar" aria-haspopup="true" aria-expanded="false" aria-label="Menu"><svg class="ic ic-lg" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4 5h12M4 10h12M4 15h12"/></svg><span class="upd-dot" id="updDot" role="img" data-i18n-skip hidden></span></button>
         <div class="menu" id="settingsMenu" hidden role="menu" tabindex="-1">
-          <!-- The update offer, first while one stands and Later has not put it off: words in update-offer.js. -->
-          <div class="menu-upd" id="menuUpdate" role="group" aria-labelledby="menuUpdateT" data-i18n-skip hidden><div class="menu-upd-t" id="menuUpdateT"></div><div class="menu-upd-acts"><button type="button" role="menuitem" data-act="update-see" data-e-open="update" id="menuUpdateSee"></button><button type="button" role="menuitem" data-act="update-later" id="menuUpdateLater"></button></div></div>
-          <div class="menu-sep" id="menuUpdateSep" hidden></div>
           <button type="button" role="menuitem" data-act="manage" title="Edit, hide or restore every reply, scenario and category">Library…</button>
           <button type="button" role="menuitem" data-act="settings" title="Interface language, appearance and keyboard shortcuts">Settings…</button>
           <!-- Only where the host has a picker, its words and combination drawn in header-menus.js. -->
@@ -5845,7 +5880,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
           <button type="button" role="menuitem" data-act="pills" id="menuPills" title="Hide the category bar until Ctrl is held">Hide categories</button>
           <div class="menu-sep"></div>
           <button type="button" role="menuitem" data-act="tour" title="The tour of Etiuda Desk's controls, one at a time">Show tour…</button>
-          <button type="button" role="menuitem" data-act="about" title="This version of Etiuda Desk, what is new in it, and its licence">About Etiuda Desk</button>
+          <button type="button" role="menuitem" data-act="about" title="This version of Etiuda Desk, what is new in it, and its licence">About Etiuda Desk<span class="upd-dot in-row" id="updRow" role="img" data-i18n-skip hidden></span></button>
           <!-- Only under the desktop host, where the shell can quit (header-menus.js). -->
           <div class="menu-sep" id="menuQuitSep" hidden></div>
           <button type="button" role="menuitem" data-act="quit" id="menuQuit" hidden title="Ends Etiuda Desk completely, not to the tray">Quit Etiuda Desk</button>

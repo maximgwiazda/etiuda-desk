@@ -160,11 +160,14 @@ gate('the tree is clean, and this is the commit a release would be of', () => {
    answer it needs is in the tree already: the licence page's text and the builder's signing block,
    read out of electron-builder.js itself so that the block the build will use is the one judged.
    A preview is told what would stop it and goes on; a customer build with any reason stops. */
-let SELL = { customer: false, win: null };
+let SELL = { customer: false, win: null }, VERSION = '';
 gate('the version, read where the rulebook keeps it, and whether the build is a customer\'s', () => {
   const m = readFileSync(join(ROOT, 'src', 'modules', 'env.js'), 'utf8').match(/E_VERSION\s*=\s*["']([^"']+)["']/);
   if (!m) return 'E_VERSION is not in src/modules/env.js';
-  console.log('  E_VERSION ' + m[1] + ', and package.json stays at ' + JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version);
+  /* The version the build will carry: the one the packing is given, else the tree's. */
+  const version = createRequire(import.meta.url)('./pack-update.cjs').versionGiven(process.env) || m[1]; /* plant:release-version-given */
+  VERSION = version;
+  console.log('  E_VERSION ' + m[1] + (version === m[1] ? '' : ', packed as ' + version) + ', and package.json stays at ' + JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version);
   const testService = testServiceProblems({ env: process.env }); /* plant:release-ts-var */
   if (testService.length) return testService.join('; ');
   const demoSigned = demoSigningProblems({ env: process.env }); /* plant:release-demo-var */
@@ -172,7 +175,7 @@ gate('the version, read where the rulebook keeps it, and whether the build is a 
   const builder = createRequire(import.meta.url)(join(ROOT, 'electron-builder.js')), win = builder.win;
   /* The pages the build will show: the filled copy where ETIUDA_PACK_SELLER_ADDRESS names its file (tools/seller-address.cjs). */
   const licenceDir = resolve(ROOT, builder.directories.buildResources); /* plant:release-licence-dir */
-  const judged = beforeBuild({ version: m[1], customer: flag('--customer'), licenceDir, win });
+  const judged = beforeBuild({ version, customer: flag('--customer'), licenceDir, win });
   SELL = { customer: judged.customer, win };
   /* No Linux release exists: its .deb and AppImage are test builds, so a customer version stops here, before anything is tested or built. */
   if (LINUX && judged.customer) return 'a CUSTOMER version is not built on Linux: the .deb and the AppImage here are test builds';
@@ -348,18 +351,18 @@ if (on('windows-package')) {
       + createHash('sha256').update(readFileSync(file)).digest('hex'));
     const inside = asarEntries(join(DIST, 'win-unpacked', 'resources', 'app.asar'));
     /* Written out rather than read from electron-builder.js, so that widening that list is
-       refused here instead of followed. The same twenty-four are stated in the builder's `files` and
+       refused here instead of followed. The same twenty-six are stated in the builder's `files` and
        in tests/reinstall.js 1c: all three move together or this gate stops the release. */
     const expected = ['engine/etiuda.csp.json', 'engine/etiuda.html', 'package.json', 'shell/clip-suggest.cjs', 'shell/desk-ai.cjs', 'shell/desk-reset.cjs', 'shell/embed/core.cjs', 'shell/embed/suggest.cjs', 'shell/embed/worker.cjs', 'shell/etiuda-tray.png', 'shell/etiuda.ico', 'shell/main.js',
                       'shell/page-watch.cjs', 'shell/picker-host.cjs', 'shell/policy-read.cjs', 'shell/preload.js', 'shell/proxy-net.cjs', 'shell/relay/blob.cjs', 'shell/relay/channel.cjs',
-                      'shell/sample-catalog.ec', 'shell/sync/store.cjs', 'shell/sync/sync.cjs', 'shell/tray.cjs', 'shell/win-proxy.cjs'];
+                      'shell/sample-catalog.ec', 'shell/sync/store.cjs', 'shell/sync/sync.cjs', 'shell/tray.cjs', 'shell/updates/note.cjs', 'shell/updates/updates.cjs', 'shell/win-proxy.cjs'];
     console.log('  the asar holds ' + inside.length + ': ' + inside.join(', '));
     if (JSON.stringify(inside) !== JSON.stringify(expected)) return 'the asar is not the allowlist';
     /* The software bill of materials goes beside the installer, named for it. One an earlier run
        left goes first, so a refusal leaves none beside this installer. */
     const sbomAt = join(DIST, exe[0].replace(/-setup\.exe$/i, '-sbom.cdx.json'));
     rmSync(sbomAt, { force: true });
-    try { SBOM = writeSbom({ root: ROOT, app: join(DIST, 'win-unpacked'), installer: file, out: sbomAt }); }
+    try { SBOM = writeSbom({ root: ROOT, app: join(DIST, 'win-unpacked'), installer: file, out: sbomAt, version: VERSION }); }
     catch (e) { return 'the software bill of materials was not written: ' + e.message; }
     console.log('  ' + sbomAt.replace(/\\/g, '/').split('/').pop() + '  ' + SBOM.bytes + ' bytes, sha256 ' + SBOM.sha256
       + ': Electron ' + SBOM.electron + ', ' + SBOM.npm + ' npm package(s)');

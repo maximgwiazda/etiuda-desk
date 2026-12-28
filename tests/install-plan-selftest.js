@@ -296,7 +296,7 @@ holdJudge("judgeAllUsers", P.judgeAllUsers, allFacts, [
   ["the install key names nothing", f => { f.machineInstallKey = ""; }, "A3"],
   ["the shortcut in the user's own Desktop", f => { f.commonDesktop = 0; f.userDesktop = 1; }, "A4"],
   ["the association under HKCU instead", f => { f.machineAssocCmd = ""; f.userAssocChanged = true; }, "A5"],
-  ["the user's cached setup left, the context dance gone", f => { f.userCacheExists = true; }, "A6"],
+  ["a copy of the setup left in the user's folder", f => { f.userCacheExists = true; }, "A6"],
   ["a cache under ProgramData", f => { f.machineCacheExists = true; }, "A6"],
   ["the desk outside the user's AppData", f => { f.userDataInHome = false; }, "A7"],
   ["the folder still there", f => { f.exeAfter = true; }, "A8"],
@@ -494,7 +494,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(S.unDeletes, "10e the uninstaller deletes the key from SHELL_CONTEXT, the scope its own mode sets");
   ok(S.unpaired.length === 0, "10f every block of shell/installer.nsh that changes the shell context changes it back: "
     + (S.unpaired.join(", ") || "none unpaired"));
-  ok(P.readInstallScopes(T, nshMut(/(\r?\n)(\s*)Delete "\$LOCALAPPDATA\\\$\{APP_INSTALLER_STORE_FILE\}"[\s\S]*?SetShellVarContext all/, "$1$2Delete x")).unpaired.indexOf("customInstall") > -1,
+  ok(P.readInstallScopes(T, nshMut(/(!macro customInstall\r?\n)/, "$1  SetShellVarContext current\n")).unpaired.indexOf("customInstall") > -1,
     "10f control: customInstall left in the current user's context reads red");
 
   ok(S.linksFromContext && S.bothAfterMode, "10g install and uninstall both build the Start menu and desktop shortcuts from"
@@ -634,11 +634,12 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(!second(String(one).replace(/\n\s*SetErrorLevel 1618/, "")), "12d control: the code taken out reads red");
   const appOpen = text => {
     const m = (/!macro customCheckAppRunning\r?\n([\s\S]*?)!macroend/.exec(String(text)) || [])[1] || "";
-    return /SetErrorLevel 1618\r?\n\s*Quit\b/.test(m) && (m.match(/SetErrorLevel/g) || []).length === 1;
+    /* Two ends, each its own: 30 for a copy open in another person's session (installer-mends im21), 31 for this account's own. */
+    return /SetErrorLevel 31\b[^\n]*\n\s*Quit\b/.test(m) && /SetErrorLevel 30\b[^\n]*\n\s*Quit\b/.test(m) && (m.match(/SetErrorLevel/g) || []).length === 2;
   };
   const open = APP_OPEN.text();
-  ok(appOpen(open), "12e the app still open after the wait ends a silent run with 1618 (" + APP_OPEN.file + ", customCheckAppRunning)");
-  ok(!appOpen(open.replace("SetErrorLevel 1618", "SetErrorLevel 2")), "12e control: the old 2 put back reads red");
+  ok(appOpen(open), "12e the app still open after the wait ends a silent run with 31, or 30 where it is another person's (" + APP_OPEN.file + ", customCheckAppRunning)");
+  ok(!appOpen(open.replace("SetErrorLevel 31", "SetErrorLevel 2")), "12e control: the old 2 put back reads red");
 
   const codes = files => {
     const sets = {};
@@ -699,7 +700,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     return /^!ifndef BUILD_UNINSTALLER\s+\$\{If\} \$\{Silent\}\s+\$\{AndIf\} \$\{UAC_IsAdmin\}\s/.test(b)
       && /\$\{GetOptions\} \$R0 "\/allusers" \$R1\s+\$\{If\} \$\{Errors\}\s+\$\{GetOptions\} \$R0 "\/currentuser" \$R1\s+\$\{If\} \$\{Errors\}\s+Push \$R2\s+Push \$R3\s+Push \$R4\s+StrCpy \$R4 "0"/.test(b)
       /* WAS: /C "$SYSDIR\whoami.exe" ..., which cmd.exe could not parse. NOW: the line after /C in one more pair (installer-mends im10). */
-      && /\/C ""\$SYSDIR\\whoami\.exe" \/user \/FO CSV \/NH \| "\$SYSDIR\\findstr\.exe" \/C:"\\"S-1-5-18\\"""`\s+Pop \$R2\s+\$\{If\} \$R2 == "0"\s+StrCpy \$R4 "1"/.test(b)
+      && /\/D \/C ""\$SYSDIR\\whoami\.exe" \/user \/FO CSV \/NH \| "\$SYSDIR\\findstr\.exe" \/C:"\\"S-1-5-18\\"""`\s+Pop \$R2\s+\$\{If\} \$R2 == "0"\s+StrCpy \$R4 "1"/.test(b)
       && /GetCurrentProcessId\(\) i \.R2'\s+System::Call 'kernel32::ProcessIdToSessionId\(i R2, \*i \.R3\) i \.R2'\s+\$\{If\} \$R2 <> 0\s+\$\{AndIf\} \$R3 == "0"\s+StrCpy \$R4 "1"/.test(b)
       && /\$\{If\} \$R4 == "1"\s+StrCpy \$hasPerMachineInstallation "1"\s+StrCpy \$hasPerUserInstallation "0"\s+\$\{EndIf\}\s+Pop \$R4\s+Pop \$R3\s+Pop \$R2\s/.test(b)
       && (b.match(/\$hasPer\w+Installation/g) || []).length === 2 && /!endif\s*$/.test(b);
@@ -735,49 +736,49 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const m = macro(text, "customCheckAppRunning");
     /* WAS: /C "$SYSDIR\tasklist.exe" ..., which cmd.exe strips of its first and last quote and cannot then parse. NOW: the whole
        line after /C in one more pair (installer-mends im8 runs it). */
-    const look = m.match(/nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/C ""\$SYSDIR\\tasklist\.exe" [^`]*""`/g) || [];
-    const scope = /StrCpy \$R5 `\/FI "USERNAME eq %USERNAME%" `\s+\$\{If\} \$installMode == "all"\s+StrCpy \$R5 ""\s+\$\{EndIf\}/.test(m);
+    const look = m.match(/nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\tasklist\.exe" [^`]*""`/g) || [];
+    const scope = /StrCpy \$R5 `\/FI "USERNAME eq \$etiudaAccount" `\s+\$\{If\} \$installMode == "all"\s+\$\{OrIf\} \$etiudaAccount == ""\s+StrCpy \$R5 ""\s+\$\{EndIf\}/.test(m);
     /* WAS: two tasklist lines, any session's and this account's own. NOW: three, the second another account's (13i), the third
        this account's own. */
     const sees = look.length === 3 && look[0].indexOf('"$SYSDIR\\tasklist.exe" $R5/FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1
-      && look[1].indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME ne %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1
-      && look[2].indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1;
+      && look[1].indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME ne $etiudaAccount" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1
+      && look[2].indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME eq $etiudaAccount" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}"') > -1;
     const ownAt = look[2] ? m.indexOf(look[2]) : -1, close = m.indexOf("--update-close"), kill = m.indexOf('"$SYSDIR\\taskkill.exe"');
     const onlyOwn = ownAt > -1 && close > ownAt && kill > close
       && /Pop \$R8\s+\$\{If\} \$R8 == 0\s+\$\{If\} \$\{FileExists\}/.test(m.slice(ownAt))
-      && /"\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq %USERNAME%"/.test(m) && (m.match(/taskkill/g) || []).length === 1;
-    const skips = /\$\{Else\}\s+StrCpy \$R7 20\s+\$\{EndIf\}/.test(m.slice(kill));
+      && /"\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq \$etiudaAccount"/.test(m) && (m.match(/taskkill/g) || []).length === 1;
+    const skips = /\$\{Else\}\s+StrCpy \$R7 20\s+\$\{If\} \$installMode == "all"\s+StrCpy \$R4 "other"\s+\$\{EndIf\}\s+\$\{EndIf\}/.test(m.slice(kill));
     const regs = /^\s*Push \$R5\r?\n/.test(m) && /Pop \$R5\s*$/.test(m);
     return scope && sees && onlyOwn && skips && regs;
   };
   ok(closeCheck(NSH), "13c the close check sees a copy open in any session of an all-users install and ends another person's"
-    + " never: the close request goes to this account's copy alone, and with none of its own open a silent run ends 1618 at once");
-  ok(!closeCheck(NSH.replace(/(\$\{If\} \$installMode == "all"\s+)StrCpy \$R5 ""/, "$1StrCpy $R5 $R5")), "13c control: the all-users install still looking in one account reads red");
-  ok(!closeCheck(NSH.replace('"$SYSDIR\\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq %USERNAME%"', '"$SYSDIR\\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}"')),
+    + " never: the close request goes to this account's copy alone, and with none of its own open a silent run ends at once");
+  ok(!closeCheck(NSH.replace(/(\$\{If\} \$installMode == "all"\s+\$\{OrIf\} \$etiudaAccount == ""\s+)StrCpy \$R5 ""/, "$1StrCpy $R5 $R5")), "13c control: the all-users install still looking in one account reads red");
+  ok(!closeCheck(NSH.replace('"$SYSDIR\\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq $etiudaAccount"', '"$SYSDIR\\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}"')),
     "13c control: the close request sent to every account's copy reads red");
-  ok(!closeCheck(NSH.replace(/\$\{Else\}(\s+)StrCpy \$R7 20(\s+\$\{EndIf\})/, "${Else}$1Nop$2")), "13c control: waiting on another person's copy reads red");
+  ok(!closeCheck(NSH.replace(/\$\{Else\}(\s+)StrCpy \$R7 20(\s+\$\{If\})/, "${Else}$1Nop$2")), "13c control: waiting on another person's copy reads red");
 
   /* 13i. Another account's copy is looked for before anything is closed. At the base the close request, the USERNAME-filtered
      taskkill and the program's own wait all came first, and the refusal for another account's copy after them: a person's open
      work was closed for an install that then ended 1618. Now, in an all-users install, the look comes first and a copy found
-     goes straight to the box or the 1618, with the person's own copy still open; the sentence the box says is unchanged (1152b). */
+     goes straight to the box or the 30, with the person's own copy still open; the sentence the box says is unchanged (1152b). */
   const otherFirst = text => {
     const m = macro(text, "customCheckAppRunning").split(/\r?\n/).map(l => l.trim().replace(/\s+[#;] ?plant:\S+$/, "")).filter(l => l && !/^[#;]/.test(l)).join("\n");
-    const block = /\$\{If\} \$R7 == 0\n\$\{If\} \$installMode == "all"\nnsExec::Exec `"\$SYSDIR\\cmd\.exe" \/C ""\$SYSDIR\\tasklist\.exe" \/FI "USERNAME ne %USERNAME%" \/FI "IMAGENAME eq \$\{APP_EXECUTABLE_FILENAME\}" \/FO CSV \/NH \| "\$SYSDIR\\findstr\.exe" \/B \/I \/C:"\\"\$\{APP_EXECUTABLE_FILENAME\}\\"""`\nPop \$R8\n\$\{If\} \$R8 == 0\nStrCpy \$R7 20\n\$\{EndIf\}\n\$\{EndIf\}\n\$\{EndIf\}\n\$\{If\} \$R7 == 0\nDetailPrint "\$R6"\n/.exec(m);
+    const block = /\$\{If\} \$R7 == 0\n\$\{If\} \$installMode == "all"\nnsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\tasklist\.exe" \/FI "USERNAME ne \$etiudaAccount" \/FI "IMAGENAME eq \$\{APP_EXECUTABLE_FILENAME\}" \/FO CSV \/NH \| "\$SYSDIR\\findstr\.exe" \/B \/I \/C:"\\"\$\{APP_EXECUTABLE_FILENAME\}\\"""`\nPop \$R8\n\$\{If\} \$R8 == 0\nStrCpy \$R7 20\nStrCpy \$R4 "other"\n\$\{EndIf\}\n\$\{EndIf\}\n\$\{EndIf\}\n\$\{If\} \$R7 == 0\nDetailPrint "\$R6"\n/.exec(m);
     if (!block) return false;
-    const at = block.index, closing = [m.indexOf("--update-close"), m.indexOf('"$SYSDIR\\taskkill.exe"'), m.indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME eq %USERNAME%"')];
-    return closing.every(i => i > at) && (m.match(/USERNAME ne %USERNAME%/g) || []).length === 1;
+    const at = block.index, closing = [m.indexOf("--update-close"), m.indexOf('"$SYSDIR\\taskkill.exe"'), m.indexOf('"$SYSDIR\\tasklist.exe" /FI "USERNAME eq $etiudaAccount"')];
+    return closing.every(i => i > at) && (m.match(/USERNAME ne \$etiudaAccount/g) || []).length === 1;
   };
   ok(otherFirst(NSH), "13i an all-users install looks for another account's copy before it asks or closes anything, and one found ends the run at the box or"
-    + " the 1618 with this account's own copy still open");
-  const lines13i = NSH.split("\n"), ne13i = lines13i.findIndex(l => l.indexOf("USERNAME ne %USERNAME%") > -1), plant13i = lines13i.findIndex(l => l.indexOf("plant:other-account-first") > -1);
+    + " the 30 with this account's own copy still open");
+  const lines13i = NSH.split("\n"), ne13i = lines13i.findIndex(l => l.indexOf("USERNAME ne $etiudaAccount") > -1), plant13i = lines13i.findIndex(l => l.indexOf("plant:other-account-first") > -1);
   ok(ne13i > -1 && plant13i === ne13i && !otherFirst(lines13i.filter((l, i) => i !== plant13i).join("\n")), "13i control: plant:other-account-first lifted reads red");
-  ok(!otherFirst(NSH.replace(/(USERNAME )ne( %USERNAME%" \/FI "IMAGENAME eq)/, "$1eq$2")), "13i control: the look for this account's own copy in its place reads red");
+  ok(!otherFirst(NSH.replace(/(USERNAME )ne( \$etiudaAccount" \/FI "IMAGENAME eq)/, "$1eq$2")), "13i control: the look for this account's own copy in its place reads red");
   ok(!otherFirst(NSH.replace(/(USERNAME ne [^\n]*\n\s*Pop \$R8\n\s*\$\{If\} \$R8 == 0\n\s*)StrCpy \$R7 20/, "$1Nop")), "13i control: a copy found and nothing ended reads red");
   {
     /* The look moved to the foot of the loop, after the close, reads red: the base's order. */
-    const nsx = NSH.split("\n"), a = nsx.findIndex(l => l.indexOf("USERNAME ne %USERNAME%") > -1);
-    const head = a - 2, tail = a + 6;
+    const nsx = NSH.split("\n"), a = nsx.findIndex(l => l.indexOf("USERNAME ne $etiudaAccount") > -1);
+    const head = a - 2, tail = a + 7;
     const moved = nsx.slice(0, head).concat(nsx.slice(tail + 1)), at = moved.findIndex(l => /^\s*IntOp \$R7 \$R7 \+ 1$/.test(l));
     ok(a > -1 && at > -1 && !otherFirst(moved.slice(0, at).concat(nsx.slice(head, tail + 1), moved.slice(at)).join("\n")),
       "13i control: the look moved after the close reads red");
@@ -1040,7 +1041,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const linkArm = link > -1 ? b.slice(link, b.indexOf("${EndIf}", link)) : [];
     const root = b.indexOf("StrLen $R1 $R0") > -1 && b.indexOf("StrLen $R1 $R0") < attr && b.includes("${If} $R1 < 4");
     const recurse = b.filter(l => /^Call\b/.test(l));
-    const callers = [macro(nsh, "customRemoveFiles"), macro(nsh, "customUnInstall"), macro(nsh, "etiudaDeskDataClear")].join("\n");
+    const callers = [macro(nsh, "customRemoveFiles"), macro(nsh, "customUnInstall"), macro(nsh, "etiudaDeskDataClear"), macro(nsh, "etiudaUpdatesClear")].join("\n");
     return attr === b.indexOf("${If} $R1 = -1") - 1 && attr > -1 && link > attr && dir > link && find > dir && root
       && linkArm.includes("RMDir $R0") && linkArm.includes("Delete $R0") && linkArm.includes("Goto etiudaTreeDone") && !linkArm.some(l => /\/r\b|FindFirst/.test(l))
       && recurse.length === 1 && recurse[0] === "Call ${ETIUDA_REMOVE_TREE}" && b.slice(find).includes("RMDir $R0")
@@ -1102,6 +1103,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     + JSON.stringify({ live: flagSets(T, NSH), passDefines, ownDataFlagPatched: status.ownDataFlagPatched }));
   ok(flagSets(T, NSH.replace(/!define ETIUDA_OWN_DELETE_APP_DATA\b/, "!define ETIUDA_OWN_DELETE_APP_DATA_GONE")) === 2,
     "14e control: the define gone from the hook file, the template's reading compiles again and reads red");
+  ok(status.waitsOutsidePatched === true, "14g the uninstaller that waits for its elevated copy stands outside the install, whose folder could not go otherwise");
 }
 
 /* ---- 15. the NSIS that compiles the installer, read without fetching it ------------------------ */
@@ -1226,7 +1228,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const noWrite = at(s, "!ifmacrodef etiudaSwap") > -1 && beforeSwap.indexOf("SetOutPath $INSTDIR") < 0;
     const cancel = /\n\s*AbortExtract7za:\n\s*SetErrorLevel 1618\n!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n!endif\n\s*Quit\b/.test(x);
     const retry = /"\$\(appCannotBeClosed\)" \/SD IDCANCEL IDCANCEL AbortExtract7za[\s\S]*?\n!ifmacrodef etiudaStageAbort\n\s*StrCpy \$R1 0\n\s*Goto RetryExtract7za\n!endif\n\s*RMDir \/r "\$PLUGINSDIR\\7z-out"\n/.test(x);
-    const close = /!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n\s*!endif\n\s*SetErrorLevel 1618\n\s*Quit\b/.test(macro(nsh, "customCheckAppRunning"));
+    const close = ["31", "30"].every(c => new RegExp("!ifmacrodef etiudaStageAbort\\n\\s*!insertmacro etiudaStageAbort\\n\\s*!endif\\n\\s*SetErrorLevel " + c + "\\b[^\\n]*\\n\\s*Quit\\b").test(macro(nsh, "customCheckAppRunning")));
     return noWrite && cancel && retry && close;
   };
   ok(untouched(S, X, NSH), "16c nothing writes the install folder before the swap, and the three ways out before it (Cancel on a locked"
@@ -1236,7 +1238,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16c control: Cancel on a locked extract leaving the stage reads red");
   ok(!untouched(S, X.replace(/\n!ifmacrodef etiudaStageAbort\n\s*StrCpy \$R1 0\n\s*Goto RetryExtract7za\n!endif/, ""), NSH),
     "16c control: Retry falling through to the in-place overwrite that ignores errors reads red");
-  ok(!untouched(S, X, NSH.replace(/(\n\s*)!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n\s*!endif(\n\s*SetErrorLevel 1618)/, "$2")),
+  ok(!untouched(S, X, NSH.replace(/(\n\s*)!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n\s*!endif(\n\s*SetErrorLevel 31)/, "$2")),
     "16c control: the app still open leaving the stage reads red");
   const onlyStage = nsh => {
     const ab = code(macro(nsh, "etiudaStageAbort"));
@@ -1244,13 +1246,13 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const b = code(macro(nsh, "etiudaStageBegin"));
     const touched = (b.match(/\b(RMDir|Delete|Rename|CopyFiles)\b[^\n]*|!insertmacro etiudaRemoveTree [^\n]*/g) || []).sort();
     /* The stage and the copy aside go by the walk that never enters a link (repair 10); 14b holds that no RMDir /r is left. */
-    return gone.length === 3 && gone[0] === "!insertmacro etiudaRemoveTree \"$etiudaStage\"" && gone.slice(1).every(l => l.indexOf("$LOCALAPPDATA\\") > -1)
+    return gone.length === 1 && gone[0] === "!insertmacro etiudaRemoveTree \"$etiudaStage\""
       /* Was: the stage's start also removed the copy aside whole. Now it is cleared by its own list at the swap (installer-mends im1d). */
       && JSON.stringify(touched) === JSON.stringify(["!insertmacro etiudaRemoveTree \"$etiudaStage\"", "RMDir \"$etiudaBase\""])
       && (b.match(/!insertmacro etiudaRenameRetry [^\n]*/g) || []).join() === "!insertmacro etiudaRenameRetry \"$etiudaAside\" \"$etiudaBase\"";
   };
   /* (The older copy's move back, and when the copy aside may go, are replayed in 16m.) */
-  ok(onlyStage(NSH), "16c taking the stage back removes the stage and the updater's setup copy and nothing else, and the stage's start"
+  ok(onlyStage(NSH), "16c taking the stage back removes the stage and nothing else, and the stage's start"
     + " clears only what an earlier run left beside the folder, after moving an older copy back where a swap was cut short");
   ok(!onlyStage(NSH.replace("    SetOutPath $PLUGINSDIR\n    !insertmacro etiudaRemoveTree \"$etiudaStage\"", "    SetOutPath $PLUGINSDIR\n    !insertmacro etiudaRemoveTree \"$INSTDIR\"")),
     "16c control: taking the stage back by removing the install folder reads red");
@@ -1815,10 +1817,10 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      program, and the taskkill after it closes the copy by its process; a script without UAC.nsh, or without the stage's names, is unchanged. */
   const closeSeg = nsh => {
     const m = code(macro(nsh, "customCheckAppRunning"));
-    const own = at(m, "/FI \"USERNAME eq %USERNAME%\" /FI \"IMAGENAME eq");
+    const own = at(m, "/FI \"USERNAME eq $etiudaAccount\" /FI \"IMAGENAME eq");
     const from = own < 0 ? -1 : m.indexOf("${If} ${FileExists} \"$INSTDIR\\${APP_EXECUTABLE_FILENAME}\"", own);
     /* WAS: /C "$SYSDIR\taskkill.exe". NOW: /C ""$SYSDIR\taskkill.exe" ...", the pair cmd.exe takes away (installer-mends im8). */
-    const to2 = m.indexOf("nsExec::Exec `\"$SYSDIR\\cmd.exe\" /C \"\"$SYSDIR\\taskkill.exe\"", from);
+    const to2 = m.indexOf("nsExec::Exec `\"$SYSDIR\\cmd.exe\" /D /C \"\"$SYSDIR\\taskkill.exe\"", from);
     return from > -1 && to2 > from ? m.slice(from, to2) : "";
   };
   const closesThrough = nsh => {

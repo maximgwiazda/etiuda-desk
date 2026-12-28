@@ -2778,7 +2778,7 @@ try {
     "./sync/store.cjs",
     /* Its sync: node:crypto, node:fs and node:path over the store's own mirror; no window, screen, clipboard or key. */
     "./sync/sync.cjs",
-    "./win-proxy.cjs", "./policy-read.cjs", "./proxy-net.cjs", "./page-watch.cjs", "./clip-suggest.cjs", "./desk-ai.cjs", "./desk-reset.cjs", "./picker-host.cjs", "./tray.cjs", "./embed/suggest.cjs", "./core.cjs", "./relay/channel.cjs", "./relay/blob.cjs", "./blob.cjs"];
+    "./win-proxy.cjs", "./policy-read.cjs", "./proxy-net.cjs", "./page-watch.cjs", "./clip-suggest.cjs", "./desk-ai.cjs", "./desk-reset.cjs", "./picker-host.cjs", "./tray.cjs", "./updates/note.cjs", "./updates/updates.cjs", "./note.cjs", "./embed/suggest.cjs", "./core.cjs", "./relay/channel.cjs", "./relay/blob.cjs", "./blob.cjs"];
   /* 5c AS A JUDGEMENT OF A TEXT, so a planted copy can be judged the same way. WIDENED:
  win-proxy.cjs reads Windows' proxy again without waiting (execFile), so two
      files now take execFile beside execFileSync and there are three asynchronous calls (the caret's two and win-proxy's one).
@@ -2821,12 +2821,16 @@ try {
     /* THE CARET HELPER'S CALLS, execFile in main.js alone: its program is `tool`, bound only to caretTool(), whose two
        places are caret.exe beside the asar and in build/, and its name is mentioned once in the require and once per call.
        WIDENED by exactly one call, the selection's (Quick replies on the
-       selection): with the two widenings above that is five asynchronous calls. NARROWED by one:
+       selection): with the two widenings above that is five asynchronous calls. WIDENED by one, the update helper's: its place is
+       pinned like the caret's, and `spawn` is named twice, in the require and where shell/updates/updates.cjs is handed it to start the
+       helper's copy, and never called here. NARROWED by one:
        the window in front is read by the selection's own call, so four calls, two bindings of tool, caretTool named three times. */
     const asyncMentions = (shellBare.match(/\bexecFile\b/g) || []).length - guardAsync, asyncCalls = (shellBare.match(/\bexecFile\s*\(/g) || []).length;
     const toolBinds = shellCode.match(/\bconst tool=caretTool\(\);/g) || [], toolNames = (shellBare.match(/\btool\b/g) || []).length;
     const caretToolNames = (shellBare.match(/\bcaretTool\b/g) || []).length;
     const caretPlaces = /function caretTool\(\)\{if\(process\.platform!=="win32"\)return null;const at=app\.isPackaged\?path\.join\(process\.resourcesPath,"caret\.exe"\):path\.join\(__dirname,"\.\.","dist","\.caret","caret\.exe"\);return fs\.existsSync\(at\)\?at:null\}/.test(shellCode);
+    const helperPinned = /function updateHelper\(\)\{return app\.isPackaged\?path\.join\(process\.resourcesPath,"update-helper\.exe"\):path\.join\(__dirname,"\.\.","dist","\.caret","update-helper\.exe"\)\}/.test(shellCode)
+      && (shellBare.match(/\bspawn\b/g) || []).length === 3 && /,ask:updateAsk,spawn,words:/.test(shellCode) && /\bo\.spawn\(helper,\["run",plan\],/.test(shellCode);
     const loaders = shellBare.match(/\bimport\s*\(|\bprocess\s*\.\s*(?:binding|_linkedBinding|dlopen)\b|\bcreateRequire\b|\bmodule\s*\.\s*require\b|\brequire\s*\.\s*(?:cache|main)\b/g) || [];
     const cpNames = cps.map(m => m[1].split(",").map(x => x.trim()).sort().join(","));
     const winCalls = (winSrc.match(/\bexecFile\s*\(/g) || []).length, winPinned = winCalls === 1 && /\bexecFile\s*\(\s*REG_TOOL\b/.test(winSrc);
@@ -2836,7 +2840,7 @@ try {
     const psTool = (shellCode.match(/\b(?:execFileSync|execFile)\(POWERSHELL,policyRead\.ARGS,regOpts\(/g) || []).length === 2 && (shellCode.match(/\b(?:execFileSync|execFile)\(POWERSHELL\b/g) || []).length === 2
       && /\bconst POWERSHELL="C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1\.0\\\\powershell\.exe"/.test(shellCode) && shellCode.includes("const{POWERSHELL}=policyRead;");
     const policyPinned = mainRegLater === 2 && /\bexecFile\s*\(\s*REG_TOOL\s*,\s*\[\s*"query"\s*,\s*policyRead\.ABOVE\s*\]/.test(outside) && /\bexecFile\s*\(\s*REG_TOOL\s*,\s*\[\s*"export"\s*,\s*POLICY_KEY\s*,/.test(outside);
-    return { ok: reqs.length > 0 && strange.length === 0 && cps.length === cpRequires && cpNames.every(n => n === "execFileSync" || n === "execFile,execFileSync") && cpNames.filter(n => n !== "execFileSync").length === 2 && asyncCalls === 6 && asyncMentions === asyncCalls + 2 && toolBinds.length === 2 && caretPlaces && caretToolNames === 3 && toolNames === toolBinds.length * 3 && programs.length > 0 && programs.every(p => (p === "REG_TOOL" && regTool) || (p === "POWERSHELL" && psTool) || p === "tool" /* Linux alone: the four ruled questions to the session bus (BUS_ASKED), none about a window's contents, the screen, the clipboard or a key */ || (p === "BUS_TOOL" && busTool && busRuled)) && cpRequires === 2 && runMentions === runCalls + cpRequires && loaders.length === 0 && winPinned && policyPinned,
+    return { ok: reqs.length > 0 && strange.length === 0 && cps.length === cpRequires && cpNames.every(n => n === "execFileSync" || n === "execFile,execFileSync" || n === "execFile,execFileSync,spawn") && cpNames.filter(n => n !== "execFileSync").length === 2 && asyncCalls === 7 && helperPinned && asyncMentions === asyncCalls + 2 && toolBinds.length === 2 && caretPlaces && caretToolNames === 3 && toolNames === toolBinds.length * 3 && programs.length > 0 && programs.every(p => (p === "REG_TOOL" && regTool) || (p === "POWERSHELL" && psTool) || p === "tool" || (p === "updateHelper(" && helperPinned) /* Linux alone: the four ruled questions to the session bus (BUS_ASKED), none about a window's contents, the screen, the clipboard or a key */ || (p === "BUS_TOOL" && busTool && busRuled)) && cpRequires === 2 && runMentions === runCalls + cpRequires && loaders.length === 0 && winPinned && policyPinned,
       say: "5c the shell loads no module and runs no program it did not have (every one is read against the must-hold before it joins): " + (strange.join(", ") || reqs.length + " requires known") + "; " + (cp ? cp[1].trim() : "no child_process") + " runs " + (programs.join(", ") || "nothing") + "; the session bus asked " + busAsked.length + " question(s)" + (busRuled ? ", the four ruled" : ", NOT the four ruled") + "; child_process required " + cpRequires + " time(s), its name mentioned " + runMentions + " time(s) for " + runCalls + " call(s)" + (loaders.length ? "; other loaders " + loaders.join(", ") : "") + "; win-proxy's execFile call(s) " + winCalls + (winPinned ? " to REG_TOOL" : " NOT PINNED to REG_TOOL")
         + "; main.js's REG_TOOL execFile call(s) " + mainRegLater + (policyPinned ? " exporting POLICY_KEY" : " NOT PINNED to exporting POLICY_KEY") };
   };
@@ -2903,7 +2907,7 @@ try {
   const pressedValues = [...new Set(pressed.map(k => /^VK_\w+$/.test(k) ? vk[k] : NaN))].sort((a, b) => a - b);
   const builder = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
   const builds = /path\.resolve\(__dirname, "shell", "caret\.cs"\)/.test(builder) && /"-noconfig"/.test(builder) && /"-r:System\.dll"/.test(builder)
-    && /"-r:UIAutomationClient\.dll", "-r:UIAutomationTypes\.dll"/.test(builder) && (builder.match(/"-r:[^"]+"/g) || []).length === 3;
+    && /"-r:UIAutomationClient\.dll", "-r:UIAutomationTypes\.dll"/.test(builder) && (builder.slice(0, builder.indexOf('"shell", "caret.cs"')).match(/"-r:[^"]+"/g) || []).length === 3;
   /* WIDENED for Quick replies on the selection:
      the helper reads the focused control's selected text through UI Automation. Exactly that is added:
      three usings (System.Text, System.Windows.Automation and its .Text), the two UI Automation client libraries at the

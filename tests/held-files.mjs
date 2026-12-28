@@ -661,6 +661,21 @@ async function tabsLeg() {
   const unsealed = f => { try { return JSON.parse(Buffer.from(Buffer.from(fs.readFileSync(f)).map(b => b ^ 0x5a)).toString("utf8")); } catch { return null; } };
   const inTyping = ud => Object.keys(((unsealed(path.join(ud, "typing.json")) || {}).typing || {}).facts || {}).sort().join();
   const open1 = r => r.closed === false && r.closes === 0, shut1 = r => r.closed === true && r.closes === 1;
+  /* Held at the start, then read by a seal that could not be written: the typing read waits for a page, and the file with it. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    fs.writeFileSync(at, Buffer.from(Buffer.from(JSON.stringify({ v: 1, windows: [{ id: 1, tabs: [{ id: "t1", pax: "earlier" }], activeTabId: "t1", typing: { editors: [], facts: { one: "earlier" } } }] })).map(b => b ^ 0x5a)));
+    const was = bytesOf(at);
+    hold(at);
+    const S = desk(ud);
+    says(S, { two: "since" }, "t2");
+    release();
+    hold(at, "EPERM", Infinity, ["renameSync"]);
+    const wrote = S.T.write();
+    release();
+    const read = /"one":"earlier"/.test(String(S.T.pend()));
+    says(S, { two: "since" }, "t2");
+    const stands = fs.existsSync(at) && bytesOf(at) === was, again = S.T.write(), sealed = JSON.stringify(unsealed(at));
+    check(wrote === false && read && stands && again === true && /"one":"earlier"/.test(sealed), "a page's word leaves the tabs' file while the typing read from it waits for a page: " + brief({ wrote, read, stands, again })); }
   { const ud = scratch("tabs"), at = path.join(ud, "typing.json");
     fs.writeFileSync(at, Buffer.from(Buffer.from(JSON.stringify({ v: 1, who: WHO_A, typing: { editors: [], facts: { one: "earlier" } } })).map(b => b ^ 0x5a)));
     const was = bytesOf(at);
@@ -705,11 +720,45 @@ async function tabsLeg() {
     + " e = { prevented: false, preventDefault() { this.prevented = true; } }, held = closeHeld(w, e); clearTimeout(w.etiudaCloseWait); return { held, hid: w.hides, asks: w.sent.filter(c => c === \"etiuda:ask-close\").length }; };"
     + " __test.T.confirm = () => typeof confirmUpdateLoss === \"function\" && confirmUpdateLoss(); __test.T.forgetLoss = () => typeof forgetUpdateLoss === \"function\" && forgetUpdateLoss(); __test.T.tell = () => tellSignin(); __test.T.leaving = () => { quitting = true; }; __test.T.leave = () => signinLeave({ held: null }, null);";
   const setup = (ud, works = true, main) => { const S = boot(ud, { main, tail: asking }); S.ask("etiuda:desk"); S.T.seated(works); S.T.whose(works ? WHO_A : ""); S.ask("etiuda:session", "get", "eSessionTabs"); S.T.typingBack(); return S; };
+  /* From a Restart to its end the program may be left as ever, with no question: the setup then finds it closed. */
+  { const more2 = " __test.T.preparing = on => { updatePreparing = () => on; theWindow = win; }; __test.T.pressed = () => { let asked = 0; signinApart = () => false; caretSelection = () => { asked++; return new Promise(() => {}); }; pickToggle(); return asked; };"
+      + " __test.T.quitting = () => { setQuitOnClose(false); const w = { gone: false, webContents: { id: 7, send() {} }, isDestroyed() { return this.gone; }, hide() {}, show() {}, focus() {}, close() { const e = { stop: false, preventDefault() { this.stop = true; } }; if (!closeHeld(this, e)) this.gone = true; clearTimeout(this.etiudaCloseWait); } }; theWindow = w; trayQuit(); return w; };";
+    const begin = ud => { const S = boot(ud, { tail: asking + more2 }); S.ask("etiuda:desk"); S.T.seated(true); S.T.whose(WHO_A); S.ask("etiuda:session", "get", "eSessionTabs"); S.T.typingBack(); says(S, { one: "typed" }, "t1"); S.T.preparing(true); return S; };
+    const ud = scratch("tabs"), S = begin(ud), quit = S.T.press({ etiudaQuitAsked: true });
+    await rest(50);
+    const shut = S.T.win().closes, S2 = begin(scratch("tabs")), close = S2.T.press({}, true);
+    await rest(50);
+    const shut2 = S2.T.win().closes, ud3 = scratch("tabs"), S3 = begin(ud3);
+    fs.writeFileSync(path.join(ud3, "typing.json"), "held"); hold(path.join(ud3, "typing.json"), "EPERM", Infinity, ["renameSync"]);
+    S3.T.press({ etiudaQuitAsked: true });
+    await rest(50);
+    const stays = S3.T.win().closes;
+    release();
+    const S4 = begin(scratch("tabs")), own = S4.T.press({ etiudaInstallerClose: true }), ends = S4.T.press({ etiudaSessionEnd: true }), stay = S4.T.press({});
+    await rest(50);
+    const shut4 = S4.T.win().closes;
+    check(stay.held && stay.hid === 0 && stay.asks === 0 && shut4 === 1 && own.held === false && ends.held === false, "while an update is made ready no close is a stay in the tray, which would leave the setup its files in use: " + brief({ stay, shut4, own, ends }));
+    const S5 = begin(scratch("tabs")), left = S5.T.quitting();
+    await rest(50);
+    if (left.gone) S5.on["window-all-closed"]();
+    check(left.gone && S5.quits.length === 1, "under the cover the tray's Quit is the one way out, and the program ends: " + brief({ gone: left.gone, quits: S5.quits.length }));
+    check(quit.asks === 0 && shut === 1 && inTyping(ud) === "one" && close.asks === 0 && close.hid === 0 && shut2 === 1 && stays === 0,
+      "while an update is made ready a quit or a close asks nothing and keeps what is typed: " + brief({ quit, shut, kept: inTyping(ud), close, shut2, stays }));
+    const during = S.T.pressed();
+    S.T.preparing(false);
+    check(during === 0 && S.T.pressed() === 1, "while an update is made ready quick replies do not open: " + brief({ during })); }
   /* The page's answer to being asked for its session; a shell that asked nothing has no handler for it. */
   const pageSaid = S => { try { S.ask("etiuda:session-said"); } catch { /* nothing asked */ } };
   const answered = S => { S.T.setup(); pageSaid(S); return S.T.win(); };
   const still = r => r.held === true && r.hid === 0 && r.asks === 0;
   const typingHeld = ud => { const at = path.join(ud, "typing.json"); fs.writeFileSync(at, "held"); hold(at); return at; };
+  /* Its helper gone, the setup would close a program nobody opens again: its request and the closes of the window are refused, and the tray's Quit is not. */
+  { const refusing = "\nupdatesMade = { state: () => ({ is: \"preparing\" }), refuses: () => true }; __test.T.ends = () => { updatesMade.refuses = () => false; };";
+    const S6 = boot(scratch("tabs"), { tail: asking + refusing }); S6.ask("etiuda:desk"); S6.T.seated(true); S6.T.whose(WHO_A); S6.ask("etiuda:session", "get", "eSessionTabs"); S6.T.typingBack();
+    S6.T.setup(); pageSaid(S6); const no1 = S6.T.press({}), no2 = S6.T.press({}, true); await rest(50);
+    const kept6 = S6.T.win(); S6.T.press({ etiudaQuitAsked: true }); await rest(50); const quits6 = S6.T.win().closes;
+    S6.T.ends(); S6.T.setup(); pageSaid(S6); const after6 = S6.T.win().closes;
+    check(kept6.closes === 0 && kept6.asked === 0 && still(no1) && still(no2) && quits6 === 1 && after6 === 2, "a setup whose helper has gone is refused its close, the tray's Quit goes on, and past the refusal closing works: " + brief({ kept6, no1, no2, quits6, after6 })); }
   { const ud = scratch("tabs");
     typingHeld(ud);
     const S = setup(ud, true, MAIN.replace("const UPDATE_HELD_MS = 5000", "const UPDATE_HELD_MS = 300"));
@@ -965,9 +1014,7 @@ function historyLeg() {
 async function storesLeg() {
   const more = "\n__test.T.window = () => readWindowMeta(); __test.T.patchWindow = o => patchWindowMeta(o); __test.T.windowAt = () => windowFile();"
     + "\n__test.T.leaveAdd = x => resetLeaveAdd(x); __test.T.leaves = () => resetLeaveRead(); __test.T.leaveAt = () => resetLeaveFile();"
-    + "\n__test.T.boxKept = s => statsBoxKept(s); __test.T.named = () => statsNamedLast(); __test.T.teamFile = n => deskTeamFile(n);"
-    + "\n__test.T.look = () => lookForNote(() => null); __test.T.note = (n, order) => { readNote = b => ({ note: JSON.parse(Buffer.from(b).toString(\"utf8\")) }); fetchNote = async () => Buffer.from(JSON.stringify(n)); keepNote = (a, b) => { __test.weighed = b; return \"taken\"; };"
-    + " engineVersion = () => \"1.0.0\"; engineBuilt = () => \"2026-01-01\"; }; __test.T.noteAt = () => path.join(app.getPath(\"userData\"), NOTE_FILE);";
+    + "\n__test.T.boxKept = s => statsBoxKept(s); __test.T.named = () => statsNamedLast(); __test.T.teamFile = n => deskTeamFile(n);";
   const desk = ud => { const S = boot(ud, { tail: more }); S.ask("etiuda:desk"); S.T.branchIdentity(true); return S; };
   { const ud = scratch("stores"), S = desk(ud), at = S.T.windowAt(), T = desk(ud);
     S.T.patchWindow({ size: 125, trayNotes: false });
@@ -1013,16 +1060,6 @@ async function storesLeg() {
     release();
     const kept = [at, leave, named].map((f, i) => asideOf(f).join() === was[i]);
     check(kept.join() === "true,true,true", "a store that never reads is kept aside before anything is written in its place: " + brief({ threw, kept })); }
-  { const ud = scratch("stores"), S = desk(ud), note = { version: "9.0.0", released: "2026-12-01", serial: 5 };
-    S.T.note(note);
-    const at = S.T.noteAt();
-    fs.writeFileSync(at, JSON.stringify(Object.assign({}, note, { serial: 9 })));
-    const was = bytesOf(at);
-    hold(at);
-    const look = await S.T.look(), whole = bytesOf(at) === was;
-    release();
-    await S.T.look();
-    check(look === "failed" && whole && S.X.weighed && S.X.weighed.serial === 9, "a version note held is not replaced by one it was not weighed against: " + brief({ look, whole, weighed: S.X.weighed && S.X.weighed.serial })); }
 }
 
 /* ---- a Reset finished at the start ---- */
@@ -1161,6 +1198,12 @@ async function plantLegs() {
     ["typed-now-first", "tabs", "typingJoin(now ? JSON.parse(now) : null, late.typing)", "typingJoin(late.typing, now ? JSON.parse(now) : null)", "a newer draft typed while the tabs' file was held"],
     ["update-last", "tabs", "setupClosing.has(id)", "false", "what a page says while closing for the installer"],
     ["tabs-typing-first", "tabs", "typingKept === typingHeld()", "true", "the tabs' file goes once typing.json holds"],
+    ["tabs-unread", "tabs", "savedTabsLate(true)", "savedTabsLate(false)", "a page's word leaves the tabs' file while"],
+    ["update-quits", "tabs", "updatePreparing()", "false", "while an update is made ready no close is a stay"],
+    ["update-refuses-ask", "tabs", "updateRefuses(true)", "false", "a setup whose helper has gone"],
+    ["update-refuses-close", "tabs", "!updateRefuses()", "true", "a setup whose helper has gone"],
+    ["update-quits-tray", "tabs", "handleUpdateClose(null, updateLossStands()).closed", "true", "under the cover the tray's Quit"],
+    ["update-no-picker", "tabs", "updatePreparing()", "false", "while an update is made ready quick replies"],
     ["update-quitting", "tabs", " || quitting", "", "a setup's request while the program is leaving"],
     ["tabs-unmark", "tabs", "if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false;", "", "a quit keeps what is open over conversations read and not removed"],
     ["tabs-note-stays", "tabs", "if (!tabsSpend()) return;", "tabsSpend();", "the note saying whose copy it is goes only once"],

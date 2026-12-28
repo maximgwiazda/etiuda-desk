@@ -1063,7 +1063,7 @@ try {
         globalThis.addEventListener = () => {};
         globalThis.removeEventListener = () => {};
         window.E_HOST = { teamJoin: (...a) => { asked.push(a.slice(0, 2)); if (a[0] === "newer-seen" && a[1] === T) state = "seen"; return Promise.resolve(view()); },
-          onTeamJoin: fn => { took = fn; }, updateState: () => ({ offer: "", look: "" }), onUpdate: fn => { offered = fn; }, openUpdatePage: () => { opened++; } };
+          onTeamJoin: fn => { took = fn; }, updateState: () => ({ is: "unchecked" }), onUpdate: fn => { offered = fn; }, openUpdatePage: () => { opened++; } };
         const HK = await import(MOD("hooks.js"));
         HK.hooks.render = () => {};
         const ST = await import(MOD("storage.js")), TJ = await import(MOD("team-join.js")), UO = await import(MOD("update-offer.js"));
@@ -1079,7 +1079,7 @@ try {
         took(view());
         got.once = all().length;
         /* The version note is read after the notice is up: the button comes with its address. */
-        if (offered) offered({ offer: "9.9.9", look: "read" });
+        if (offered) offered({ is: "out", version: "9.9.9" });
         got.offered = all().length + ":" + labels().join("|");
         state = "gone";
         took(view());

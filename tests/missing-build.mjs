@@ -153,7 +153,7 @@ function loadShell(appDir) {
     own[n] = m.exports;
     const body = fs.readFileSync(n, 'utf8');
     new Function('require', 'module', 'exports', '__dirname', '__filename', body)(
-      fakeRequire, m, m.exports, path.dirname(n), n);
+      x => fakeRequire(/^\.\.?\//.test(x) ? path.join(path.dirname(n), x) : x), m, m.exports, path.dirname(n), n);
     return m.exports;
   }
   const main = path.join(shellDir, 'main.js');

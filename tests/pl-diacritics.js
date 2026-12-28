@@ -162,6 +162,9 @@ const ALLOWED_IN = [
   /* 2026-11-13. A managed computer's shared line (decision 49) says "inna osoba", the nominative, not "inną". */
   { fold: "inna", since: "2026-11-13",
     within: "Wspólny komputer: może się tu zalogować inna osoba, kontem organizacji." },
+  /* The designer's line for another person holding the program open says "inna osoba", the nominative too. */
+  { fold: "inna", since: "2026-12-28",
+    within: "Inna osoba zalogowana na tym komputerze ma otwartą Etiudę Desk. Nową wersję będzie można zainstalować, gdy ta osoba zakończy jej działanie." },
   /* The copywriter's three no-identity lines on Ask to join (board 949 W2) say "zwykle pomaga", the other word. */
   { fold: "zwykle", since: "2026-10-30",
     within: "Prośba o dołączenie zadziała, gdy bezpieczny magazyn tego komputera będzie mógł przechować własny klucz stanowiska, czego teraz nie może; w systemie Windows zwykle pomaga zalogowanie się na własne konto, a nie na konto usługi ani profil tymczasowy. Potem wystarczy ponownie nacisnąć Poproś o dołączenie." },
