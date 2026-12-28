@@ -11,14 +11,14 @@ import { eHost } from "./host.js";
 
 // Quick facts: editable personal text (pack.facts); default is built-in or catalog FACTS.
 // View mode: URL-like tokens are one-click copy (display without https://, copy with).
-/* Built-in Quick facts name where edits live (this computer vs this browser) and follow
-   the desk's UI language; a catalog's own facts replace FACTS and stay as delivered. */
+/* The built-in Quick facts follow the desk's UI language; a catalog's own facts replace FACTS and stay as delivered.
+   Only a browser's copy names where edits stay: the desk's travels with sync. */
 function defaultFacts(builtIn){
   if(FACTS!==FACTS_BUILT_IN && !builtIn) return FACTS;
   let host=false;
   if(eHost()) host=true; /* plant:facts-host */
   return t(host
-    ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays on this computer."
+    ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here."
     : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
 }
 function getFactsText(){

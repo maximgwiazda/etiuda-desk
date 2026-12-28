@@ -419,7 +419,7 @@ const TOUR_STEPS=[
     pad:4,
     title:"Quick facts",
     body:()=>(eHost()
-      ? t("A click on a link copies it whole. The text can be edited and stays on this computer.")
+      ? t("A click on a link copies it whole. The text can be edited.")
       : t("A click on a link copies it whole. The text can be edited and stays in this browser."))
       +" "+t("Close them when ready, with the same button or a click outside, and the tour carries on.")
   },
