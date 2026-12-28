@@ -3480,7 +3480,7 @@ function markLab(o) {
   const tour = lift("tour.js", read("tour.js")), open = lift("on-open.js", read("on-open.js"));
   const slices = [extractDecl(tour, "const TOUR_AUTO_MS="), extractDecl(tour, "function maybeStartTour("),
     extractDecl(open, "let eReadyDone="), extractDecl(open, "let lastGreet;"), extractDecl(open, "function markEReady("),
-    extractDecl(open, "function deskLaunch("), extractDecl(open, "function wireOnOpen(")];
+    extractDecl(open, "function dayKey("), extractDecl(open, "function deskLaunch("), extractDecl(open, "function wireOnOpen(")];
   let clock = 0, seq = 0, frames = [], timers = [], landed = null, waiting = [];
   const log = [], warms = [], focuses = [], bodyClasses = new Set();
   const sb = {
@@ -3499,7 +3499,7 @@ function markLab(o) {
     joinStands: () => false, heedJoin: () => {},
     startTour: () => log.push(["tour", Math.round(clock)]),
     applyUiLang: () => log.push(["repaint", Math.round(clock)]),
-    focusFirstEntryOnOpen: () => {}, focusEmptyLoadOnOpen: () => focuses.push(Math.round(clock)), greeting: () => "", dayPart: () => 0, render: () => {},
+    focusFirstEntryOnOpen: () => {}, focusEmptyLoadOnOpen: () => focuses.push(Math.round(clock)), greeting: () => "", dayPart: () => 0, clockWords: () => "", render: () => {},
     warmMenu: () => warms.push(Math.round(clock)),
     /* a desk past the first-opening sign-in: no screen to show, so nothing waits on it */
     bootFirstSignin: () => {}, firstSigninStands: () => false, onFirstSigninClosed: fn => fn()
@@ -3729,7 +3729,7 @@ function launchLab(o) {
     .replace(/export\s*\{[^}]*\};?\s*$/, "");
   if (o.open) {
     const openFile = fs.readFileSync(path.join(E.ROOT, "src", "modules", "on-open.js"), "utf8");
-    src += "\n" + ["let eReadyDone=", "let lastGreet;", "function markEReady(", "function deskLaunch(", "function wireOnOpen("]
+    src += "\n" + ["let eReadyDone=", "let lastGreet;", "function markEReady(", "function dayKey(", "function deskLaunch(", "function wireOnOpen("]
       .map(m => extractDecl(openFile, m)).join("\n");
   }
   let clock = 0, seq = 0, frames = [], timers = [];
@@ -3833,7 +3833,7 @@ function launchLab(o) {
     sb.afterShown = fn => fn();
     sb.focusFirstEntryOnOpen = () => {};
     sb.focusEmptyLoadOnOpen = () => {};
-    sb.greeting = () => ""; sb.dayPart = () => 0;
+    sb.greeting = () => ""; sb.dayPart = () => 0; sb.clockWords = () => "";
     sb.render = () => {};
     sb.warmMenu = () => {};
     sb.bootFirstSignin = () => {}; sb.firstSigninStands = () => false; sb.onFirstSigninClosed = fn => fn(); /* no first sign-in to show */

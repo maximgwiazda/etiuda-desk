@@ -1,5 +1,5 @@
 import { isAlwaysCat } from "./cat-roles.js";
-import { intentCount } from "./content-model.js";
+import { intentCount, CONTENT_LANGS } from "./content-model.js";
 import { markCut, scheduleCutScan } from "./cut-text.js";
 import { ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_EDIT, ICON_STAR_ON, ICON_STAR_OFF } from "./icons.js";
 import { intentPickedLine, intentRows, intentRowText, fill, deskContext } from "./intent-text.js";
@@ -378,6 +378,11 @@ function catalogCanary(){
     const n=d&&d.name, k=(d&&Array.isArray(d.rules))?d.rules.length:0;
     return n ? "{"+n+"}{"+n+":"+Array.from({length:k},(_,i)=>i).join("|")+"}" : "";
   }).join("");
+}
+/* What the catalog's variables write at this moment, in every language: a rule by the hour or the day moves it with nothing else changed. */
+function clockWords(){
+  const c=catalogCanary();
+  return c ? CONTENT_LANGS.map(l=>{ try{ return fill(c,{},0,l); }catch(e){ return ""; } }).join("\n") : "";
 }
 /* The test text is filled once for each language in a turn and reused, since a reply changes the answer only through its language.
    The desk's own inputs are in the key; the clock and the catalog's variables hold for the turn. */
@@ -881,6 +886,7 @@ export {
   endSearch,
   railDecorate,
   cardFillKey,
+  clockWords,
   drawIntentRail,
   captureRail,
   flipRail,

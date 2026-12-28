@@ -30915,6 +30915,7 @@ What is typed here stays in this browser.`;
   // src/modules/on-open.js
   var on_open_exports = {};
   __export(on_open_exports, {
+    dayKey: () => dayKey,
     focusFirstEntryOnOpen: () => focusFirstEntryOnOpen,
     wireOnOpen: () => wireOnOpen
   });
@@ -31496,6 +31497,7 @@ What is typed here stays in this browser.`;
   __export(rail_list_exports, {
     captureRail: () => captureRail,
     cardFillKey: () => cardFillKey,
+    clockWords: () => clockWords,
     displayIntentRows: () => displayIntentRows,
     drawIntentRail: () => drawIntentRail,
     endSearch: () => endSearch,
@@ -33408,6 +33410,16 @@ What is typed here stays in this browser.`;
       const n = d && d.name, k = d && Array.isArray(d.rules) ? d.rules.length : 0;
       return n ? "{" + n + "}{" + n + ":" + Array.from({ length: k }, (_, i) => i).join("|") + "}" : "";
     }).join("");
+  }
+  function clockWords() {
+    const c = catalogCanary();
+    return c ? CONTENT_LANGS.map((l) => {
+      try {
+        return fill(c, {}, 0, l);
+      } catch (e) {
+        return "";
+      }
+    }).join("\n") : "";
   }
   var fillKept = null;
   function canaryFilled(m) {
@@ -40243,6 +40255,11 @@ What is typed here stays in this browser.`;
     });
     return h;
   }
+  function dayKey() {
+    let k = dayPart() + "|" + greeting();
+    k += "|" + clockWords();
+    return k;
+  }
   function wireOnOpen() {
     deskLaunch();
     let land = whenLaunchLanded;
@@ -40265,7 +40282,6 @@ What is typed here stays in this browser.`;
       firstSigninKeys();
       onFirstSigninClosed(focusEmptyLoadOnOpen);
     });
-    const dayKey = () => dayPart() + "|" + greeting();
     lastGreet = dayKey();
     setInterval(() => {
       const g = dayKey();

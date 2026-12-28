@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 117;
+const EXPECTED = 119;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -222,11 +222,11 @@ try {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  /* ---- 2g. the list's signature over many replies ------------------------------------------ */
+  /* ---- 2g, 2h. the list's signature over many replies, and the half-minute look ------------- */
   const langsOf = async from => {
     const at = n => import(from ? pathToFileURL(path.join(from, n)).href : MOD(n));
-    const [D2, V2, R2] = [await at("dom.js"), await at("variables.js"), await at("rail-list.js")];
-    D2.grabDom(); return { D2, V2, R2 };
+    const [D2, V2, R2, O2] = [await at("dom.js"), await at("variables.js"), await at("rail-list.js"), await at("on-open.js")];
+    D2.grabDom(); return { D2, V2, R2, O2 };
   };
   const byHour = { list: [{ name: "WHEN", rules: [{ when: [{ fact: "time", op: "before", value: "15:00" }], write: { en: "today", pl: "dzisiaj" } },
     { when: [], write: { en: "tomorrow", pl: "jutro" } }] }] };
@@ -245,10 +245,20 @@ try {
     V2.setCatalogVariables(null);
     return { once: one > 0 && forty === one, moves: before !== after && after !== pl, one, forty };
   };
+  const looked = async ({ V2, O2 }) => {
+    V2.setCatalogVariables(byHour);
+    const key = h => { world({ clock: [h, 20, 2026, 9, 6] }); return O2.dayKey(); };
+    const got = { same: key(14) === key(14), moved: key(14) !== key(15) };
+    V2.setCatalogVariables(null);
+    return got;
+  };
   const here = await langsOf(null);
   const seen = await filled(here);
   check(seen.once && seen.moves, "2g the test text is filled once for each language in a turn, and a typed name still moves it: " + JSON.stringify(seen));
-  for (const [n, file, mark, red] of [["2g", "rail-list.js", "plant:fill-once", async M => !(await filled(M)).once]]) {
+  const hour = await looked(here);
+  check(hour.same && hour.moved, "2h the half-minute look sees a rule's words change with the hour, the part of the day the same: " + JSON.stringify(hour));
+  for (const [n, file, mark, red] of [["2g", "rail-list.js", "plant:fill-once", async M => !(await filled(M)).once],
+    ["2h", "on-open.js", "plant:clock-words", async M => !(await looked(M)).moved]]) {
     if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  NOT RUN " + mark + " turns " + n + " red (ETIUDA_PLANTS=off)"); continue; }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-vars-plant-"));
     fs.cpSync(path.join(ROOT, "src", "modules"), dir, { recursive: true });
