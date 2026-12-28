@@ -3,7 +3,7 @@ import { editionNameOf, storedCatalog } from "./catalog.js";
 import { dropRestoredMark } from "./edition-marks.js";
 import { dropNews } from "./revision-news.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
-import { CONTENT_LANGS, intentFieldKey } from "./content-model.js";
+import { CONTENT_LANGS, catalogLangs, intentFieldKey } from "./content-model.js";
 import { flagSha256 } from "./card-flag.js";
 import { cardValue, keptOver, revOf, wroteOver } from "./edit-over.js";
 import { uid } from "./ids.js";
@@ -14,7 +14,7 @@ import { catPackKey } from "./cat-set.js";
 import { CARD_BOOL_FLAGS, cardFieldKey } from "./card-fields.js";
 import { baseCard, splitPartsRaw } from "./card-model.js";
 import { editionFieldKeys } from "./edition-changes.js";
-import { v2AltLabel, v2BracketLines, v2PlainMarker } from "./catalog-v2.js";
+import { v2AltLabel, v2BracketLines, v2CatKey, v2PlainMarker } from "./catalog-v2.js";
 
 /* WHAT A PERSON MADE OUTLIVES THE CATALOG UNDER IT. A card still there keeps its edit, star, hide
    and place; an edit whose card is gone becomes an own card, carrying all three; a star on a card
@@ -406,6 +406,31 @@ function settleScenarios(c){
   });
   return pack.intentCustom.length<had;
 }
+/* THE PERSON'S WORDS AND LOOKS OF THE TEAM'S SCENARIOS AND CATEGORIES, each let go once the edition says the same, so a later change of
+   the lead's reaches this desk, as a reply's are (settleEdits). A category made here that the edition now holds becomes the edition's. */
+function settleTags(c){
+  const ids=(c&&c.intentIds)||[], ov=pack.intentOverrides||{}, langs=catalogLangs(c);
+  const same=(a,b)=>String(a==null?"":a).trim()===String(b==null?"":b).trim();
+  Object.keys(ov).forEach(id=>{
+    const i=/^t:/.test(id) ? ids.indexOf(id.slice(2)) : -1, o=ov[id];
+    if(i<0 || !o) return;
+    Object.keys(o).forEach(k=>{ if(same(o[k],((c.intents||{})[k]||[])[i])) delete o[k]; });
+    if(!Object.keys(o).length) delete ov[id];
+  });
+  const bags=langs.map(l=>[catPackKey(l,langs[0]),c[v2CatKey(l,langs[0])]]).concat([["catIcons",c.icons],["catColors",c.colors]]);
+  Object.keys(c.categories||{}).forEach(k=>{
+    const left=bags.filter(([bag,theirs])=>{
+      const mine=(pack[bag]||{})[k];
+      if(mine==null) return false;
+      if(!same(mine,(theirs||{})[k])) return true;
+      delete pack[bag][k];
+      return false;
+    }).map(x=>x[0]);
+    if((pack.customCats||{})[k]==null) return;
+    delete pack.customCats[k];
+    wroteOver("catOver",k,left,null,revOf(c));
+  });
+}
 /** Before a catalog is put down: every personal layer re-read against the one arriving. Returns
  *  the ids that live on, for the prune that follows. The count rides the reload in the session. */
 function carryCardLayer(c){
@@ -416,6 +441,7 @@ function carryCardLayer(c){
   rekeyOldShelves((c&&c.categories)||{});
   settleEdits(c,list,BASE_M);
   settleScenarios(c); /* plant:own-scenario-settles */
+  if(c) settleTags(c); /* plant:tags-settle */
   const find=linkFinder(c), lost={};
   const pin=(id,l)=>{
     const gone=[], out=pinLinks(l,find,gone);

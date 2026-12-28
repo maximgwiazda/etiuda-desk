@@ -22627,6 +22627,31 @@ What is typed here stays in this browser.`;
     });
     return pack.intentCustom.length < had;
   }
+  function settleTags(c) {
+    const ids = c && c.intentIds || [], ov = pack.intentOverrides || {}, langs = catalogLangs(c);
+    const same2 = (a, b) => String(a == null ? "" : a).trim() === String(b == null ? "" : b).trim();
+    Object.keys(ov).forEach((id) => {
+      const i = /^t:/.test(id) ? ids.indexOf(id.slice(2)) : -1, o = ov[id];
+      if (i < 0 || !o) return;
+      Object.keys(o).forEach((k) => {
+        if (same2(o[k], ((c.intents || {})[k] || [])[i])) delete o[k];
+      });
+      if (!Object.keys(o).length) delete ov[id];
+    });
+    const bags = langs.map((l) => [catPackKey(l, langs[0]), c[v2CatKey(l, langs[0])]]).concat([["catIcons", c.icons], ["catColors", c.colors]]);
+    Object.keys(c.categories || {}).forEach((k) => {
+      const left = bags.filter(([bag, theirs]) => {
+        const mine = (pack[bag] || {})[k];
+        if (mine == null) return false;
+        if (!same2(mine, (theirs || {})[k])) return true;
+        delete pack[bag][k];
+        return false;
+      }).map((x) => x[0]);
+      if ((pack.customCats || {})[k] == null) return;
+      delete pack.customCats[k];
+      wroteOver("catOver", k, left, null, revOf(c));
+    });
+  }
   function carryCardLayer(c) {
     const list2 = c && c.cards || [];
     const alive = new Set(list2.map(catalogCardId));
@@ -22637,6 +22662,7 @@ What is typed here stays in this browser.`;
     rekeyOldShelves(c && c.categories || {});
     settleEdits(c, list2, BASE_M);
     settleScenarios(c);
+    if (c) settleTags(c);
     const find = linkFinder(c), lost = {};
     const pin = (id, l) => {
       const gone = [], out = pinLinks(l, find, gone);

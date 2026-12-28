@@ -1017,6 +1017,27 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   if (!PLANTS_ON) console.log("  SKIP 58p lifting plant:branch-only-chosen turns 58 red (ETIUDA_PLANTS=off)");
   else { const r = await withPlanted("catalog-file.js", "branch-only-chosen", "", chosen);
     check("58p lifting plant:branch-only-chosen in a scratch copy sends the guesses, so 58 goes red", /^t-plain:\w+:\d /.test(r), r); }
+  /* The agent's names and looks of the team's own, once a revision says the same: the revision after it reaches this desk. */
+  const lookRev = (rev, cat, icon, hue, scen, own) => twoReq(rev, d => { Object.assign(d.tags[0], { label: { en: cat, pl: cat + " PL" }, icon, hue }); d.tags[1].clause.en = scen;
+    if (own) d.tags.push({ id: "uc_gifts", kind: "shelf", label: { en: own } }); });
+  const letGo = (accepted, carry) => {
+    const on = d => takes(d, carry || (c => CS.carryCatalogState(c, true)));
+    startsOn(lookRev(1, "Openers", "card", 0, "lamp repair"));
+    Object.assign(PK.pack, { catLabels: { "t-op": "First", uc_gifts: "Gifts" }, catLabelsPl: { "t-op": "First PL" }, catIcons: { "t-op": "parcel" }, catColors: { "t-op": OFFERED_HUE },
+      customCats: { uc_gifts: "Gifts" }, intentOverrides: { "t:t-rep": { en: "mending" } } });
+    PK.savePack();
+    if (accepted) on(lookRev(2, "First", "parcel", OFFERED_HUE, "mending", "Gifts"));
+    on(lookRev(3, "Hello", "card", 1, "lamps mended", "Presents"));
+    const p = PK.pack;
+    const says = k => (p.catLabels || {})[k] || (p.customCats || {})[k] || PK.BASE_CATS[k];   // the primary name, whatever language the page is in
+    return JSON.stringify([says("t-op"), says("uc_gifts"), CMO.SW_EN[0], Object.keys(p.catIcons).length, Object.keys(p.catColors).length, (p.catLabelsPl || {})["t-op"] || ""]);
+  };
+  const got59 = [letGo(true), letGo(false)];
+  check("59 an agent's name, icon and colour of a category and name of a scenario go once a revision says the same, so the next one's reach this desk; what no revision took stays theirs",
+    got59.join() === [["Hello", "Presents", "lamps mended", 0, 0, ""], ["First", "Gifts", "mending", 1, 1, "First PL"]].map(x => JSON.stringify(x)).join(), got59.join(" // "));
+  if (!PLANTS_ON) console.log("  SKIP 59p lifting plant:tags-settle turns 59 red (ETIUDA_PLANTS=off)");
+  else { const r = await withPlanted("card-carry.js", "tags-settle", "", M => letGo(true, c => M.carryCardLayer(c)));
+    check("59p lifting plant:tags-settle in a scratch copy holds the agent's names over the lead's later ones, so 59 goes red", JSON.parse(r)[0] === "First", String(r)); }
   delete HK.hooks.keepEditsOver; ST.lsDel(CT.E_CATALOG_STORE); CB.applyBootCatalog(); PK.resetPack();
   /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
      text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq
