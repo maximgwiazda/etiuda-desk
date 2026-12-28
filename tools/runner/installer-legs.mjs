@@ -234,6 +234,37 @@ const PS = {
     "[Tk]::Read($Id)"],
   /* A program started as the account the way Windows signs a person in, in this session: an administrator's token is then the filtered one,
      which a task's password logon is not sure to give. Nothing of this run's environment goes with it. */
+  /* Who stands in a folder (its current directory there), from when to when, and when the folder goes; to Out until Stop is there. */
+  standing: [String.raw`param([string]$Dir, [string]$Out, [string]$Stop)
+Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class Cw {
+  [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int c, byte[] b, int n, out int r);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int a, bool i, int id);
+  [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr h, IntPtr at, byte[] b, IntPtr n, out IntPtr r);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  static byte[] Rd(IntPtr h, long at, int n) { byte[] b = new byte[n]; IntPtr r; return ReadProcessMemory(h, new IntPtr(at), b, new IntPtr(n), out r) ? b : null; }
+  public static string Of(int id) {
+    IntPtr h = OpenProcess(0x410, false, id); if (h == IntPtr.Zero) return "";
+    try { byte[] w = new byte[8]; int r; NtQueryInformationProcess(h, 26, w, 8, out r); long p = BitConverter.ToInt64(w, 0), at; byte[] b; int len;
+      if (p != 0) { b = Rd(h, p + 16, 4); if (b == null) return ""; b = Rd(h, BitConverter.ToUInt32(b, 0) + 0x24, 8); if (b == null) return ""; len = BitConverter.ToUInt16(b, 0); at = BitConverter.ToUInt32(b, 4); }
+      else { byte[] i = new byte[48]; NtQueryInformationProcess(h, 0, i, 48, out r); b = Rd(h, BitConverter.ToInt64(i, 8) + 32, 8); if (b == null) return "";
+        b = Rd(h, BitConverter.ToInt64(b, 0) + 0x38, 16); if (b == null) return ""; len = BitConverter.ToUInt16(b, 0); at = BitConverter.ToInt64(b, 8); }
+      b = Rd(h, at, len); return b == null ? "" : Encoding.Unicode.GetString(b);
+    } finally { CloseHandle(h); } } }'
+try { [System.Diagnostics.Process]::EnterDebugMode() } catch { }
+$t0 = Get-Date; $seen = @{}; $files = -1; $want = $Dir.TrimEnd('\').ToLower()
+Set-Content -LiteralPath $Out -Value 'watching'
+while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds -lt 240) {
+  $ms = [int]((Get-Date) - $t0).TotalMilliseconds
+  foreach ($p in [System.Diagnostics.Process]::GetProcesses()) {
+    $c = [Cw]::Of($p.Id).TrimEnd('\').ToLower()
+    if ($c -eq $want -or $c.StartsWith($want + '\')) { $k = "$($p.ProcessName)/$($p.Id) in $c"; if (-not $seen.ContainsKey($k)) { $seen[$k] = @($ms, $ms) } else { $seen[$k][1] = $ms } }
+  }
+  $n = @([System.IO.Directory]::Exists($Dir), 0); if ($n[0]) { try { $n[1] = [System.IO.Directory]::GetFileSystemEntries($Dir).Length } catch { } }
+  $f = "$($n[0])/$($n[1])"; if ($f -ne $files) { Add-Content -LiteralPath $Out -Value "$ms ms: folder there $f"; $files = $f }
+  Start-Sleep -Milliseconds 60
+}
+foreach ($k in $seen.Keys) { Add-Content -LiteralPath $Out -Value "$k from $($seen[$k][0]) to $($seen[$k][1]) ms" }
+Add-Content -LiteralPath $Out -Value 'done'`],
   runlogon: ["param([string]$Name, [string]$Exe, [string]$Line)",
     "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Lg {",
     "  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct SI { public int cb; public string r, d, t; public int x, y, w, h, cx, cy, fill, flags; public short show, n; public IntPtr b, i, o, e; }",
@@ -3287,10 +3318,17 @@ async function updateInside(rec, all) {
       for (const p of roots()) E.killTree(p.pid);
       await sleep(3000);
       fs.writeFileSync(planted, "planted by the leg");
+      const standing = path.join(LAB, "standing.txt"), stop = path.join(LAB, "standing.stop");
+      spawn("powershell.exe", PS_HEAD.concat([psFile("standing"), "-Dir", dir, "-Out", standing, "-Stop", stop]), { windowsHide: true, stdio: "ignore" });
+      for (let i = 0; i < 60 && !fs.existsSync(standing); i++) await sleep(500);
       const said = ps("runlogon", ["-Name", acct.name, "-Exe", un, "-Line", P.uninstallArgs("machine").join(" ")], { LEG_PW: acct.secret });
       if (said !== "started") throw new NoVerdict("the update held, but the uninstaller could not be started as the account: " + said);
-      const went = await goneWithin(dir, 180);
+      const went = await goneWithin(dir, 100);
       for (let i = 0; i < 30 && fs.existsSync(planted); i++) await sleep(1000);
+      fs.writeFileSync(stop, ""); await sleep(3000);
+      let stood = "nothing"; try { stood = fs.readFileSync(standing, "utf8").trim().split(/\r?\n/).join(" | "); } catch { /* none */ }
+      console.log("#why standing: " + stood);
+      if (went < 0) { let l = []; try { l = fs.readdirSync(dir, { recursive: true }); } catch (e) { l = [e.message]; } console.log("#why left: " + l.length + " " + l.slice(0, 12).join(", ")); try { fs.rmdirSync(dir); console.log("#why removed by the leg now"); } catch (e) { console.log("#why the leg's own removal: " + e.code); } }
       rec.f("their-uninstall", went > 0 ? "gone in " + went + " s" : "still there"); rec.f("updates-folder", fs.existsSync(path.dirname(folder)) ? "left" : "gone");
       fail(went > 0, "the uninstall the account started left the program's folder");
       fail(!fs.existsSync(planted), "an all-users uninstall left the updates folder of the person who ran it");
