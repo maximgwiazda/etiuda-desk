@@ -20803,12 +20803,13 @@ What is typed here stays in this browser.`;
     const id = String(cardId == null ? "" : cardId);
     const card = findCard(id);
     if (!card) return { refused: "no-such-card" };
+    const theirs = baseCard(id) || card;
     const list2 = readFlags();
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
     if (inUse(list2).length >= FLAG_CAP) return { refused: "full" };
     const code = cardLang(card);
-    const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
+    const rec = { card: id, lang: code, seen: flagWordsHash(theirs, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
     if (!writeFlags(list2)) return { refused: "not-written" };
     const ends = readEnds();
@@ -21037,7 +21038,7 @@ What is typed here stays in this browser.`;
     return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.waits ? "w" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
-    if (!flagOfferedNow()) return "";
+    if (!flagOfferedNow() || !baseCard(id)) return "";
     const lit = !!flagState(id);
     const w = esc(t("This looks wrong"));
     return '<button type="button" class="flag-btn' + (lit ? " on" : "") + '" data-act="flag" title="' + w + '" aria-label="' + w + '" aria-pressed="' + (lit ? "true" : "false") + '" aria-expanded="' + (sentOpen === id ? "true" : "false") + '">' + ICON_FLAG + "</button>";

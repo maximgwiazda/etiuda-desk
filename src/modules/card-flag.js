@@ -4,7 +4,7 @@
    with the moment it was learned, and never enters the file. Where the file would not reach a
    lead, no flag is made. */
 import { eLayer, eLayers, layerNsOf, lsGet, lsSet, lsDel } from "./storage.js";
-import { cardLang, findCard } from "./card-model.js";
+import { baseCard, cardLang, findCard } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { v2Canonical, v2Mark } from "./catalog-v2.js";
 import { eHasBranch, eBranchReach, eTeamSaid } from "./host.js";
@@ -143,12 +143,14 @@ function flagCard(cardId){
   const id=String(cardId==null?"":cardId);
   const card=findCard(id);
   if(!card) return {refused:"no-such-card"};
+  /* The catalog's words, never the agent's edit of them: the leader's side and the next edition compare with the catalog. */
+  const theirs=baseCard(id)||card;
   const list=readFlags();
   const had=list.filter(f=>f.card===id)[0];
   if(had) return copyFlag(had);
   if(inUse(list).length>=FLAG_CAP) return {refused:"full"}; /* plant:flag-full */
   const code=cardLang(card); /* plant:flag-shown-lang */
-  const rec={card:id, lang:code, seen:flagWordsHash(card,code), r:flagHex(flagRandomBytes())};
+  const rec={card:id, lang:code, seen:flagWordsHash(theirs,code), r:flagHex(flagRandomBytes())}; /* plant:flag-base-words */
   list.push(rec);
   if(!writeFlags(list)) return {refused:"not-written"};
   const ends=readEnds();

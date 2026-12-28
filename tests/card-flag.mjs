@@ -8,7 +8,7 @@
  * empty note is omitted; a restart keeps the flag, another catalog shows none, and removing the
  * layer removes it; each ending; an export and a loaded file do not carry flags or answered; a
  * flag is refused where the file would not reach a lead; the 101st is refused; r is 32 hex and
- * differs between two flags. Each rule has a plant that rewrites a scratch copy. With
+ * differs between two flags; a flag on a reworded reply hashes the catalog's words. Each rule has a plant that rewrites a scratch copy. With
  * ETIUDA_PLANTS=off every plant prints NOT RUN and does not run.
  *
  * Exit code is the number of failed checks, capped at 63; 78 when the run did not finish.
@@ -26,8 +26,8 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 102;
-const PLANT_CHECKS = 13;
+const EXPECTED = 103;
+const PLANT_CHECKS = 14;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
 let checks = 0, fails = 0, notRun = 0, done = false;
@@ -168,9 +168,18 @@ const CT = await import(mod("catalog.js"));
 const CF = await import(mod("catalog-file.js"));
 const CB = await import(mod("catalog-boot.js"));
 const PK = await import(mod("pack.js"));
+const FD = await import(mod("card-flag-desk.js"));
+/* The catalog's replies as a desk holds them, the base copies and the list drawn from them, in one copy of the modules. */
+async function shelfIn(dir) {
+  const at = (n) => import(pathToFileURL(path.join(dir, n)).href);
+  const [stock, pk, as] = await Promise.all([at("stock.js"), at("pack.js"), at("app-state.js")]);
+  return (list) => { stock.M.length = 0; list.forEach((m) => stock.M.push(Object.assign({}, m))); pk.rebuildBaseCards(); as.setCards(list); };
+}
+const shelve = await shelfIn(path.join(ROOT, "src", "modules"));
 HK.hooks.restartDesk = () => {
   CB.applyBootCatalog();
   const stored = CT.storedCatalog();
+  PK.rebuildBaseCards();
   AS.setCards((stored && stored.cards) || []);
   AS.putLang("en");
 };
@@ -277,7 +286,7 @@ function deskSeen(vectors, c) {
 }
 let plantN = 0;
 async function runPlants() {
-  const names = ["plant:flag-holds", "plant:flag-sort", "plant:flag-note-cap", "plant:flag-note-control", "plant:flag-layer", "plant:flag-settle-words", "plant:flag-named", "plant:flag-no-answered", "plant:flag-reach", "plant:flag-full", "plant:flag-random", "plant:flag-vector"];
+  const names = ["plant:flag-base-words", "plant:flag-holds", "plant:flag-sort", "plant:flag-note-cap", "plant:flag-note-control", "plant:flag-layer", "plant:flag-settle-words", "plant:flag-named", "plant:flag-no-answered", "plant:flag-reach", "plant:flag-full", "plant:flag-random", "plant:flag-vector"];
   if (PLANTS_OFF) { names.forEach(skip); return; }
   const dir = fs.mkdtempSync(path.join(BASE, "plant-"));
   fs.cpSync(path.join(ROOT, "src", "modules"), dir, { recursive: true });
@@ -289,9 +298,10 @@ async function runPlants() {
   const Hk0 = await import(href("hooks.js"));
   Hk0.hooks.scheduleDeskBranch = () => {};
   Hk0.hooks.rebuildCards = () => {};
+  const shelve0 = await shelfIn(dir);
   St0.setLayer("eplant~");
   As0.putLang("en");
-  As0.setCards([{ id: "c-a", t: "Hello", en: "Good day." }, { id: "c-b", t: "Card B", en: "Body B." }]);
+  shelve0([{ id: "c-a", t: "Hello", en: "Good day." }, { id: "c-b", t: "Card B", en: "Body B." }]);
   const held = Flag0.flagCard("c-a");
   rewriteLine(path.join(dir, "catalog-file.js"), "plant:flag-holds", (l) => l.replace("return flagHolds();", "return false;"));
   const Cf0 = await import(href("catalog-file.js") + bump());
@@ -337,6 +347,13 @@ async function runPlants() {
   As0.putLang("en");
   check(shownPl.lang === "pl", "plant:flag-shown-lang naming a language the reply was not shown in records that one");
 
+  const Words = await loadFlag("plant:flag-base-words", (l) => l.replace("flagWordsHash(theirs,code)", "flagWordsHash(card,code)"));
+  St0.setLayer("ewords~");
+  const reworded = { id: "c-a", t: "Hello", en: "Good day, as I put it." };
+  As0.setCards([reworded]);
+  check(Words.flagCard("c-a").seen === Words.flagWordsHash(reworded, "en"), "plant:flag-base-words hashing the reply on screen records the agent's words");
+  As0.setCards([{ id: "c-a", t: "Hello", en: "Good day." }, { id: "c-b", t: "Card B", en: "Body B." }]);
+
   const v2Src = fs.readFileSync(path.join(dir, "catalog-v2.js"), "utf8");
   const loadV2 = async (marker, edit) => {
     fs.writeFileSync(path.join(dir, "catalog-v2.js"), v2Src);
@@ -373,14 +390,14 @@ async function runPlants() {
   St0.setLayer("efull~");
   const crowd = [];
   for (let i = 0; i < 101; i++) crowd.push({ id: "n-" + i, t: "T", en: "B" });
-  As0.setCards(crowd);
+  shelve0(crowd);
   let last = null;
   for (let i = 0; i < 101; i++) last = Full.flagCard(crowd[i].id);
   check(!!(last && last.r) && (Full.cardFlag(crowd[100].id) || {}).state === "sent", "plant:flag-full the 101st flag is kept");
 
   const Rand = await loadFlag("plant:flag-random", (l) => l.replace("crypto.getRandomValues(b);", "b.fill(4);"));
   St0.setLayer("erand~");
-  As0.setCards([{ id: "c-a", t: "Hello", en: "Good day." }, { id: "c-b", t: "Card B", en: "Body B." }]);
+  shelve0([{ id: "c-a", t: "Hello", en: "Good day." }, { id: "c-b", t: "Card B", en: "Body B." }]);
   const one = Rand.flagCard("c-a"), two = Rand.flagCard("c-b");
   check(!!(one && two) && one.r === two.r && one.r === "04".repeat(16), "plant:flag-random a fixed fill makes both flags the same r");
 
@@ -520,7 +537,7 @@ try {
   StandHk.hooks.scheduleDeskBranch = () => {};
   StandHk.hooks.rebuildCards = () => {};
   StandAs.putLang("en");
-  StandAs.setCards([{ id: "c-a", t: "Card A", en: "Body A." }, { id: "c-b", t: "Card B", en: "Body B." }]);
+  (await shelfIn(standDir))([{ id: "c-a", t: "Card A", en: "Body A." }, { id: "c-b", t: "Card B", en: "Body B." }]);
   StandSt.setLayer("edesk-a~");
   Stand.flagCard("c-b"); Stand.flagCard("c-a");
   const listA = JSON.stringify(Stand.flagFileList());
@@ -530,29 +547,28 @@ try {
   const parsedA = JSON.parse(listA);
   check(listA === listB && parsedA[0].card === "c-a" && parsedA[1].card === "c-b" && parsedA[0].r === parsedA[1].r, "opposite order, with r fixed, writes the same list");
   ST.setLayer(layer);
-  AS.setCards((stored && stored.cards) || []);
+  shelve((stored && stored.cards) || []);
 
   const many = [];
   for (let i = 0; i < 101; i++) many.push({ id: "c-" + String(i).padStart(3, "0"), t: "T" + i, en: "B" + i });
-  AS.setCards(many);
+  shelve(many);
   for (let i = 0; i < 100; i++) F.flagCard(many[i].id);
   const full = F.flagCard(many[100].id);
   check(full && full.refused === "full" && F.flagFileList().length === 100, "the 101st flag is refused");
   /* The first reply goes to the Archive: it leaves the list in use, and comes back. */
-  AS.setCards(many.slice(1));
+  shelve(many.slice(1));
   const room = F.flagCard(many[100].id), away = F.flagFileList().map((f) => f.card);
-  AS.setCards(many);
+  shelve(many);
   const back = F.flagFileList().map((f) => f.card), oldest = F.cardFlag(many[0].id) || {}, newest = F.cardFlag(many[100].id) || {};
   check(!!(room && room.r) && away.length === 100 && away.indexOf(many[0].id) < 0 && oldest.state === "sent" && back.length === 100,
     "a flag on a reply in the Archive does not count, is kept, and the file never carries more than 100", [room, away.length, oldest, back.length]);
   check(oldest.waits === true && !newest.waits && back.indexOf(many[0].id) < 0 && back.indexOf(many[100].id) > -1,
     "past 100 the newest go in the file, and one left out waits to be sent", [oldest, newest]);
-  const FD = await import(mod("card-flag-desk.js"));
   FD.flagFrame();
   const line = String(FD.flagLineHtml(many[0].id));
   check(line.indexOf("unflag") > -1, "a flag that waits to be sent keeps its line, with the way to take it back", line.slice(0, 80));
   ST.setLayer(layer); wipe();
-  AS.setCards((stored && stored.cards) || []);
+  shelve((stored && stored.cards) || []);
 
   F.flagCard("c-b");
   const cardB = AS.cards.find((m) => m.id === "c-b");
@@ -580,6 +596,16 @@ try {
   check(F.settleFlags({ cards: [retired] }, null) === false && F.cardFlag("c-b").state === "sent", "a card still in the edition, retired, is not gone");
   check(F.settleFlags({ cards: [] }, null) === true && F.cardFlag("c-b").outcome === "gone", "a card gone from the edition ends gone");
   F.flagSeen("c-b");
+
+  /* The agent's own wording over a catalog reply. */
+  const theirs = AS.cards.slice(), worded = Object.assign({}, cardB, { en: "Body B, as I put it.", _overridden: 1 });
+  AS.setCards(theirs.map((m) => (m.id === "c-b" ? worded : m)));
+  const onWorded = F.flagCard("c-b");
+  F.settleFlags({ cards: stored.cards }, { answered: [{ f: F.flagDigest(onWorded.r), o: "kept" }] });
+  check(onWorded.seen === seenOf(cardB, "en") && (F.cardFlag("c-b") || {}).outcome === "kept",
+    "a flag on a reply the agent has reworded hashes the catalog's words, so Leave as it is reads so", JSON.stringify(F.cardFlag("c-b")));
+  F.flagSeen("c-b");
+  AS.setCards(theirs);
 
   /* The outcome is written before the flag goes: where it cannot be written, the flag stays and the next edition settles it. */
   F.flagCard("c-b");
