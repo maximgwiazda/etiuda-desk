@@ -19,6 +19,7 @@
  *                 without a person. It must choose all users".
  *   locked-1618   "1618 at a locked file during extract (a file held open). The leg records what is left": green where the
  *                 exit is 1618 and the installed copy is whole or fully the new version, red where it is a mix.
+ *                 Before it, this account's own copy open and not closing ends the run with 31, the installed copy as it was.
  *   system-push   "an all-users silent push from a system context (what a Software Center does)", measured end to end:
  *                 /S /allusers as SYSTEM into the default folder; a
  *                 standard account that never installed anything starts the copy from the all-users Start-menu shortcut and
@@ -1391,6 +1392,24 @@ async function locked1618(rec) {
   const newKnown = Object.keys(fresh).length > 0;
   if (newKnown && !manifestDiff(before, fresh, unRel).changed.length && !manifestDiff(before, fresh, unRel).gone.length)
     throw new NoVerdict("version N's files are the newer build's, so whole and new cannot be told apart");
+
+  /* First, this account's own copy that does not close: a process of the program's name with no window for a close to reach. */
+  const ownDir = path.join(LAB, "own"), own = path.join(ownDir, PRODUCT + ".exe");
+  fs.mkdirSync(ownDir, { recursive: true });
+  fs.copyFileSync(path.join(process.env.SystemRoot, "System32", "PING.EXE"), own);
+  const open = spawn(own, ["-n", "900", "127.0.0.1"], { windowsHide: true, stdio: "ignore" });
+  let openGone = false;
+  open.on("exit", () => { openGone = true; }); open.on("error", () => { openGone = true; });
+  rec.after("own-copy", () => (openGone ? "had ended" : E.killTree(open.pid).how));
+  await sleep(2000);
+  if (openGone) throw new NoVerdict("the process of the program's name did not stay open, so nothing stood in the setup's way");
+  const kept = await runExe(NEWER, P.installArgs({ mode: "machine" }), 900000), stayed = !openGone;
+  if (stayed) E.killTree(open.pid);
+  for (let i = 0; i < 20 && !openGone; i++) await sleep(500);
+  const after = manifestDiff(before, manifest(dir), unRel), left = after.changed.length + after.gone.length + after.added.length;
+  rec.f("own-open-exit", kept.timedOut ? "timeout" : kept.code); rec.f("own-open-seconds", kept.seconds); rec.f("own-open-changed", left);
+  if (!stayed) throw new NoVerdict("the process of the program's name ended before the setup did (exit " + kept.code + ")");
+  if (kept.code !== 31 || left) { rec.end(false, "this account's own copy open: exit " + (kept.timedOut ? "none within 15 min" : kept.code) + " where 31 was wanted, " + left + " file(s) of the installed copy differ"); return; }
 
   /* The file held open with no sharing, by a child of this run, stopped by its pid. */
   const signal = path.join(LAB, "held.txt");
