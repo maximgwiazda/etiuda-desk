@@ -216,6 +216,21 @@ try {
   check(core.SEARCH_CACHE_KEEP === 3 && dropped.join() === "a.bin,d.bin",
     "h5 three cache files stay, and the two oldest are the ones to drop: " + dropped.join());
 
+  /* The replies listed by meaning: twelve at the most, and none far under the best score. Twenty close ones, and three
+     that fall away at the third. */
+  const toward = x => Float32Array.from([x, 0]);
+  const nearOf = mod => [
+    mod.nearSurfaces(toward(1), Array.from({ length: 20 }, (_, i) => ["c" + String(i).padStart(2, "0"), toward(1 - i * 0.001)])),
+    mod.nearSurfaces(toward(1), [["a", toward(0.7)], ["b", toward(0.65)], ["c", toward(0.62)]])
+  ];
+  const near = mod => { const [many, falls] = nearOf(mod); return many.length === 12 && many[0] === "c00" && many[11] === "c11" && falls.join() === "a,b"; };
+  check(near(core), "h4b the nearest replies only, twelve at most and none further than 0.07 under the best: "
+    + JSON.stringify(nearOf(core)));
+  const uncut = loadFrom("core.cjs", s => s.replace(
+    "return all.filter(e => e[1] >= all[0][1] - SEARCH_NEAR_FALL).slice(0, SEARCH_NEAR_MOST).map(e => e[0]); /* plant:search-near */",
+    "return all.map(e => e[0]);"));
+  check(!near(uncut), "h4p with the cut lifted, every reply is listed: " + nearOf(uncut)[0].length);
+
   /* ---- the switch off, and the word list ----------------------------------------------------------------------- */
   const wordCards = ["kettle", "other"];
   const wordIntents = ["t:tea", "t:post"];
@@ -261,7 +276,7 @@ try {
   const long = await ready.searchRank("abc");
   const wordFirst = hybridIds(["kettle"], ranked && ranked.cards);
   check(readyPrep.ready === true && ab === null && digits === null && spaced === null && afterShort === shortPostsBefore
-      && ranked && ranked.cards[0] === "lamp" && ranked.intents[0] === "t:lamp"
+      && ranked && ranked.cards.join() === "lamp" && ranked.intents.join() === "t:lamp,t:tea"
       && wordFirst[0] === "kettle" && wordFirst.indexOf("lamp") >= 0 && wordFirst.indexOf("lamp") < 5
       && long && long.cards[0] === "lamp",
     "h9 under three letters nothing is sent (" + afterShort + "), and 'mend the light' ranks the lamp after the word hit: "
@@ -457,7 +472,7 @@ try {
   const resumed = stepFork();
   const reopened = open(cut, resumed, many);
   await until(() => stored(cut, many));
-  check(half.said.ready === false && !!sofar && sofar.cards.length === 55 && resumed.docs.length === 70 && reopened.said.ready === false
+  check(half.said.ready === false && !!sofar && sofar.cards.length === 12 && sofar.cards.every(id => +id.slice(1) < 55) && resumed.docs.length === 70 && reopened.said.ready === false
       && stored(cut, many),
     "h16 a first open answers by what is made, and one closed partway keeps it: " + (sofar && sofar.cards.length) + " answering, "
       + resumed.docs.length + " of 120 embedded on the next start");

@@ -3,7 +3,7 @@
  * intent passages. The search embeds its own passages in the background, one at a time so a picker's rank is not
  * held for the whole catalog, and keeps the vectors: a changed catalog embeds only the passages it has not. rank()
  * answers the model's five, or null, and null always means the word-based suggestions stand. searchRank() answers the
- * meaning order over the passages in hand, or null, and null always means the word search stands: off, not installed,
+ * nearest replies and the scenarios' meaning order over the passages in hand, or null, and null always means the word search stands: off, not installed,
  * none made yet, under three letters, or no answer. */
 "use strict";
 
@@ -262,7 +262,7 @@ function createEmbedSuggest(o) {
       if (core.searchAlnumLen(text) < 3) return Promise.resolve(null); /* plant:search-short */
       return embedOne("search-query", String(text || "")).then(vec => {
         if (!vec || !searchReady || !searchCards || !searchIntents) return null;
-        return { cards: core.orderSurfaces(vec, searchCards), intents: core.orderSurfaces(vec, searchIntents) };
+        return { cards: core.nearSurfaces(vec, searchCards), intents: core.orderSurfaces(vec, searchIntents) };
       });
     },
     state() { return { on, searchOn, status, epoch: warmEpoch, live: child !== null, searchReady }; },
