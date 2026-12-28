@@ -380,6 +380,12 @@ async function updateLeg(newer) {
   phase("[2/5] the person's catalog and setting, held by the older copy");
   const doc = JSON.parse(fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8"));
   doc.id = "desk-notes"; doc.name = "Desk notes"; delete doc.sample; doc.cards = doc.cards.slice(0, 12);
+  /* A link to a card outside the twelve goes, as in tests/reinstall.js, since the engine refuses a catalog that names a card it does not hold. */
+  const kept12 = new Set(doc.cards.map(c => c.id));
+  for (const c of doc.cards) if (Array.isArray(c.next)) {
+    c.next = c.next.filter(n => kept12.has(n.to));
+    if (!c.next.length) delete c.next;
+  }
   fs.mkdirSync(DOCS_ETIUDA, { recursive: true });
   E.realProfileGuard(path.join(DOCS_ETIUDA, "desk-notes.ec"));
   fs.writeFileSync(path.join(DOCS_ETIUDA, "desk-notes.ec"), JSON.stringify(doc), "utf8");
