@@ -88,12 +88,20 @@ export async function openShellSeat(opts) {
       const ms = (so && so.timeout) || 20000;
       await page.waitForFunction(sel => [...document.querySelectorAll(sel)].some(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; }),
         { timeout: ms }, LAB_BUTTON);
-      const at = await page.evaluate(sel => {
-        const b = [...document.querySelectorAll(sel)].find(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
-        const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
-        return { x, y, hits: !!hit && (hit === b || b.contains(hit)) };
-      }, LAB_BUTTON);
-      if (!at.hits) throw new Error("seat-shell: something sits over the door's Lab button");
+      /* The opening may still be drawn over the door, or the door still be moving: asked until the button is what a press there meets, twice at one place. */
+      let at = null, was = null;
+      for (const until = Date.now() + ms; ; await new Promise(yes => setTimeout(yes, 100))) {
+        was = at;
+        at = await page.evaluate(sel => {
+          const b = [...document.querySelectorAll(sel)].find(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+          if (!b) return { x: 0, y: 0, hits: false, over: "no Lab button drawn" };
+          const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
+          return { x, y, hits: !!hit && (hit === b || b.contains(hit)), over: (hit ? hit.tagName.toLowerCase() + (hit.id ? "#" + hit.id : "") + (hit.getAttribute("class") ? "." + hit.getAttribute("class").trim().split(/\s+/).join(".") : "") : "nothing, the button being off the window")
+            + " at " + Math.round(x) + "," + Math.round(y) + " in a window of " + innerWidth + "x" + innerHeight };
+        }, LAB_BUTTON);
+        if (at.hits && was && was.hits && was.x === at.x && was.y === at.y) break;
+        if (Date.now() > until) throw new Error("seat-shell: the door's Lab button could not be pressed in " + ms / 1000 + " s: " + (at.hits ? "it kept moving" : at.over));
+      }
       const from = handed.length;
       await page.mouse.click(at.x, at.y);
       const url = await Promise.race([handedNow(), new Promise(yes => setTimeout(() => yes(""), ms))]);
