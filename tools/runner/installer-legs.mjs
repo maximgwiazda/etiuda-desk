@@ -10,8 +10,8 @@
  *   all-upgrade   "an all-users upgrade: version N with /allusers, then N+1 with /S. The uninstall entry, the shortcuts and the
  *                 etiuda: link must be intact afterwards, and a marker file planted in the install folder gone". The last clause is
  *                 flipped to kept by the B1 ruling, "an install or an update never removes what it did not put there".
- *   running-1618  "1618 at a running copy: the installing account's own copy is left as it is when another session's copy
- *                 ends the run with 1618, and nothing else changes" (closing the
+ *   running-1618  another session's copy ends the run with 30, a code of its own: the installing account's own copy is left as it
+ *                 is, and nothing else changes (closing the
  *                 person's own copy only to refuse would cost their open work for no install). The other session is a standard account made for the leg,
  *                 its password generated here and never printed, starting the installed copy through a one-shot scheduled
  *                 task; the account and the task are removed at the end.
@@ -632,9 +632,9 @@ async function running1618(rec) {
   rec.f("exit", r.timedOut ? "timeout" : r.code); rec.f("seconds", r.seconds); rec.f("own-closed", yes(ownGone));
   rec.f("other-alive", othersAlive); rec.f("files-changed", d.files.length ? few(d.files) : 0);
   rec.f("keys-changed", d.keys.length ? few(d.keys) : 0); rec.f("links-changed", d.links.length);
-  const ok = r.code === 1618 && !ownGone && othersAlive > 0 && !d.files.length && !d.keys.length && !d.links.length;
-  rec.end(ok, ok ? "the other account's copy ended the run with 1618, the own copy was left running, and the installed files, keys and shortcuts are as they were"
-    : "exit " + r.code + " (1618 wanted), own copy left running " + yes(!ownGone) + ", other account's copy alive " + yes(othersAlive > 0)
+  const ok = r.code === 30 && !ownGone && othersAlive > 0 && !d.files.length && !d.keys.length && !d.links.length;
+  rec.end(ok, ok ? "the other account's copy ended the run with 30, the own copy was left running, and the installed files, keys and shortcuts are as they were"
+    : "exit " + r.code + " (30 wanted), own copy left running " + yes(!ownGone) + ", other account's copy alive " + yes(othersAlive > 0)
       + ", " + d.files.length + " file(s), " + d.keys.length + " key(s) and " + d.links.length + " shortcut(s) changed");
 }
 

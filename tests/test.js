@@ -4457,7 +4457,6 @@ function nsisInstallWrites(root, cfg) {
   /* A preprocess-only run reads an include without a BOM in the system code page and refuses its
      Polish; the real compile reads it as UTF-8 under -INPUTCHARSET UTF8, so /CHARSET says so here. */
   const script = ["Unicode true", "!include LogicLib.nsh",
-    "!define APP_INSTALLER_STORE_FILE \"etiuda-updater\\installer.exe\"",
     "!define UNINSTALL_REGISTRY_KEY \"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\app\"",
     "!include /CHARSET=UTF8 \"" + include + "\""]
     .concat(assoc.length ? ["!include \"" + path.join(lib, "templates", "nsis", "include", "FileAssociation.nsh") + "\"",
@@ -4508,7 +4507,7 @@ function installerUpdateTests() {
     const m = macro(text, "customCheckAppRunning");
     /* WAS: /C "$SYSDIR\taskkill.exe" ... "USERNAME eq %USERNAME%", which cmd.exe strips of its first and last quote and cannot
        parse, so taskkill never ran. NOW: the line after /C in one more pair (installer-mends im8 runs it). */
-    return [!!m, /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/C ""\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq %USERNAME%""`/.test(m),
+    return [!!m, /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}" \/FI "USERNAME eq %USERNAME%""`/.test(m),
       !/\/F\b|Stop-Process|KILL_PROCESS|-Force/.test(m), /DetailPrint "\$R6"/.test(m),
       /MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "\$R9" \/SD IDCANCEL IDRETRY`/.test(m), /SetErrorLevel 1618\r?\n\s*Quit\b/.test(m)];
   };
@@ -4553,7 +4552,6 @@ function installerUpdateTests() {
       path.join(lib, "out", "toolsets", "windows.js"), ""], { encoding: "utf8" });
     const mk = JSON.parse(String(where.stdout).trim().split(/\r?\n/).pop());
     const script = ["Unicode true", "!include LogicLib.nsh", "!define APP_EXECUTABLE_FILENAME \"Etiuda.exe\"", "!define isUpdated \"$0 == 1\"",
-      "!define APP_INSTALLER_STORE_FILE \"etiuda-updater\\installer.exe\"",
       "!define PRODUCT_NAME \"Etiuda Studio\"",
       "!include /CHARSET=UTF8 \"" + path.join(root, "shell", "installer.nsh") + "\"",
       "Section", "!insertmacro customCheckAppRunning", "!insertmacro customRemoveFiles", "SectionEnd", ""].join("\n");

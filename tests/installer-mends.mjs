@@ -75,6 +75,13 @@
  *       copy, whose did-not-finish box (tools/patch-nsis.cjs fix 1, applied to a copy) passes 29 by; the two codes are used nowhere else
  *   im20 EACH PICTURE IS A STILL, shown by NSIS itself: electron-builder names the sidebar and header bitmaps, and no script of ours starts a
  *       timer or loads a picture by hand
+ *   im21 A COPY OPEN IN ANOTHER PERSON'S SESSION ENDS 30, at once, with nothing asked to close; this account's own that will not close keeps
+ *       1618: customCheckAppRunning run line by line over a computer in memory
+ *   im22 EVERY cmd.exe LINE CARRIES /D, so an account's own AutoRun command never runs with administrator rights
+ *       b  tools/patch-nsis.cjs takes either earlier form of its account test to the current one, once
+ *   im23 THE USER-NAME FILTER IS MADE AFRESH AT EACH LOOK, never read back from the part without rights
+ *   im24 THE SETUP LEAVES NO COPY OF ITSELF in the person's folder, and the script cleans after none
+ *   im25 ONE SETUP AT A TIME ON THE WHOLE COMPUTER: the mutex is Global\, and another account's refusal reads as running
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -638,7 +645,7 @@ else {
     + " as nsExec passes it, finds a program that runs (" + path.basename(process.execPath) + ", this account, per user and for all users)"
     + " and finds nothing for an image that does not", JSON.stringify(s8));
   check(s8.ok && s8.killed.every(Boolean) && s8.kills === 1, "im8b the close line reaches taskkill itself", JSON.stringify(s8));
-  const unwrapped = NSH.replace(/`"\$SYSDIR\\cmd\.exe" \/C ""(.*)""`/g, "`\"$SYSDIR\\cmd.exe\" /C \"$1\"`");
+  const unwrapped = NSH.replace(/`"\$SYSDIR\\cmd\.exe" \/D \/C ""(.*)""`/g, "`\"$SYSDIR\\cmd.exe\" /D /C \"$1\"`");
   check(unwrapped !== NSH && !sees(unwrapped).ok, "im8 control: the lines without the outer pair of quotes cmd.exe takes away read red");
 }
 
@@ -665,7 +672,7 @@ else {
   const w10 = whoamiRuns(PATCH);
   check(w10.ok, "im10a tools/patch-nsis.cjs fix 5's account test, run through cmd.exe as nsExec passes it, hands whoami's SID to findstr:"
     + " this account's SID put in the system account's place is found, and one nobody holds is not", JSON.stringify(w10));
-  const bare = PATCH.replace(/(nsExec::Exec `\\"\$SYSDIR\\\\cmd\.exe\\" \/C )\\"(\\"\$SYSDIR\\\\whoami\.exe[^`]*)\\"`/, "$1$2`");
+  const bare = PATCH.replace(/(nsExec::Exec `\\"\$SYSDIR\\\\cmd\.exe\\" \/D \/C )\\"(\\"\$SYSDIR\\\\whoami\.exe[^`]*)\\"`/, "$1$2`");
   check(bare !== PATCH && !whoamiRuns(bare).ok, "im10 control: the line without the outer pair of quotes cmd.exe takes away reads red");
 }
 
@@ -2451,6 +2458,187 @@ check(st.ok, "im20 the sidebar and header are electron-builder's three still pic
   JSON.stringify(st));
 check(!stills(NSH + "\nnsDialogs::CreateTimer $0 33\n", BUILD).ok, "im20 control: a script that starts a timer reads red");
 check(!stills(NSH, BUILD && { ...BUILD, nsis: { ...BUILD.nsis, installerHeader: undefined } }).ok, "im20 control: no header picture named reads red");
+
+/* ---- THE CLOSE CHECK RUN LINE BY LINE (im21, im23) over a computer in memory: `own` and `other` say whose copies are open, `ownCloses`
+   that this account's ends when asked, `moved` that the install goes to a folder without the program, `retry` what the person does at the box before choosing Retry. A command's answer is read from
+   its own user filter. etiudaAskClose stands for the hand-off to the part without rights, which may write every register back: each
+   that is not the macro's own to keep comes back as `poison`. */
+const runClose = (nsh, world) => {
+  const w = Object.assign({ mode: "all", own: false, other: false, ownCloses: false, moved: false, retry: [], poison: "" }, world);
+  const lines = code(macro(nsh, "customCheckAppRunning")).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
+  const V = { $LANGUAGE: "1033", $installMode: w.mode, $INSTDIR: "N", $R4: "r4", $R5: "r5", $R6: "r6", $R7: "r7", $R8: "r8", $R9: "r9" };
+  const stack = [], frames = [], out = { cmds: [], asked: 0, boxes: [], logged: [], stageBack: 0, sleeps: 0, level: "", quit: false, V };
+  const val = s => String(s).replace(/^"([\s\S]*)"$|^`([\s\S]*)`$/, (m, a, b) => (a !== undefined ? a : b)).replace(/\$(LANGUAGE|installMode|INSTDIR|R\d)/g, (m, v) => V["$" + v]);
+  const top = lines.indexOf("${Do}"), foot = lines.indexOf("${Loop}");
+  let steps = 0, depth = 0;
+  for (let pc = 0; pc < lines.length; pc++) {
+    if (++steps > 20000) throw new Error("runaway");
+    const l = lines[pc], t = l.match(/"[^"]*"|`[^`]*`|\S+/g), op = t[0], on = frames.every(Boolean);
+    if (op === "!ifdef" || op === "!ifndef" || op === "!ifmacrodef") { frames.push(op === "!ifmacrodef" ? true : op === "!ifndef"); continue; }
+    if (op === "${If}") {
+      let v = false;
+      if (on && t[1] === "${Cmd}") { out.boxes.push(val(/"([^"]*)"/.exec(t[2])[1])); const then = w.retry.shift(); if (then) then(w); v = !!then; }
+      else if (on && t[1] === "${FileExists}") v = !w.moved;
+      else if (on && t[1] === "${UAC_IsAdmin}") v = false;
+      else if (on) { const a = val(t[1]), b = val(t[3]); v = t[2] === "==" ? a === b : t[2] === "!=" ? a !== b : t[2] === ">" ? parseInt(a, 10) > parseInt(b, 10) : null; if (v === null) throw new Error("the reader does not know " + l); }
+      frames.push(v); continue;
+    }
+    if (op === "${Else}" || op === "!else") { frames.push(!frames.pop()); continue; }
+    if (op === "${EndIf}" || op === "!endif") { frames.pop(); continue; }
+    if (!on) continue;
+    if (op === "${Do}") depth = frames.length;
+    else if (op === "${Loop}") pc = top - 1;
+    else if (op === "${ExitDo}") { frames.length = depth; pc = foot; }
+    else if (op === "Push") stack.push(V[t[1]]);
+    else if (op === "Pop") V[t[1]] = stack.pop();
+    else if (op === "StrCpy") V[t[1]] = val(t[2]);
+    else if (op === "IntOp") V[t[1]] = String((parseInt(val(t[2]), 10) || 0) + Number(t[4]));
+    else if (op === "Sleep") out.sleeps++;
+    else if (op === "DetailPrint") { /* shown, not run */ }
+    else if (op === "nsExec::Exec") {
+      const c = val(t[t.length - 1]);
+      out.cmds.push(c);
+      if (c.indexOf("taskkill.exe") > -1) { out.asked++; if (w.ownCloses) w.own = false; stack.push("0"); }
+      else stack.push((/USERNAME eq /.test(c) ? w.own : /USERNAME ne /.test(c) ? w.other : w.own || w.other) ? "0" : "1");
+    }
+    else if (op === "!insertmacro" && t[1] === "etiudaAskClose") { out.asked++; if (w.poison) for (const r of ["$R4", "$R5", "$R6", "$R8"]) V[r] = w.poison; }
+    else if (op === "!insertmacro" && t[1] === "etiudaFailLog") out.logged.push(t[2]);
+    else if (op === "!insertmacro" && t[1] === "etiudaStageAbort") out.stageBack++;
+    else if (op === "SetErrorLevel") out.level = val(t[1]);
+    else if (op === "Quit") { out.quit = true; return out; }
+    else throw new Error("the reader does not know " + l);
+  }
+  out.kept = stack.length === 0 && ["$R4", "$R5", "$R6", "$R7", "$R8", "$R9"].every(r => V[r] === r.slice(1).toLowerCase());
+  return out;
+};
+const runs = (nsh, world) => tryOr(() => runClose(nsh, world), null);
+
+/* ---- im21: a copy open in another person's session has a code of its own ---- */
+const otherPersonsCode = (nsh, readme) => {
+  const ends = (r, level, asked) => !!r && r.quit && r.level === level && r.logged.join() === level && r.stageBack === 1 && (r.asked > 0) === asked;
+  const other = runs(nsh, { other: true }), both = runs(nsh, { own: true, other: true, ownCloses: true });
+  const own = runs(nsh, { own: true }), perUser = runs(nsh, { mode: "CurrentUser", own: true, other: true });
+  const closes = runs(nsh, { own: true, ownCloses: true }), none = runs(nsh, {});
+  const leaves = w => { w.other = false; };
+  const thenOwn = runs(nsh, { own: true, other: true, moved: true, retry: [leaves] }), thenOn = runs(nsh, { other: true, retry: [leaves] });
+  const cases = {
+    other: ends(other, "30", false) && other.sleeps === 0 && other.boxes.length === 1, both: ends(both, "30", false) && both.sleeps === 0,
+    own: ends(own, "1618", true) && own.sleeps === 20, perUser: ends(perUser, "1618", true),
+    closes: !!closes && !closes.quit && closes.asked > 0 && closes.kept, none: !!none && !none.quit && none.asked === 0 && none.kept,
+    thenOwn: ends(thenOwn, "1618", true) && thenOwn.boxes.length === 2 && thenOwn.boxes[0] === thenOwn.boxes[1],
+    thenOn: !!thenOn && !thenOn.quit && thenOn.kept,
+  };
+  const row = c => (new RegExp("^\\| " + c + " \\|([^\\n]*)$", "m").exec(readme) || [])[1] || "";
+  cases.listed = /another person's session/.test(row(30)) && /Retry later/.test(row(30)) && !/another person's session/.test(row(1618)) && /\b1618 and 30 to a\s+retry\b/.test(readme);
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: off.length === 0, off, other: other && other.level, both: both && both.level, own: own && own.level };
+};
+const op1 = otherPersonsCode(NSH, README);
+check(op1.ok, "im21 an all-users install that finds a copy open in another person's session ends 30, at once and with nothing asked to close, this"
+  + " account's own copy open beside it or not; this account's own copy still open after it was asked ends 1618, after a Retry too; the box is"
+  + " the same one, and README.md lists 30 as retry later", JSON.stringify(op1));
+{
+  const ctl = (from, to, what) => { const x = NSH.replace(from, to); check(x !== NSH && !otherPersonsCode(x, README).ok, "im21 control: " + what + " reads red"); };
+  ctl("SetErrorLevel 30 # plant:other-person-code", "SetErrorLevel 1618", "another person's copy ending 1618 again");
+  ctl(/\n[^\n]*# plant:other-person-found[^\n]*/, "", "the copy found and not remembered");
+  ctl("        ${Else}\n          StrCpy $R4 \"\"\n", "        ${Else}\n          StrCpy $R4 $R4\n", "this account's own copy, asked after a Retry, still read as another person's");
+  check(!otherPersonsCode(NSH, README.replace(/^\| 30 \|[^\n]*\n/m, "")).ok, "im21 control: 30 missing from README.md's table reads red");
+}
+
+/* ---- im22: no cmd.exe line of the setup or the uninstaller runs the person's own AutoRun command ---- */
+const CMD_LINES = text => String(text).split("\n").filter(l => /cmd\.exe/.test(l) && /nsExec::|\bExec(?:Wait|Shell)?\b/.test(l) && !/^\s*[#;]/.test(l));
+const noAutoRun = (nsh, patch) => {
+  /* The patch tool's earlier forms of a line (WHOAMI_WAS) are read to be replaced, never written. */
+  const wrote = CMD_LINES(patch.replace(/\nconst WHOAMI_WAS = \[[\s\S]*?\];\n/, "\n"));
+  const all = CMD_LINES(nsh).concat(CMD_LINES(FOLDER), wrote), bare = all.filter(l => !/cmd\.exe\\?" \/D \/C /.test(l));
+  return { ok: CMD_LINES(nsh).length === 4 && wrote.length === 1 && bare.length === 0, script: CMD_LINES(nsh).length, patch: wrote.length, bare: bare.map(l => l.trim().slice(0, 90)) };
+};
+const na1 = noAutoRun(NSH, PATCH);
+check(na1.ok, "im22a every cmd.exe line of the setup and the uninstaller, the patched template's among them, carries /D before /C, so the command an"
+  + " account's own AutoRun value names never runs with administrator rights", JSON.stringify(na1));
+{
+  const each = CMD_LINES(NSH).filter(l => /\/D \/C /.test(l)).map(l => noAutoRun(NSH.replace(l, l.replace("/D /C ", "/C ")), PATCH).ok);
+  check(each.length === 4 && each.every(ok => !ok), "im22a control: /D taken out of any one of the script's four lines reads red");
+  const p = PATCH.replace(/(\n[^\n]*cmd\.exe\\" )\/D (\/C [^\n]*plant:patch-whoami-runs)/, "$1$2");
+  check(p !== PATCH && !noAutoRun(NSH, p).ok, "im22a control: /D taken out of the patched template's line reads red");
+}
+
+/* A copy of node_modules' templates in a folder of its own, `before` run on it and the tool applied; `file` read back. */
+const TOOL = tryOr(() => require(path.join(ROOT, "tools", "patch-nsis.cjs")), null);
+const patchedCopy = (file, before) => {
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "installer-mends-copy-"));
+  try {
+    const dir = path.dirname(TOOL.getPaths(lab).multiUserUi);
+    fs.cpSync(path.dirname(TOOL.getPaths(ROOT).multiUserUi), dir, { recursive: true });
+    TOOL.applyNsisPatches(lab);
+    if (before) before(dir);
+    const unapplied = TOOL.verifyNsisPatches(lab).applied, state = TOOL.applyNsisPatches(lab);
+    return { unapplied, state, text: fs.readFileSync(path.join(dir, file), "utf8").replace(/\r\n/g, "\n") };
+  } catch (e) { return { why: e.message, state: {}, text: "" }; } finally { fs.rmSync(lab, { recursive: true, force: true }); }
+};
+const swapLine = (file, to) => dir => { const p = path.join(dir, file), t = fs.readFileSync(p, "utf8"); fs.writeFileSync(p, to(t), "utf8"); };
+{
+  const forms = { first: l => l.replace("/D /C \"\"", "/C \"").replace(/""`$/, "\"`"), second: l => l.replace("/D /C ", "/C ") };
+  const got = Object.entries(forms).map(([k, was]) => {
+    const r = patchedCopy("assistedInstaller.nsh", swapLine("assistedInstaller.nsh", t => t.replace(/nsExec::Exec `[^`]*whoami\.exe[^`]*`/, was)));
+    const said = r.text.match(/nsExec::Exec `[^`]*whoami\.exe[^`]*`/g) || [];
+    return { k, ok: r.unapplied === false && r.state.applied === true && said.length === 1 && /cmd\.exe" \/D \/C ""/.test(said[0]), was: r.unapplied, lines: said.length, why: r.why };
+  });
+  check(got.every(g => g.ok), "im22b a template patched with either earlier form of the account test takes the current line in its place, once", JSON.stringify(got));
+}
+
+/* ---- im23: nothing the part without rights wrote back is pasted into a command line of the part with rights ---- */
+const EVIL = "x\" & evil.exe & \"";
+const filterAfresh = nsh => {
+  const all = runs(nsh, { own: true, poison: EVIL }), user = runs(nsh, { mode: "CurrentUser", own: true, poison: EVIL });
+  const plainAll = runs(nsh, { own: true }), plainUser = runs(nsh, { mode: "CurrentUser", own: true });
+  const same = (a, b) => !!a && !!b && a.cmds.length > 20 && a.cmds.join("\n") === b.cmds.join("\n");
+  return { ok: same(all, plainAll) && same(user, plainUser), ran: all && all.cmds.length, evil: all ? all.cmds.filter(c => c.indexOf("evil") > -1).length : -1 };
+};
+const fa1 = filterAfresh(NSH);
+check(fa1.ok, "im23 the user-name filter is made afresh at each look: with every register handed back from the part without rights changed, the lines"
+  + " run with rights are the same, letter for letter", JSON.stringify(fa1));
+{
+  const block = (/\n    StrCpy \$R5 `[^\n]*\n    \$\{If\} \$installMode == "all"\n      StrCpy \$R5 ""\n    \$\{EndIf\}/.exec(NSH) || [""])[0];
+  const once = NSH.replace(block, "").replace("\n  StrCpy $R7 0\n", block + "\n  StrCpy $R7 0\n");
+  check(block !== "" && once !== NSH && !filterAfresh(once).ok, "im23 control: the filter made once, before the first look, reads red");
+}
+
+/* ---- im24: the setup leaves no copy of itself in the person's folder ---- */
+const noSetupCopy = (nsh, r) => {
+  const own = code(nsh).filter(l => /\$LOCALAPPDATA|APP_INSTALLER_STORE_FILE|UPDATER_CACHE_DIR/.test(l));
+  const copies = code(r.text).filter(l => /\$LOCALAPPDATA|\$EXEPATH/.test(l));
+  const extracts = code(r.text).filter(l => l === "!insertmacro extractEmbeddedAppPackage").length === 1;
+  const paired = (code(r.text).join("\n").match(/SetShellVarContext/g) || []).length === 0;
+  return { ok: own.length === 0 && copies.length === 0 && extracts && paired && r.state.applied === true && r.state.setupCopyGone === true, own, copies, extracts, paired, applied: r.state.applied, why: r.why };
+};
+const COPIED = patchedCopy("include/installer.nsh");
+const sc = noSetupCopy(NSH, COPIED);
+check(sc.ok, "im24 the patched template unpacks the program and copies the setup nowhere, with no switch of context left behind, and the script has"
+  + " nothing to clean after it", JSON.stringify(sc));
+{
+  const COPY_LINE = "      !insertmacro copyFile \"$EXEPATH\" \"$LOCALAPPDATA\\${APP_INSTALLER_STORE_FILE}\"\n";
+  const back = patchedCopy("include/installer.nsh", swapLine("include/installer.nsh", t => t.replace(/(!insertmacro extractEmbeddedAppPackage\r?\n)/, "$1" + COPY_LINE)));
+  check(back.unapplied === false && back.state.applied === false && back.state.setupCopyGone === false && !noSetupCopy(NSH, back).ok,
+    "im24 control: a template that copies the setup in a shape the tool does not know is refused, so the build stops", JSON.stringify({ was: back.unapplied, now: back.state.applied, why: back.why }));
+  check(!noSetupCopy(NSH + "\nDelete \"$LOCALAPPDATA\\x\\installer.exe\"\n", COPIED).ok, "im24 control: a clean-up of the copy left in the script reads red");
+}
+
+/* ---- im25: one setup at a time, on the whole computer ---- */
+const ALONE = tryOr(() => fs.readFileSync(path.join(path.dirname(TOOL.getPaths(ROOT).multiUserUi), "include", "allowOnlyOneInstallerInstance.nsh"), "utf8").replace(/\r\n/g, "\n"), "");
+const oneOnComputer = (nsh, theirs) => {
+  const m = code(macro(nsh, "etiudaOneSetup")).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
+  const at = m.indexOf("System::Call 'kernel32::CreateMutex(p 0, i 0, t \"Global\\${APP_GUID}.etiuda-setup\") p .r1 ?e'");
+  const refuses = at > -1 && m.slice(at + 1, at + 4).join("\n") === "Pop $0\n${If} $0 = 183\n${OrIf} $0 = 5";
+  const ends = m.slice(at).join("\n").includes("SetErrorLevel 1618\nQuit\n${EndIf}");
+  const one = (nsh.match(/CreateMutex/g) || []).length === 1, left = /CreateMutex\(\$\{SYSTYPE_PTR\}0, i1, t"\$\{APP_GUID\}"\)\?e/.test(theirs);
+  return { ok: refuses && ends && one && left, refuses, ends, one, left };
+};
+const oc = oneOnComputer(NSH, ALONE);
+check(oc.ok, "im25 the guard against a second setup names its mutex for the whole computer, not one session, and reads another account's refusal"
+  + " (error 5) as running; electron-builder's own guard stands as it is", JSON.stringify(oc));
+check(!oneOnComputer(NSH.replace("t \"Global\\${APP_GUID}.etiuda-setup\"", "t \"${APP_GUID}.etiuda-setup\""), ALONE).ok, "im25 control: a mutex of one session reads red");
+check(!oneOnComputer(NSH.replace(/\n[^\n]*# plant:one-setup-denied/, ""), ALONE).ok, "im25 control: error 5 let through reads red");
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

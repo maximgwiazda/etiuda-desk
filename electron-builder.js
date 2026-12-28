@@ -247,9 +247,8 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
-    // Two things electron-builder's own script does not do: write InstallLocation on the uninstall
-    // key, and take back the copy of the installer it caches for an updater this product does not
-    // have. Named rather than left to the buildResources convention, so a move fails the build.
+    // electron-builder's own script writes no InstallLocation on the uninstall key; this one does. Named rather than left to
+    // the buildResources convention, so a move fails the build.
     include: "installer.nsh",
     // The installer's two still pictures, which NSIS shows itself. The uninstaller's sidebar and header are the same.
     // No icon key is set in this block.

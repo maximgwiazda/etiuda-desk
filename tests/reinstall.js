@@ -857,11 +857,9 @@ let newKey = "", lnkSm = "", lnkDt = "";
     "1c what got installed is what was built: the asar holds the twenty-four allowlisted files and the"
     + " engine inside it is the engine in the tree, sha256 " + inAsar.slice(0, 16));
 
-  /* THE CACHE IS NOW TAKEN BACK AT INSTALL TIME, board item 364, and this check was the opposite
-     one until then: electron-builder copies the whole setup.exe to LOCALAPPDATA for an updater
-     this product does not have, and offers no switch to stop the copy, so customInstall in
-     shell/installer.nsh deletes it and removes the folder. The folder is only asserted where this
-     run parked nothing into it, since a parked file is this run's own and would keep it alive. */
+  /* NO COPY OF THE SETUP IS MADE: electron-builder copies the whole setup.exe to LOCALAPPDATA for an updater this product does
+     not have, and tools/patch-nsis.cjs (fix 10) takes that step out. The folder is only asserted where this run parked nothing
+     into it, since a parked file is this run's own and would keep it alive. */
   const cached = path.join(UPDATER, "installer.exe");
   check(!fs.existsSync(cached) && (updaterParked || !fs.existsSync(UPDATER)),
     "1d and the install leaves no cached copy of the installer behind it: " + cached + " is "
