@@ -844,8 +844,11 @@ try {
     && S4.sent.filter(x => x[0] === "helper").map(x => x[1] + ":" + x[2][0]).join() === "update-helper.exe:where,update-helper.exe:who",
     "u5c3 a download goes to the account's local folder, never the roaming profile, or beside a user-data folder a start names; how it is installed is asked of the helper beside the program");
   const boxes = ["en", "pl"].map(lang => shellOf({ lang }).updateBoxWords("2.0.2"));
-  check(boxes.every(b => Object.values(b.missing).concat(Object.values(b.silent)).every(v => typeof v === "string" && v && v.indexOf("{") < 0)) && boxes[0].silent.title === "Etiuda Desk 2.0.2 did not start" && boxes[1].silent.title === "Etiuda Desk 2.0.2 nie uruchamia się",
-    "u5c4 the helper's two boxes have their words in both languages");
+  const said = b => [b.silent.title, b.back.title, b.back.text].join(" | ");
+  check(boxes.every(b => [b.missing, b.silent, b.back].every(x => Object.values(x).every(v => typeof v === "string" && v && v.indexOf("{") < 0)))
+    && said(boxes[0]) === "Etiuda Desk 2.0.2 did not start | Etiuda Desk 2.0.0 did not start | Version 2.0.2 was not installed."
+    && said(boxes[1]) === "Etiuda Desk 2.0.2 nie uruchomiła się | Etiuda Desk 2.0.0 nie uruchomiła się | Wersja 2.0.2 nie została zainstalowana.",
+    "u5c4 the helper's three boxes have their words in both languages: " + boxes.map(said).join(" / "));
   /* The whole press: a note, its file, and Restart, over this shell's own hands. */
   const BODY = Buffer.from("a setup of nine"), full = note({ version: "2.0.2", files: [{ for: "win", url: "https://etiuda.dev/files/desk/2.0.2/setup.exe", size: BODY.length, sha256: crypto.createHash("sha256").update(BODY).digest("hex") }] });
   const press = async wouldLose => {
