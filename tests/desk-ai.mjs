@@ -38,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 101;
+const EXPECTED = 103;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -90,6 +90,8 @@ function fetchOf(answer) {
   return f;
 }
 const chatSaying = text => JSON.stringify({ choices: [{ message: { role: "assistant", content: text }, finish_reason: "stop" }] });
+/* A reword is answered as one JSON object with one field. */
+const rewordSaying = text => chatSaying(JSON.stringify({ text }));
 
 /* ---- the shell, electron stubbed, a desk window and a picker made here --------------------------------------------- */
 const MAIN_SRC = shellText(SHELL);
@@ -1292,7 +1294,7 @@ async function openOnSelection(ctx, words, editable) {
 }
 async function rewordDrive(o) {
   const opts = o || {};
-  const fetch = opts.fetch || fetchOf(() => ({ status: 200, text: chatSaying("Sorry for the late reply. We will check your order {DATE:short}.") }));
+  const fetch = opts.fetch || fetchOf(() => ({ status: 200, text: rewordSaying("Sorry for the late reply. We will check your order {DATE:short}.") }));
   const ctx = loadMain({ fetch, aiSrc: opts.aiSrc, mainSrc: opts.mainSrc, answer: (op) => op === "open" ? { ai: true, words: opts.langs ? { rwLangs: opts.langs } : {}, look: {} } : null });
   ctx.T.setConfig(() => opts.config === undefined ? RW_CONFIG : opts.config);
   const pick = await openOnSelection(ctx, "parcel", true);
@@ -1420,7 +1422,7 @@ async function rewordReaderDrive(on, mainSrc) {
   const kept = HARNESS_VARS.map(k => [k, process.env[k]]);
   HARNESS_VARS.forEach(k => { delete process.env[k]; });
   try {
-    const fetch = fetchOf(() => ({ status: 200, text: chatSaying("Thanks.") }));
+    const fetch = fetchOf(() => ({ status: 200, text: rewordSaying("Thanks.") }));
     const ctx = loadMain({ fetch, mainSrc, policyText: orgPolicy(on), answer: (op) => op === "open" ? { ai: true, words: {}, look: {} } : null });
     const pick = await openOnSelection(ctx, "parcel", null);
     const fromDesk = await ctx.handle["etiuda:desk-reword"](ENGINE, { act: "shorter", words: "Thank you." });
@@ -1445,7 +1447,7 @@ await block(async () => {
 
 /* dw5: nothing is sent at an opening; only a press sends, once. */
 await block(async () => {
-  const fetch = fetchOf(() => ({ status: 200, text: chatSaying("Thanks.") }));
+  const fetch = fetchOf(() => ({ status: 200, text: rewordSaying("Thanks.") }));
   const ctx = loadMain({ fetch, answer: (op) => op === "open" ? { ai: true, words: {}, look: {} } : null });
   ctx.T.setConfig(() => CONFIG);
   for (const ed of [true, null, false]) await openOnSelection(ctx, REWORD_WORDS, ed);
@@ -1459,7 +1461,7 @@ await block(async () => {
 /* dw6: the answer is text: its control characters out, its line breaks LF, over the cap not shown; and the door's failures are
    named, three in a row pausing the presses for a minute. */
 await block(async () => {
-  const say = text => fetchOf(() => ({ status: 200, text: chatSaying(text) }));
+  const say = text => fetchOf(() => ({ status: 200, text: rewordSaying(text) }));
   async function answer(fetch, aiSrc) {
     const A = aiSrc ? aiFrom(aiSrc) : AI;
     return A.createReword({ config: () => CONFIG, fetch }).ask({ act: "shorter", words: "Thank you." });
@@ -1480,8 +1482,8 @@ await block(async () => {
     "dw6b three failed presses in a row pause the presses for a minute, and the fourth sends nothing: " + JSON.stringify({ sent: failing.calls.length, whys }));
   if (PLANTS_OFF) skipPlant("dw6p the answer passed on uncleaned (ETIUDA_PLANTS=off)");
   else {
-    const lifted = await answer(say("Hi\u0007 there"), edited(AI_SRC, "  return rewordClean(replyText(provider, status, bytes), REWORD_ANSWER_CHARS);",
-      "  return replyText(provider, status, bytes);"));
+    const lifted = await answer(say("Hi\u0007 there"), edited(AI_SRC, "? rewordClean(doc.text, REWORD_ANSWER_CHARS) : null; /* plant:reword-object */",
+      "? doc.text : null;"));
     check(lifted.ok && /\u0007/.test(lifted.text), "dw6p with the answer passed on uncleaned, a control character reaches the page and the leg above fails");
   }
 });
@@ -1490,7 +1492,7 @@ await block(async () => {
 await block(async () => {
   if (process.platform !== "win32") { skipPlant("dw7 machine policy is read on Windows alone"); skipPlant("dw7p (not Windows)"); return; }
   async function stale(mainSrc) {
-    const fetch = fetchOf(() => ({ status: 200, text: chatSaying("Thanks.") }));
+    const fetch = fetchOf(() => ({ status: 200, text: rewordSaying("Thanks.") }));
     const ctx = loadMain({ fetch, mainSrc: (mainSrc || MAIN_SRC) + "\n__test.stalePolicy = () => { joinPolicyReadAt = 1; };" });
     ctx.T.setConfig(() => CONFIG);
     ctx.T.stalePolicy();
@@ -1512,7 +1514,7 @@ await block(async () => {
 /* dw8: the shell keeps nothing of a reword: after a press from each window, no file in its folder holds the words or the result. */
 await block(async () => {
   const OUTW = "Quillmarrow reworded words for the folder walk";
-  const fetch = fetchOf(() => ({ status: 200, text: chatSaying(OUTW) }));
+  const fetch = fetchOf(() => ({ status: 200, text: rewordSaying(OUTW) }));
   const ctx = loadMain({ fetch, answer: (op) => op === "open" ? { ai: true, words: {}, look: {} } : null });
   ctx.T.setConfig(() => CONFIG);
   const pick = await openOnSelection(ctx, "Zebrafinch words selected in the chat", true);
@@ -1537,7 +1539,7 @@ await block(async () => {
    is made by any route, whatever the organisation's configuration or policy says. On by default; the ordering's own switch is not touched. */
 async function rewordSwitchDrive(o) {
   const opts = o || {};
-  const fetch = fetchOf(() => ({ status: 200, text: chatSaying("Sorry for the late reply.") }));
+  const fetch = fetchOf(() => ({ status: 200, text: rewordSaying("Sorry for the late reply.") }));
   const ctx = loadMain({ fetch, mainSrc: opts.mainSrc, fs: opts.fs, answer: (op) => op === "open" ? { ai: true, words: {}, look: {} } : null });
   ctx.T.setConfig(() => RW_CONFIG);
   if (opts.file !== undefined) fs.writeFileSync(path.join(ctx.electron.app.getPath("userData"), "desk-reword.json"), opts.file);
@@ -1618,7 +1620,7 @@ await block(async () => {
    ("toolong"); every other refusal of what could not be built stays "refused". The stand-in service records no reword in any of them. */
 await block(async () => {
   const gone = await (async () => {
-    const fetch = fetchOf(() => ({ status: 200, text: chatSaying("Sorry.") }));
+    const fetch = fetchOf(() => ({ status: 200, text: rewordSaying("Sorry.") }));
     const ctx = loadMain({ fetch, answer: (op) => op === "open" ? { ai: true, words: {}, look: {} } : null });
     let config = RW_CONFIG;
     ctx.T.setConfig(() => config);
@@ -1682,6 +1684,26 @@ await block(async () => {
     }
     const a = await rewordSwitchDrive({ file: "{not json", mainSrc: src }), b = await rewordSwitchDrive({ file: JSON.stringify(Object.assign({}, OWN, { off: true })), fs: BROKEN()("EBUSY"), mainSrc: src });
     check(src !== MAIN_SRC && a.rewords.length > 0 && b.rewords.length > 0, "dw10p with the old fail-open read put back (any error reads as on), a corrupt file and a busy file send and dw10 and dw10b fail: " + JSON.stringify([a.rewords.length, b.rewords.length]));
+  }
+});
+
+/* dw13: A REFUSAL, A CUT ANSWER AND PROSE BESIDE THE OBJECT ARE NO RESULT. */
+await block(async () => {
+  const via = (answer, cfg) => AI.createReword({ config: () => cfg || CONFIG, fetch: fetchOf(() => answer) }).ask({ act: "shorter", words: "Thank you." });
+  const chat = (content, finish_reason) => ({ status: 200, text: JSON.stringify({ choices: [{ message: { content }, finish_reason }] }) });
+  const filtered = await via(chat('{"text":"We will gladly"}', "content_filter")), tools = await via(chat('{"text":"Hi"}', "tool_calls"));
+  const prose = await via(chat("I'm sorry, but I can't help with that request.", "stop")), around = await via(chat('Here it is: {"text":"Thanks."}', "stop"));
+  const fenced = await via(chat('```json\n{"text":"Thanks."}\n```', null));
+  const refused = await via({ status: 200, text: JSON.stringify({ content: [{ type: "text", text: '{"text":"We will"}' }], stop_reason: "refusal" }) },
+    Object.assign({}, CONFIG, { provider: "anthropic" }));
+  check([filtered, tools, prose, around, refused].every(r => r.ok === false && r.why === "answer") && fenced.ok && fenced.text === "Thanks.",
+    "dw13 a filtered or tool-called answer, Anthropic's refusal and words beside the JSON object are no result, and a fenced object is one: "
+    + JSON.stringify({ filtered, tools, prose, around, refused, fenced }));
+  if (PLANTS_OFF) skipPlant("dw13p the content filter's end taken back (ETIUDA_PLANTS=off)");
+  else {
+    const A = aiFrom(edited(AI_SRC, '["length", "content_filter", "tool_calls"]', '["length"]'));
+    const r = await A.createReword({ config: () => CONFIG, fetch: fetchOf(() => chat('{"text":"We will gladly"}', "content_filter")) }).ask({ act: "shorter", words: "Thank you." });
+    check(r.ok, "dw13p with the content filter's end taken back, a cut answer is a result and dw13 fails: " + JSON.stringify(r));
   }
 });
 
