@@ -8443,8 +8443,10 @@ function writeSavedTabs(win, file = tabsFile()) {
     }
     if (pendingSavedTabs) {
       const late = JSON.parse(pendingSavedTabs);
-      /* Typing read late from the tabs' file stays in it: this seal is written over the copy it came from. */
-      windowSessions.push(Object.assign({ id: "late", tabs: late.tabs, activeTabId: late.activeTabId }, tabsTyped(late) ? { typing: late.typing } : {})); /* plant:tabs-late */ /* plant:tabs-late-typed */
+      /* Typing read late from the tabs' file stays in it, this seal being written over the copy it came from, behind what is typed now:
+         of two drafts under one name the first joined is the one read back. */
+      const now = typingHeld(), typing = tabsTyped(late) ? typingJoin(now ? JSON.parse(now) : null, late.typing) : null; /* plant:typed-now-first */
+      windowSessions.push(Object.assign({ id: "late", tabs: late.tabs, activeTabId: late.activeTabId }, typing ? { typing } : {})); /* plant:tabs-late */ /* plant:tabs-late-typed */
     }
     if (windowSessions.length === 0) return "empty";
     if (!branchSealable()) return false;
@@ -8533,6 +8535,14 @@ function typingOnDisk(typed) {
     return !tabsTyped(text) || (JSON.parse(text).tabs || []).length > 0;
   });
 }
+/* The pages (webContents ids) being closed for the installer: what one says from then on is written and sealed again. */
+const setupClosing = new Set();
+/* Whether a close would lose anything that cannot be sealed: only where nothing can be, and a conversation holds work or something is
+   typed, here or still to be handed to the page, or the conversations are not read yet. The Restart asks this before it asks the person. */
+function updateWouldLose() {
+  if (branchSealable()) return false;
+  return tabsUnread || [pendingSavedTabs, ...[...sessionHeld.values()].map(m => m.get("eSessionTabs"))].some(text => !!text && tabsHeld(text));
+}
 /* The close for an update asks nothing, so it goes on only where what is open and typed is on disk. Answers {closed: true}, or
    {closed: false, cause} with every window left open: "unsealable" where this computer cannot seal what would be lost, else "tabs" or
    "typing", whichever was not written. `mayLose` is the person's word, taken beforehand, that what cannot be sealed may be lost. */
@@ -8540,7 +8550,7 @@ function handleUpdateClose(wins, mayLose) {
   const typed = typingHeld();
   if (sessionHeld.size) typingNow = typed;
   typingWrite();
-  const sealable = branchSealable(), lose = mayLose === true && !sealable; /* plant:close-may-lose */
+  const sealable = branchSealable(), lose = !sealable && (mayLose === true || !updateWouldLose()); /* plant:close-may-lose */
   /* Before the seal: a working desk's seal leaves typing out, so none is made over a copy holding it until typing.json does. */
   if (!lose && typed && !typingOver && !typingOnDisk(typed)) return { closed: false, cause: sealable ? "typing" : "unsealable" }; /* plant:close-typing-kept */
   if (writeSavedTabs() === false && !lose) return { closed: false, cause: sealable ? "tabs" : "unsealable" };
@@ -8551,6 +8561,7 @@ function handleUpdateClose(wins, mayLose) {
     if (!win || (typeof win.isDestroyed === "function" && win.isDestroyed()) || seen.has(win)) continue;
     seen.add(win);
     win.etiudaInstallerClose = true;
+    if (win.webContents) setupClosing.add(win.webContents.id);
     try { win.close(); } catch (_) {}
   }
   return { closed: true };
@@ -8558,7 +8569,7 @@ function handleUpdateClose(wins, mayLose) {
 /* The setup's request, one at a time. The page says its session first, since a key reaches it up to 250 ms late, and a page silent for
    UPDATE_SAY_MS is taken at what it last said. The window is held from the request, and after it only where a write did not happen. */
 function updateAsked() {
-  if (updateAsking) return;
+  if (updateAsking || quitting) return; /* plant:update-quitting */
   const until = Date.now() + UPDATE_HELD_MS, win = deskWindow(), wc = win && win.webContents;
   if (updateLossStands() || branchSealable()) updateHeldUntil = until;
   let timer = null;
@@ -8592,13 +8603,27 @@ ipcMain.on("etiuda:session", (e, op, key, value) => {
     }
     const m = sessionHeld.get(id);
     if (op === "get") out = m.has(key) ? m.get(key) : null;
-    else if (op === "set" && typeof value === "string") { if (key === "eSessionTabs" && tabsOwed === id) tabsSpend(); /* plant:tabs-spend-said */ m.set(key, key === "eSessionTabs" && typeof typingWith === "function" ? typingWith(value) : value); out = true; if (key === "eSessionTabs" && typeof storeTabsAgain === "function") storeTabsAgain(); }
+    else if (op === "set" && typeof value === "string") { m.set(key, key === "eSessionTabs" && typeof typingWith === "function" ? typingWith(value) : value); out = true; if (key === "eSessionTabs" && typeof storeTabsAgain === "function") storeTabsAgain(); }
     else if (op === "del") { m.delete(key); out = true; }
     else if (op === "clear") { m.clear(); out = true; }
     if (op !== "get" && (key === "eSessionTabs" || op === "clear") && typeof typingSoon === "function") typingSoon();
+    if (op === "set" && key === "eSessionTabs") {
+      if (tabsOwed === id) tabsSaidBack();
+      if (setupClosing.has(id)) { typingWrite(); writeSavedTabs(); } /* plant:update-last */
+    }
   }
   e.returnValue = out;
 });
+/* The page has said back what tabs.json gave it: the file goes once any typing it may alone hold is in typing.json, at this word or a
+   later one. */
+function tabsSaidBack() {
+  const typed = typingHeld();
+  if (typed && !typingOver) {
+    typingWrite();
+    if (typingKept !== typed) return; /* plant:tabs-typing-first */
+  }
+  tabsSpend(); /* plant:tabs-spend-said */
+}
 /* Left by a build that let Chromium keep the tabs, or by a page that was cut off before it could clear. */
 function dropSessionStorage() {
   try { fs.rmSync(path.join(app.getPath("userData"), "Session Storage"), { recursive: true, force: true }); }
@@ -13594,6 +13619,7 @@ function signinLeave(s, me, sent) {
     try { unlinkOwn(path.join(desksOf(catalogFolder()), me.id, SEAT_NAME)); } catch { /* not written, or the folder is away */ } /* plant:signout-unlink-own */
   }
   s.held = null;
+  if (typeof forgetUpdateLoss === "function") forgetUpdateLoss(); /* the word was this account's */
   if (typeof storeTabsTurn === "function") storeTabsTurn(); /* before another account's sign-in goes on */
   if (typeof pickForget === "function") pickForget();
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
